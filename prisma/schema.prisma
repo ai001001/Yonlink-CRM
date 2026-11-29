@@ -16,6 +16,10 @@ datasource db {
 model Organization {
   id                   String                  @id @default(uuid()) @db.Uuid
   name                 String                  @db.VarChar(200)
+  /// 要求所有用户启用两步验证（未启用的用户登录后只能先完成设置）/ require two-step verification for every user (others must set it up first)
+  requireMfa           Boolean                 @default(false) @map("require_mfa")
+  /// 允许登录与访问的 IP 或网段（CIDR；为空表示不限制；演示账号不受限）/ allowed IPs or CIDR ranges (empty = unrestricted; demo accounts exempt)
+  allowedIps           String[]                @default([]) @map("allowed_ips")
   createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   users                User[]
@@ -126,6 +130,14 @@ model User {
   directReports        User[]                  @relation("UserReportsTo")
   sharingFrom          SharingRule[]           @relation("SharingSourceUser")
   sharingTo            SharingRule[]           @relation("SharingTargetUser")
+  /// 两步验证密钥（AES-256-GCM 加密，密钥在环境变量中；未启用时为设置中的待确认密钥）/ TOTP secret (AES-256-GCM encrypted with a key from the environment; while not enabled, the pending secret)
+  mfaSecretEnc         String?                 @map("mfa_secret_enc") @db.VarChar(200)
+  /// 两步验证启用时间（为空表示未启用）/ when two-step verification was enabled (null = off)
+  mfaEnabledAt         DateTime?               @map("mfa_enabled_at") @db.Timestamptz(6)
+  /// 最近使用的时间步（防止同一验证码重放）/ last used time step (prevents code replay)
+  mfaLastStep          BigInt?                 @map("mfa_last_step")
+  mfaRecoveryCodes     MfaRecoveryCode[]
+  loginChallenges      LoginChallenge[]
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
   isDemo               Boolean                 @default(false) @map("is_demo")
@@ -2681,4 +2693,31 @@ model SharingRule {
   @@index([organizationId, targetUserId])
   @@index([organizationId, targetRole])
   @@map("sharing_rules")
+}
+
+/// 两步验证恢复码（只存 SHA-256 哈希，每个只能用一次）/ recovery codes (SHA-256 hashes only, single use)
+model MfaRecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash") @db.Char(64)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("mfa_recovery_codes")
+}
+
+/// 登录的第二步挑战：密码通过后发放，5 分钟内凭验证码换取会话（只存令牌哈希）/ second-step login challenge: issued after the password, exchanged for a session within 5 minutes (token hash only)
+model LoginChallenge {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash") @db.Char(64)
+  attempts  Int      @default(0)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("login_challenges")
 }

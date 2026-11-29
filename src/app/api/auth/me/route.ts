@@ -17,8 +17,10 @@ export const GET = authedRoute(async (_req, ctx) => {
   // 自定义角色的权限优先（只保留可授予的）/ a custom role's permissions take precedence (grantable ones only)
   return Response.json({ ...rest, customRole: customRole ? { id: customRole.id, name: customRole.name } : null, permissions: effectivePermissions(user.role, customRole?.permissions),
     fieldAccess: ctx.fieldRules ?? {},
+    // 组织要求两步验证而本人未启用：界面只显示设置页 / setup required: the UI shows only the setup
+    mfaSetupRequired: !!ctx.mfaSetupRequired,
     // 可编辑范围（界面显示用）：自己及下属，以及读写共享给自己的负责人 / editable scope (UI only): the team and read/write-shared owners
     access: ctx.access ? { owners: ctx.access.owners, writable: Object.fromEntries(Object.entries(ctx.access.shared).map(([e, s]) => [e, s.write])) } : null,
   });
-});
+}, { allowMfaSetup: true });
 export const OPTIONS = preflight;

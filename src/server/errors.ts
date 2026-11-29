@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'CONFLICT'
   | 'BLUEPRINT_CONTROLLED'
   | 'PAYLOAD_TOO_LARGE'
+  | 'NOT_CONFIGURED'
   | 'INTERNAL_ERROR';
 
 /**

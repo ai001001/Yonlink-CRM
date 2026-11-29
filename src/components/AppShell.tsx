@@ -8,7 +8,7 @@
 import { Fragment, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Spin, Tag, Tooltip, Typography, type MenuProps } from 'antd';
+import { Alert, Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Spin, Tag, Tooltip, Typography, type MenuProps } from 'antd';
 import {
   AccountBookOutlined,
   AimOutlined,
@@ -62,6 +62,7 @@ import { PICKLISTS_CHANGED, setPicklists, type PicklistField, type PicklistOptio
 import { useAuth } from './AuthProvider';
 import { ContactInfo } from './ContactInfo';
 import { GlobalSearch } from './GlobalSearch';
+import { MfaSettings } from './MfaSettings';
 import { LanguageSwitch } from './LanguageSwitch';
 import { NotificationBell } from './NotificationBell';
 
@@ -226,7 +227,7 @@ function ModuleParam({ onChange }: { onChange: (id: string | null) => void }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { me, loading, signOut } = useAuth();
+  const { me, loading, signOut, refresh } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const screens = Grid.useBreakpoint();
@@ -327,6 +328,25 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <div style={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
         <Spin />
+      </div>
+    );
+  }
+
+  // 组织要求两步验证而本人未启用：只显示设置（服务端也只放行设置与退出）/ required setup pending: only the setup (the server allows nothing else)
+  if (me.mfaSetupRequired) {
+    return (
+      <div style={{ maxWidth: 640, margin: '48px auto', padding: '0 16px' }} data-testid="mfa-required">
+        <Alert type="warning" showIcon title={t('mfa.requiredScreen')} style={{ marginBottom: 16 }} />
+        <MfaSettings onChanged={() => void refresh()} />
+        <Button
+          style={{ marginTop: 16 }}
+          onClick={async () => {
+            await signOut();
+            router.replace('/login');
+          }}
+        >
+          {t('nav.logout')}
+        </Button>
       </div>
     );
   }

@@ -9,10 +9,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import type { UserRole } from '@/generated/prisma/enums';
+import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from './db';
 import { audit, requestMeta, type RequestMeta } from './audit';
 import { ApiError } from './errors';
 import { loadFieldRules, type FieldRules } from './field-security';
+import { clientIp, ipAllowed } from './ip-access';
+import { decryptSecret, recoveryHash, verifyTotp } from './mfa';
 import { loadRecordAccess, type RecordAccess } from './record-access';
 import { effectivePermissions, type Permission } from './permissions';
 
@@ -31,6 +34,8 @@ export interface AuthContext {
   fieldRules?: FieldRules;
   /** 记录访问范围：汇报关系与共享规则（每个请求从数据库读取；系统管理员与内部任务没有）/ record access: reporting lines and sharing (read per request; none for admins and internal jobs) */
   access?: RecordAccess;
+  /** 组织要求两步验证而本人尚未启用：只能访问个人设置中的两步验证与退出 / the organization requires two-step verification and the user has not set it up: only the setup and sign-out are allowed */
+  mfaSetupRequired?: boolean;
   /** 请求来源（用于审计）/ request origin (for auditing) */
   meta?: RequestMeta;
   /** 当前会话 ID（修改密码、退出其他设备时保留当前会话）/ current session id (kept when changing the password or signing out elsewhere) */
@@ -122,16 +127,98 @@ export async function login(email: string, password: string, meta?: RequestMeta)
     }
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }
+  // IP 限制（演示账号除外）：不在允许范围内时不发会话，计入失败次数并写审计
+  // IP restriction (demo accounts exempt): no session outside the allowed ranges; counted as a failure and audited
+  await assertIpAllowed(user, meta, () => failures.set(key, { count: (entry && entry.resetAt > now ? entry.count : 0) + 1, resetAt: entry && entry.resetAt > now ? entry.resetAt : now + WINDOW_MS }));
   failures.delete(key);
 
-  const token = randomBytes(32).toString('base64url');
-  await prisma.$transaction(async (tx) => {
-    await tx.session.create({
-      data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(now + SESSION_TTL_MS) },
+  // 已启用两步验证：不发会话，发 5 分钟内有效的第二步挑战 / two-step on: no session yet, a 5-minute second-step challenge instead
+  if (user.mfaEnabledAt) {
+    const challenge = randomBytes(32).toString('base64url');
+    await prisma.$transaction(async (tx) => {
+      // 每人只保留最新的挑战 / only the latest challenge per user is kept
+      await tx.loginChallenge.deleteMany({ where: { userId: user.id } });
+      await tx.loginChallenge.create({ data: { userId: user.id, tokenHash: hashToken(challenge), expiresAt: new Date(now + CHALLENGE_TTL_MS) } });
     });
-    await audit(tx, { organizationId: user.organizationId, actorId: user.id, action: 'auth.login', entityType: 'auth', entityId: user.id, meta });
-  });
+    return { mfaRequired: true as const, challenge };
+  }
+  return issueSession(user, meta, {});
+}
+
+/**
+ * 登录时检查组织的 IP 限制（演示账号不受限）；不允许时写失败审计并返回 403。
+ * Check the organization's IP restriction at sign-in (demo accounts exempt); refused attempts are audited and get 403.
+ */
+async function assertIpAllowed(user: { id: string; organizationId: string; isDemo: boolean }, meta: RequestMeta | undefined, onRefused?: () => void): Promise<void> {
+  if (user.isDemo) return;
+  const org = await prisma.organization.findUnique({ where: { id: user.organizationId }, select: { allowedIps: true } });
+  if (ipAllowed(org?.allowedIps, meta?.ip ?? null)) return;
+  onRefused?.();
+  await prisma.$transaction((tx) =>
+    audit(tx, { organizationId: user.organizationId, actorId: user.id, action: 'auth.login_failed', entityType: 'auth', entityId: user.id, changes: { reason: 'ip_blocked' }, meta }),
+  );
+  throw new ApiError(403, 'FORBIDDEN', 'Sign-in is not allowed from this network', { ip: ['not_allowed'] });
+}
+
+/** 第二步挑战的有效期 / second-step challenge lifetime */
+export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+/** 每个挑战允许的错误次数 / wrong codes allowed per challenge */
+export const CHALLENGE_MAX_ATTEMPTS = 5;
+
+/**
+ * 创建会话并写登录审计。
+ * Create a session and audit the sign-in.
+ */
+async function issueSession(user: { id: string; name: string; email: string; organizationId: string }, meta: RequestMeta | undefined, changes: Record<string, unknown>, tx?: Prisma.TransactionClient) {
+  const token = randomBytes(32).toString('base64url');
+  const run = async (t: Prisma.TransactionClient) => {
+    await t.session.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + SESSION_TTL_MS) } });
+    await audit(t, { organizationId: user.organizationId, actorId: user.id, action: 'auth.login', entityType: 'auth', entityId: user.id, ...(Object.keys(changes).length ? { changes } : {}), meta });
+  };
+  if (tx) await run(tx);
+  else await prisma.$transaction(run);
   return { token, user: { id: user.id, name: user.name, email: user.email, organizationId: user.organizationId } };
+}
+
+/**
+ * 登录第二步：凭挑战与验证码（或一次性恢复码）换取会话。验证码不能重复使用；每个挑战最多错 5 次，之后须重新输入密码。
+ * Second sign-in step: exchange the challenge and a code (or a single-use recovery code) for a session. Codes cannot be
+ * replayed; five wrong codes void the challenge and the password must be entered again.
+ * @throws ApiError 401 挑战无效或过期、验证码错误 / invalid or expired challenge, wrong code
+ */
+export async function completeMfaLogin(challenge: string, code: string, meta?: RequestMeta) {
+  const found = await prisma.loginChallenge.findUnique({ where: { tokenHash: hashToken(challenge) }, include: { user: true } });
+  if (!found || found.expiresAt.getTime() <= Date.now() || !found.user.isActive || !found.user.mfaEnabledAt || !found.user.mfaSecretEnc) {
+    throw new ApiError(401, 'INVALID_CREDENTIALS', 'The sign-in has expired', { challenge: ['expired'] });
+  }
+  const user = found.user;
+  await assertIpAllowed(user, meta);
+  const secret = decryptSecret(user.mfaSecretEnc!);
+  const result = await prisma.$transaction(async (tx) => {
+    // 锁定用户行：同一验证码并发提交时只有一个成功 / lock the user row so a code submitted twice concurrently succeeds once
+    const [row] = await tx.$queryRaw<{ last: bigint | null }[]>`SELECT mfa_last_step AS last FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const step = verifyTotp(secret, code.trim(), row?.last === null || row?.last === undefined ? null : Number(row.last));
+    let method: 'totp' | 'recovery' | null = null;
+    if (step !== null) {
+      await tx.user.update({ where: { id: user.id }, data: { mfaLastStep: BigInt(step) } });
+      method = 'totp';
+    } else {
+      const used = await tx.mfaRecoveryCode.updateMany({ where: { userId: user.id, codeHash: recoveryHash(code), usedAt: null }, data: { usedAt: new Date() } });
+      if (used.count) method = 'recovery';
+    }
+    if (!method) return null;
+    const { count } = await tx.loginChallenge.deleteMany({ where: { id: found.id } });
+    if (!count) return null;
+    return issueSession(user, meta, { method }, tx);
+  });
+  if (result) return result;
+  // 错误：计数，达到上限作废挑战；写失败审计 / wrong code: count it, void the challenge at the limit, audit the failure
+  const updated = await prisma.loginChallenge.updateMany({ where: { id: found.id }, data: { attempts: { increment: 1 } } });
+  if (updated.count) await prisma.loginChallenge.deleteMany({ where: { id: found.id, attempts: { gte: CHALLENGE_MAX_ATTEMPTS } } });
+  await prisma.$transaction((tx) =>
+    audit(tx, { organizationId: user.organizationId, actorId: user.id, action: 'auth.login_failed', entityType: 'auth', entityId: user.id, changes: { reason: 'bad_code' }, meta }),
+  );
+  throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid verification code', { code: ['invalid'] });
 }
 
 /**
@@ -155,12 +242,14 @@ export async function authenticate(req: Request): Promise<AuthContext> {
   if (token.startsWith(API_KEY_PREFIX)) return authenticateApiKey(req, token);
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, organizationId: true, isActive: true, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
+    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, mfaEnabledAt: true, organization: { select: { requireMfa: true, allowedIps: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
   });
   if (!session || session.expiresAt.getTime() <= Date.now() || !session.user.isActive) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
   }
-  return { userId: session.user.id, organizationId: session.user.organizationId, role: session.user.role, permissions: effectivePermissions(session.user.role, session.user.customRole?.permissions), fieldRules: await loadFieldRules(session.user.organizationId, session.user.role, session.user.customRoleId), access: await loadRecordAccess(session.user.organizationId, session.user.id, session.user.role), meta: requestMeta(req), sessionId: session.id };
+  // IP 限制对已登录的会话同样生效（演示账号除外）/ the IP restriction applies to existing sessions too (demo accounts exempt)
+  if (!session.user.isDemo && !ipAllowed(session.user.organization.allowedIps, clientIp(req))) throw new ApiError(403, 'FORBIDDEN', 'Access is not allowed from this network', { ip: ['not_allowed'] });
+  return { userId: session.user.id, organizationId: session.user.organizationId, role: session.user.role, permissions: effectivePermissions(session.user.role, session.user.customRole?.permissions), fieldRules: await loadFieldRules(session.user.organizationId, session.user.role, session.user.customRoleId), access: await loadRecordAccess(session.user.organizationId, session.user.id, session.user.role), meta: requestMeta(req), sessionId: session.id, mfaSetupRequired: session.user.organization.requireMfa && !session.user.mfaEnabledAt && !session.user.isDemo };
 }
 
 /**
@@ -171,12 +260,13 @@ export async function authenticate(req: Request): Promise<AuthContext> {
 async function authenticateApiKey(req: Request, token: string): Promise<AuthContext> {
   const key = await prisma.apiKey.findUnique({
     where: { keyHash: hashToken(token) },
-    include: { user: { select: { id: true, organizationId: true, isActive: true, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
+    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, organization: { select: { allowedIps: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
   });
   const now = Date.now();
   if (!key || key.revokedAt || (key.expiresAt && key.expiresAt.getTime() <= now) || !key.user.isActive) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Invalid API key');
   }
+  if (!key.user.isDemo && !ipAllowed(key.user.organization.allowedIps, clientIp(req))) throw new ApiError(403, 'FORBIDDEN', 'Access is not allowed from this network', { ip: ['not_allowed'] });
   if (!key.lastUsedAt || now - key.lastUsedAt.getTime() > 60_000) {
     await prisma.apiKey.updateMany({ where: { id: key.id }, data: { lastUsedAt: new Date(now) } });
   }

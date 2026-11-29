@@ -31,6 +31,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/login`,
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? '', NODE_ENV: 'production', DEMO_LOGIN_ENABLED: '1', ATTACHMENTS_DIR: process.env.ATTACHMENTS_DIR },
+    // 两步验证使用测试专用的固定密钥（不是任何环境的真实密钥）/ two-step verification uses a fixed test-only key (not a real key of any environment)
+    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? '', NODE_ENV: 'production', DEMO_LOGIN_ENABLED: '1', ATTACHMENTS_DIR: process.env.ATTACHMENTS_DIR, MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64') },
   },
 });

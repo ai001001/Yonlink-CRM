@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Button, Card, Col, Descriptions, Form, Input, Popconfirm, Row, Space, Spin, Table, Tag, Typography } from 'antd';
 import { useAuth } from '@/components/AuthProvider';
+import { MfaSettings } from '@/components/MfaSettings';
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
@@ -187,6 +188,7 @@ export default function ProfilePage() {
           </Card>
         </Col>
       </Row>
+      <MfaSettings onChanged={() => void refresh()} />
       <Card
         title={t('profile.sessions')}
         extra={

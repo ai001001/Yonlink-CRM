@@ -26,7 +26,8 @@ beforeEach(async () => {
   a = await createTenant('A');
 });
 
-const HDR = { 'x-forwarded-for': '203.0.113.7, 10.0.0.1', 'user-agent': 'Vitest-Agent/1.0' };
+// 客户端自带的最左侧值可伪造，记录可信代理追加的最右侧一项（#71）/ the leftmost value can be forged; the rightmost entry appended by the trusted proxy is recorded (#71)
+const HDR = { 'x-forwarded-for': '10.0.0.1, 203.0.113.7', 'user-agent': 'Vitest-Agent/1.0' };
 const logs = () => prisma.auditLog.findMany({ orderBy: { createdAt: 'asc' } });
 const actions = async () => (await logs()).map((l) => l.action);
 

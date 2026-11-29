@@ -34,7 +34,7 @@ export const userUpdateSchema = z.strictObject({ name: requiredText(100), role: 
 /** 重置密码 / Reset password */
 export const passwordResetSchema = z.strictObject({ password });
 
-const select = { id: true, name: true, email: true, role: true, customRoleId: true, customRole: { select: { id: true, name: true } }, reportsToId: true, reportsTo: { select: { id: true, name: true } }, isActive: true, isDemo: true, createdAt: true } satisfies Prisma.UserSelect;
+const select = { id: true, name: true, email: true, role: true, customRoleId: true, customRole: { select: { id: true, name: true } }, reportsToId: true, reportsTo: { select: { id: true, name: true } }, mfaEnabledAt: true, isActive: true, isDemo: true, createdAt: true } satisfies Prisma.UserSelect;
 
 /**
  * 本组织全部用户（含停用）。
@@ -42,7 +42,9 @@ const select = { id: true, name: true, email: true, role: true, customRoleId: tr
  */
 export async function listUsers(ctx: AuthContext) {
   requirePermission(ctx, 'user.manage');
-  return prisma.user.findMany({ where: { organizationId: ctx.organizationId }, select, orderBy: [{ isActive: 'desc' }, { name: 'asc' }] });
+  const rows = await prisma.user.findMany({ where: { organizationId: ctx.organizationId }, select, orderBy: [{ isActive: 'desc' }, { name: 'asc' }] });
+  // 只返回是否启用两步验证 / only whether two-step verification is on
+  return rows.map(({ mfaEnabledAt, ...u }) => ({ ...u, mfaEnabled: !!mfaEnabledAt }));
 }
 
 /**

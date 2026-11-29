@@ -96,6 +96,7 @@
 | 自定义角色与权限集（#68） | ✅ | ✅ | ✅ | [custom-roles.md](custom-roles.md) |
 | 字段级权限（#69） | ✅ | ✅ | ✅ | [field-permissions.md](field-permissions.md) |
 | 角色层级与记录共享（#70） | ✅ | ✅ | ✅ | [sharing.md](sharing.md) |
+| 两步验证与登录安全（#71） | ✅ | ✅ | ✅ | [mfa.md](mfa.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

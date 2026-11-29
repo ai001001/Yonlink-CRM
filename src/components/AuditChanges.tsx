@@ -154,6 +154,8 @@ const fieldLabel = (field: string, entityType: string): string => {
   if (entityType === 'user' && field === 'role') return t('users.role');
   if (entityType === 'user' && field === 'customRoleId') return t('roles.custom');
   if (entityType === 'user' && field === 'reportsToId') return t('users.reportsTo');
+  if (entityType === 'security' && field === 'requireMfa') return t('mfa.requireAll');
+  if (entityType === 'security' && field === 'allowedIps') return t('mfa.allowedIps');
   if (entityType === 'user' && field === 'isActive') return t('users.status');
   if (entityType === 'account' && field === 'phone') return t('accounts.phone');
   if (entityType === 'product' && field === 'name') return t('products.name');

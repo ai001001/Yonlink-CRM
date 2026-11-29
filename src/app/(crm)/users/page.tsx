@@ -5,7 +5,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, App, Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag } from 'antd';
+import { Alert, App, Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useAuth, usePermissions } from '@/components/AuthProvider';
 import { t, tEnum } from '@/i18n';
@@ -23,6 +23,8 @@ interface UserRow {
   /** 汇报上级 / reports to */
   reportsToId: string | null;
   reportsTo: { id: string; name: string } | null;
+  /** 是否已启用两步验证 / whether two-step verification is on */
+  mfaEnabled: boolean;
   isActive: boolean;
   isDemo: boolean;
   createdAt: string;
@@ -139,6 +141,7 @@ export default function UsersPage() {
       }
     >
       <Alert type="info" showIcon title={t('users.matrix')} description={t('users.matrixText')} style={{ marginBottom: 16 }} />
+      <SecuritySettings onChanged={() => void load()} />
       <Table<UserRow>
         rowKey="id"
         loading={loading}
@@ -168,6 +171,7 @@ export default function UsersPage() {
             ),
           },
           { title: t('users.reportsTo'), render: (_, r) => r.reportsTo?.name ?? null },
+          { title: t('mfa.column'), render: (_, r) => (r.mfaEnabled ? <Tag color="green">{t('mfa.enabled')}</Tag> : <Tag>{t('mfa.off')}</Tag>) },
           {
             title: t('users.status'),
             dataIndex: 'isActive',
@@ -199,6 +203,13 @@ export default function UsersPage() {
                 >
                   {t('users.resetPassword')}
                 </Button>
+                {r.mfaEnabled && r.id !== me?.id && (
+                  <Popconfirm title={t('mfa.resetConfirm', { name: r.name })} onConfirm={() => run(() => api(`/api/admin/users/${r.id}/mfa-reset`, { method: 'POST' }), t('mfa.resetDone'))}>
+                    <Button type="link" size="small" data-testid="mfa-reset">
+                      {t('mfa.reset')}
+                    </Button>
+                  </Popconfirm>
+                )}
                 {r.id !== me?.id &&
                   (r.isActive ? (
                     <Popconfirm
@@ -282,6 +293,76 @@ export default function UsersPage() {
           </Form.Item>
         </Form>
       </Modal>
+    </Card>
+  );
+}
+
+/**
+ * 组织登录安全：是否要求全员启用两步验证，以及启用情况。
+ * Organization sign-in security: whether everyone must use two-step verification, with adoption.
+ */
+function SecuritySettings({ onChanged }: { onChanged: () => void }) {
+  const { message } = App.useApp();
+  const [data, setData] = useState<{ requireMfa: boolean; allowedIps: string[]; currentIp: string | null; activeUsers: number; mfaEnabled: number; configured: boolean } | null>(null);
+  const [ips, setIps] = useState('');
+  const [saving, setSaving] = useState(false);
+  const load = useCallback(() => {
+    api<NonNullable<typeof data>>('/api/admin/security')
+      .then((r) => {
+        setData(r);
+        setIps(r.allowedIps.join('\n'));
+      })
+      .catch(() => setData(null));
+  }, []);
+  useEffect(load, [load]);
+  if (!data) return null;
+  const change = async (body: { requireMfa?: boolean; allowedIps?: string[] }) => {
+    setSaving(true);
+    try {
+      const r = await api<NonNullable<typeof data>>('/api/admin/security', { method: 'PUT', body });
+      setData(r);
+      setIps(r.allowedIps.join('\n'));
+      message.success(t('common.saved'));
+      onChanged();
+    } catch (err) {
+      const d = err instanceof ClientApiError ? err.details : undefined;
+      const ipError = d?.allowedIps?.[0];
+      message.error(
+        d?.requireMfa
+          ? t('mfa.enableOwnFirst')
+          : ipError === 'current_ip_not_included'
+            ? t('mfa.ipNotIncluded')
+            : ipError === 'current_ip_unknown'
+              ? t('mfa.ipUnknown')
+              : d && Object.keys(d).some((k) => k.startsWith('allowedIps.'))
+                ? t('mfa.ipInvalid')
+                : (err as Error).message,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Card size="small" title={t('mfa.securityTitle')} style={{ marginBottom: 16 }} data-testid="security-settings">
+      <Space wrap>
+        <Switch checked={data.requireMfa} loading={saving} disabled={!data.configured} onChange={(v) => void change({ requireMfa: v })} aria-label={t('mfa.requireAll')} data-testid="require-mfa" />
+        <Typography.Text>{t('mfa.requireAll')}</Typography.Text>
+        <Typography.Text type="secondary">{t('mfa.adoption', { enabled: data.mfaEnabled, total: data.activeUsers })}</Typography.Text>
+      </Space>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
+        {data.configured ? t('mfa.requireHint') : t('mfa.notConfigured')}
+      </Typography.Paragraph>
+      {/* 允许的 IP：每行一个地址或网段 / allowed IPs: one address or range per line */}
+      <Typography.Text strong>{t('mfa.allowedIps')}</Typography.Text>
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+        {t('mfa.allowedIpsHint')} {t('mfa.currentIp', { ip: data.currentIp ?? t('mfa.unknownIp') })}
+      </Typography.Paragraph>
+      <Input.TextArea rows={3} value={ips} onChange={(e) => setIps(e.target.value)} placeholder={'203.0.113.0/24\n198.51.100.7'} aria-label={t('mfa.allowedIps')} data-testid="allowed-ips" style={{ maxWidth: 420 }} />
+      <div style={{ marginTop: 8 }}>
+        <Button onClick={() => void change({ allowedIps: ips.split(/[\n,]/).map((x) => x.trim()).filter(Boolean) })} loading={saving} data-testid="allowed-ips-save">
+          {t('common.save')}
+        </Button>
+      </div>
     </Card>
   );
 }

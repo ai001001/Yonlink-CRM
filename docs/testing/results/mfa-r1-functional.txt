@@ -1,0 +1,23 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+72 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ tests/mfa/mfa.r1-functional.test.ts > mfa R1 primitives > RFC 6238 测试向量、Base32、加密、恢复码 / RFC 6238 vectors, Base32, encryption, recovery codes 636ms
+ ✓ tests/mfa/mfa.r1-functional.test.ts > mfa R1 setup > 开始设置、确认启用、恢复码、重复设置、API 密钥与演示账号 / setup, enable, recovery codes, repeat, API keys, demo accounts 485ms
+ ✓ tests/mfa/mfa.r1-functional.test.ts > mfa R1 sign-in > 挑战、验证码、重放、恢复码、错误上限与过期 / challenge, code, replay, recovery, attempt cap, expiry 796ms
+ ✓ tests/mfa/mfa.r1-functional.test.ts > mfa R1 disable and regenerate > 关闭需要密码与验证码；重新生成恢复码作废旧码 / disabling needs password and code; regeneration voids old codes 662ms
+ ✓ tests/mfa/mfa.r1-functional.test.ts > mfa R1 IP restriction primitives > 可信客户端 IP、条目校验与匹配 / trusted client IP, entry validation and matching 192ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  10:17:27
+   Duration  5.53s (tests 83%, import 12%, transform 4%, setup 1%)
+

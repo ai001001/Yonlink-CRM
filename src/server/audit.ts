@@ -8,6 +8,7 @@
  * - 未列出的字段（如密码哈希、会话令牌）一律不记录 / unlisted fields (password hashes, tokens) are never recorded
  */
 import type { Prisma } from '@/generated/prisma/client';
+import { clientIp } from './ip-access';
 
 /** 请求来源信息 / Request origin metadata */
 export interface RequestMeta {
@@ -16,7 +17,7 @@ export interface RequestMeta {
 }
 
 /** 审计对象类型 / Audited entity types */
-export type AuditEntity = 'lead' | 'account' | 'contact' | 'deal' | 'activity' | 'note' | 'product' | 'quote' | 'order' | 'invoice' | 'report' | 'rate' | 'campaign' | 'ticket' | 'sla' | 'scoring' | 'assignment' | 'workflow' | 'approval' | 'apikey' | 'webhook' | 'validation' | 'customfield' | 'territory' | 'macro' | 'blueprint' | 'cadence' | 'portal' | 'warehouse' | 'module' | 'customrecord' | 'picklist' | 'role' | 'fieldpermission' | 'sharing' | 'article' | 'vendor' | 'purchase' | 'pricebook' | 'webform' | 'tag' | 'view' | 'attachment' | 'target' | 'user' | 'auth';
+export type AuditEntity = 'lead' | 'account' | 'contact' | 'deal' | 'activity' | 'note' | 'product' | 'quote' | 'order' | 'invoice' | 'report' | 'rate' | 'campaign' | 'ticket' | 'sla' | 'scoring' | 'assignment' | 'workflow' | 'approval' | 'apikey' | 'webhook' | 'validation' | 'customfield' | 'territory' | 'macro' | 'blueprint' | 'cadence' | 'portal' | 'warehouse' | 'module' | 'customrecord' | 'picklist' | 'role' | 'fieldpermission' | 'sharing' | 'security' | 'article' | 'vendor' | 'purchase' | 'pricebook' | 'webform' | 'tag' | 'view' | 'attachment' | 'target' | 'user' | 'auth';
 
 /** 字段策略 / Field policy */
 type Policy = 'plain' | 'mask' | 'redact';
@@ -55,6 +56,8 @@ export const AUDIT_FIELDS: Record<Exclude<AuditEntity, 'auth'>, Record<string, P
   report: {},
   // 字段权限的变更按字段记录访问级别 / field permission changes record access levels per field
   fieldpermission: {},
+  // 组织安全设置只记开关变化 / security settings record only the switch
+  security: {},
   sharing: { name: 'plain', entity: 'plain', sourceUserId: 'plain', sourceRole: 'plain', targetUserId: 'plain', targetRole: 'plain', access: 'plain', isActive: 'plain' },
   campaign: {
     name: 'plain', type: 'plain', status: 'plain', startDate: 'plain', endDate: 'plain', currency: 'plain', budget: 'plain', actualCost: 'plain',
@@ -224,9 +227,9 @@ export async function audit(tx: Prisma.TransactionClient, entry: AuditEntry): Pr
  * Extract request metadata (first X-Forwarded-For address behind a reverse proxy).
  */
 export function requestMeta(req: Request): RequestMeta {
-  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  // 取可信反向代理追加的客户端 IP（最左侧的值可被伪造）/ the client IP appended by the trusted proxy (the leftmost value can be forged)
   return {
-    ip: forwarded || req.headers.get('x-real-ip') || null,
+    ip: clientIp(req),
     userAgent: req.headers.get('user-agent'),
   };
 }

@@ -16,3 +16,6 @@ if (!process.env.ATTACHMENTS_DIR) {
   const { join } = await import('node:path');
   process.env.ATTACHMENTS_DIR = join(tmpdir(), 'yonlink-test-attachments');
 }
+
+// 两步验证的加密密钥：测试使用固定的测试专用密钥（不是任何环境的真实密钥）/ a fixed test-only MFA key (not a real key of any environment)
+process.env.MFA_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64');

@@ -4,6 +4,6 @@
 import { authedRoute, parseBody, preflight } from '@/server/http';
 import { getProfile, profileUpdateSchema, updateProfile } from '@/server/modules/profile';
 
-export const GET = authedRoute(async (_req, ctx) => Response.json(await getProfile(ctx)));
+export const GET = authedRoute(async (_req, ctx) => Response.json(await getProfile(ctx)), { allowMfaSetup: true });
 export const PATCH = authedRoute(async (req, ctx) => Response.json(await updateProfile(ctx, await parseBody(req, profileUpdateSchema))));
 export const OPTIONS = preflight;

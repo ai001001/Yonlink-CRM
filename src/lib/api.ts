@@ -72,7 +72,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => null)) as { error?: { code: string; details?: Record<string, string[]> } } | null;
   if (!res.ok) {
-    if (res.status === 401 && path !== '/api/auth/login') {
+    if (res.status === 401 && path !== '/api/auth/login' && path !== '/api/auth/mfa') {
       setToken(null);
       window.dispatchEvent(new Event('yonlink:unauthorized'));
     }

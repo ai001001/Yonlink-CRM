@@ -25,10 +25,12 @@ interface DemoAccount {
 const ROLE_COLOR: Record<string, string> = { ADMIN: 'red', MANAGER: 'purple', SALES: 'blue', READONLY: 'default' };
 
 export default function LoginPage() {
-  const { me, signIn, signInDemo } = useAuth();
+  const { me, signIn, completeMfa, signInDemo } = useAuth();
   const router = useRouter();
   const { message } = App.useApp();
   const [submitting, setSubmitting] = useState(false);
+  // 两步验证的第二步（密码通过后）/ the second step of two-step verification (after the password)
+  const [challenge, setChallenge] = useState<string | null>(null);
   const [demo, setDemo] = useState<DemoAccount[]>([]);
   const [demoBusy, setDemoBusy] = useState<string | null>(null);
   // 挂载后再渲染内容：预渲染为默认语言，浏览器可能是英文，避免水合不一致 / render after mount (prerender uses the default locale)
@@ -77,15 +79,46 @@ export default function LoginPage() {
         </Typography.Title>
         <Typography.Paragraph type="secondary">{t('app.brand')}</Typography.Paragraph>
         {STATIC_PREVIEW && <Alert type="warning" showIcon title={t('app.noBackend')} style={{ marginBottom: 16 }} />}
+        {challenge ? (
+          <Form
+            layout="vertical"
+            data-testid="mfa-step"
+            onFinish={async (v: { code: string }) => {
+              setSubmitting(true);
+              try {
+                await completeMfa(challenge, v.code);
+              } catch (err) {
+                // 挑战过期或错误次数过多时回到密码步骤 / back to the password step when the challenge expired or was voided
+                const details = (err as { details?: Record<string, string[]> }).details;
+                if (details?.challenge) setChallenge(null);
+                message.error(details?.challenge ? t('mfa.expired') : details?.code ? t('mfa.wrongCode') : details?.ip ? t('mfa.ipBlocked') : (err as Error).message);
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+          >
+            <Typography.Paragraph>{t('mfa.loginHint')}</Typography.Paragraph>
+            <Form.Item name="code" label={t('mfa.code')} rules={[{ required: true, message: t('common.required', { field: t('mfa.code') }) }]}>
+              <Input autoComplete="one-time-code" inputMode="text" maxLength={20} autoFocus />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" block loading={submitting}>
+              {t('mfa.verify')}
+            </Button>
+            <Button type="link" block onClick={() => setChallenge(null)} style={{ marginTop: 8 }}>
+              {t('mfa.backToPassword')}
+            </Button>
+          </Form>
+        ) : (
         <Form
           layout="vertical"
           disabled={STATIC_PREVIEW}
           onFinish={async (v: { email: string; password: string }) => {
             setSubmitting(true);
             try {
-              await signIn(v.email, v.password);
+              const next = await signIn(v.email, v.password);
+              if (next) setChallenge(next.challenge);
             } catch (err) {
-              message.error((err as Error).message);
+              message.error((err as { details?: Record<string, string[]> }).details?.ip ? t('mfa.ipBlocked') : (err as Error).message);
             } finally {
               setSubmitting(false);
             }
@@ -101,6 +134,7 @@ export default function LoginPage() {
             {t('login.submit')}
           </Button>
         </Form>
+        )}
         <div style={{ marginTop: 16 }}>
           <ContactInfo variant="card" />
         </div>

@@ -19,6 +19,8 @@ export interface Me {
   isDemo: boolean;
   /** 服务端返回的权限点（仅用于界面显示，服务端仍逐请求校验）/ permissions from the server (UI only) */
   permissions: string[];
+  /** 组织要求两步验证而本人未启用：只能先完成设置 / required two-step setup pending: only the setup is available */
+  mfaSetupRequired?: boolean;
   /** 字段权限（隐藏、只读的字段）/ field-level rules (hidden and read-only fields) */
   fieldAccess?: FieldAccessRules;
   /** 可编辑范围：自己及下属、读写共享给自己的负责人（系统管理员为 null）/ editable scope: the team and read/write-shared owners (null for admins) */
@@ -29,7 +31,10 @@ export interface Me {
 interface AuthState {
   me: Me | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  /** 密码登录；启用两步验证时返回第二步的挑战 / password sign-in; returns the second-step challenge when two-step is on */
+  signIn: (email: string, password: string) => Promise<{ challenge: string } | null>;
+  /** 登录第二步：验证码或恢复码 / second sign-in step: a code or a recovery code */
+  completeMfa: (challenge: string, code: string) => Promise<void>;
   signInDemo: (userId: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** 重新读取当前用户（如修改显示名称后）/ reload the current user (e.g. after renaming) */
@@ -71,7 +76,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      const res = await api<{ token: string }>('/api/auth/login', { method: 'POST', body: { email, password } });
+      const res = await api<{ token?: string; mfaRequired?: boolean; challenge?: string }>('/api/auth/login', { method: 'POST', body: { email, password } });
+      if (res.mfaRequired && res.challenge) return { challenge: res.challenge };
+      setToken(res.token!);
+      await refresh();
+      return null;
+    },
+    [refresh],
+  );
+
+  const completeMfa = useCallback(
+    async (challenge: string, code: string) => {
+      const res = await api<{ token: string }>('/api/auth/mfa', { method: 'POST', body: { challenge, code } });
       setToken(res.token);
       await refresh();
     },
@@ -93,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(null);
   }, []);
 
-  return <AuthContext.Provider value={{ me, loading, signIn, signInDemo, signOut, refresh }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ me, loading, signIn, completeMfa, signInDemo, signOut, refresh }}>{children}</AuthContext.Provider>;
 }
 
 /**

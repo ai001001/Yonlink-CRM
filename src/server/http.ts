@@ -133,9 +133,11 @@ export function publicRoute(handler: PublicHandler) {
  * Wrap an authenticated route: every request verifies the session server-side;
  * the organization id comes only from the session.
  */
-export function authedRoute(handler: AuthedHandler) {
+export function authedRoute(handler: AuthedHandler, opts: { allowMfaSetup?: boolean } = {}) {
   return publicRoute(async (req, route) => {
     const ctx = await authenticate(req);
+    // 组织要求两步验证而本人未启用：只放行两步验证设置、个人信息与退出 / setup required: only the setup, profile and sign-out pass
+    if (ctx.mfaSetupRequired && !opts.allowMfaSetup) throw new ApiError(403, 'FORBIDDEN', 'Two-step verification must be set up first', { mfa: ['setup_required'] });
     return handler(req, ctx, route);
   });
 }
