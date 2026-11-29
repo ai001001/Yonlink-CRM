@@ -593,6 +593,14 @@ export async function executeRule(
           skipped.push(`UPDATE_FIELD ${a.field}: blueprint`);
           break;
         }
+        // 商机阶段须属于其管道，否则跳过 / a deal stage outside the deal's pipeline is skipped
+        if (ev.entity === WorkflowEntity.DEAL && a.field === 'stage') {
+          const p = await tx.pipeline.findFirst({ where: { id: String(record.pipelineId), organizationId: org }, select: { stages: true } });
+          if (p && !p.stages.includes(a.value as DealStage)) {
+            skipped.push(`UPDATE_FIELD ${a.field}: not_in_pipeline`);
+            break;
+          }
+        }
         const before = norm(record[a.field]);
         if (before === a.value) {
           done.push(`UPDATE_FIELD ${a.field}=${a.value} (unchanged)`);

@@ -10,7 +10,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
-import { assertOption, firstActiveOpenStage } from './picklists';
+import { assertOption } from './picklists';
 import { detachSharedActivities } from './activities';
 import { assertCampaign } from './campaign-links';
 import { removeStaleRoles } from './deal-contact-roles';
@@ -21,6 +21,7 @@ import { gradeRange, scoreListFields, scoreOrder } from './scoring-grades';
 import { tagFilter, tagsInclude } from './tags';
 import { assertValidRecord } from './validation-rules';
 import { customDiff, customInput, resolveCustom } from './custom-fields';
+import { assertStageInPipeline, defaultPipeline, firstOpenStage, resolvePipeline } from './pipelines';
 import { assertFieldWrites } from '../field-security';
 import { readableDeals, territoryIdsFor, territoryReadScope } from './territory-rules';
 import { assertNotControlled } from './blueprint-rules';
@@ -62,6 +63,8 @@ const fields = {
   custom: customInput,
   /** 来源市场活动 / source campaign */
   campaignId: optionalUuid.optional(),
+  /** 销售管道（不填时为默认管道；阶段须属于该管道）/ pipeline (defaults to the default one; the stage must belong to it) */
+  pipelineId: z.uuid().optional(),
 };
 
 /** 新建商机 / Create deal */
@@ -77,6 +80,7 @@ export const dealListSchema = listQuery.extend({
   ownerId: z.uuid().optional(),
   tagId: z.uuid().optional(),
   campaignId: z.uuid().optional(),
+  pipelineId: z.uuid().optional(),
   /** 客户所在区域（含下级）、NONE 或 MINE / the account's territory (with descendants), NONE or MINE */
   territoryId: territoryFilter,
   ...scoreListFields,
@@ -88,6 +92,7 @@ const include = {
   _count: { select: { lineItems: true } },
   tags: tagsInclude,
   campaign: { select: { id: true, name: true } },
+  pipeline: { select: { id: true, name: true, stages: true } },
 } satisfies Prisma.DealInclude;
 
 /**
@@ -111,7 +116,7 @@ export function dealWhere(
   scope: string[] = [],
 ): Prisma.DealWhereInput {
   const territory: Prisma.DealWhereInput = territories === undefined ? {} : { account: { territoryId: territories === null ? null : { in: territories } } };
-  const where: Prisma.DealWhereInput = { AND: [readableDeals(ctx, scope), { stage: query.stage, accountId: query.accountId, ownerId: query.ownerId, campaignId: query.campaignId, score }, tagFilter(query.tagId), territory] };
+  const where: Prisma.DealWhereInput = { AND: [readableDeals(ctx, scope), { stage: query.stage, accountId: query.accountId, ownerId: query.ownerId, campaignId: query.campaignId, pipelineId: query.pipelineId, score }, tagFilter(query.tagId), territory] };
   if (query.q) {
     const c = containsText(query.q);
     where.OR = [{ name: c }, { account: { name: c } }];
@@ -170,9 +175,14 @@ export async function createDeal(ctx: AuthContext, input: z.infer<typeof dealCre
   await assertCampaign(ctx.organizationId, data.campaignId);
   await assertAccount(ctx, data.accountId);
   const owner = await resolveOwner(ctx.organizationId, ownerId, ctx.userId);
-  // 阶段须为启用的选项；不填时用第一个启用的进行中阶段 / the stage must be active; defaults to the first active open stage
-  if (data.stage) await assertOption(ctx.organizationId, 'DEAL_STAGE', data.stage, null, 'stage');
-  else data.stage = (await firstActiveOpenStage(ctx.organizationId)) as DealStage;
+  // 管道：给定的须启用，否则为默认管道；阶段须为启用的选项且属于管道，不填时为管道中第一个启用的进行中阶段
+  // pipeline: a given one must be active, else the default; the stage must be active and in the pipeline, defaulting to its first active open stage
+  const pipeline = await resolvePipeline(ctx.organizationId, data.pipelineId);
+  data.pipelineId = pipeline.id;
+  if (data.stage) {
+    await assertOption(ctx.organizationId, 'DEAL_STAGE', data.stage, null, 'stage');
+    assertStageInPipeline(data.stage, pipeline);
+  } else data.stage = await firstOpenStage(ctx.organizationId, pipeline.stages);
   // 字段验证规则（按写入后的值）/ validation rules on the values as written
   await assertValidRecord(ctx.organizationId, 'DEAL', { ...data, ownerId: owner });
   const cf = await resolveCustom(ctx.organizationId, 'DEAL', custom, null, ctx);
@@ -205,6 +215,11 @@ export async function updateDeal(ctx: AuthContext, id: string, input: z.infer<ty
   await assertCampaign(ctx.organizationId, data.campaignId);
   // 改为的阶段须启用（流程蓝图转换按管理员配置执行，不检查）/ a new stage must be active (blueprint transitions follow the admin's setup)
   if (!opts.expectedStage) await assertOption(ctx.organizationId, 'DEAL_STAGE', data.stage, current.stage, 'stage');
+  // 换管道时须为启用的管道；阶段（新的或原有的）须属于目标管道 / a new pipeline must be active; the (new or kept) stage must belong to the target
+  if ((data.pipelineId !== undefined && data.pipelineId !== current.pipelineId) || (data.stage !== undefined && data.stage !== current.stage)) {
+    const target = data.pipelineId !== undefined && data.pipelineId !== current.pipelineId ? await resolvePipeline(ctx.organizationId, data.pipelineId) : current.pipeline;
+    assertStageInPipeline(data.stage ?? current.stage, target);
+  }
   // 有产品明细时金额由明细计算，币种需与明细一致 / with line items the amount is computed and the currency is locked
   if (data.amount !== undefined || (data.currency !== undefined && data.currency !== current.currency)) {
     const items = await prisma.dealLineItem.count({ where: { organizationId: ctx.organizationId, dealId: id } });
@@ -268,6 +283,8 @@ export async function deleteDeal(ctx: AuthContext, id: string): Promise<void> {
 /** 看板查询（无分页，每列最多 limit 张卡片）/ Board query (no paging, up to `limit` cards per column) */
 export const dealBoardSchema = z.object({
   q: z.string().trim().max(100).optional(),
+  /** 管道（不填为默认管道）/ pipeline (defaults to the default one) */
+  pipelineId: z.uuid().optional(),
   accountId: z.uuid().optional(),
   ownerId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -288,13 +305,17 @@ export interface BoardColumn {
  * Pipeline board: one column per stage with count, per-currency totals and cards ordered by expected
  * close date (dateless last). Visibility matches the list (sales reps see their own deals only).
  */
-export async function dealBoard(ctx: AuthContext, query: z.infer<typeof dealBoardSchema>): Promise<{ columns: BoardColumn[] }> {
+export async function dealBoard(ctx: AuthContext, query: z.infer<typeof dealBoardSchema>): Promise<{ pipeline: { id: string; name: string }; columns: BoardColumn[] }> {
   const where: Prisma.DealWhereInput = { AND: [readableDeals(ctx, await territoryReadScope(ctx)), { accountId: query.accountId, ownerId: query.ownerId }] };
   if (query.q) {
     const c = containsText(query.q);
     where.OR = [{ name: c }, { account: { name: c } }];
   }
-  const stages = Object.values(DealStage);
+  // 看板按一条管道显示其阶段 / the board shows one pipeline and its stages
+  const pipeline = query.pipelineId ? await prisma.pipeline.findFirst({ where: { id: query.pipelineId, organizationId: ctx.organizationId }, select: { id: true, name: true, stages: true } }) : await defaultPipeline(ctx.organizationId);
+  if (!pipeline) throw notFound();
+  where.AND = [...(where.AND as Prisma.DealWhereInput[]), { pipelineId: pipeline.id }];
+  const stages = pipeline.stages;
   const [groups, ...cards] = await prisma.$transaction([
     prisma.deal.groupBy({
       by: ['stage', 'currency'],
@@ -313,6 +334,7 @@ export async function dealBoard(ctx: AuthContext, query: z.infer<typeof dealBoar
     ),
   ]);
   return {
+    pipeline: { id: pipeline.id, name: pipeline.name },
     columns: stages.map((stage, i) => {
       const rows = groups.filter((g) => g.stage === stage);
       const count = rows.reduce((n, g) => n + ((g._count as { _all: number } | undefined)?._all ?? 0), 0);

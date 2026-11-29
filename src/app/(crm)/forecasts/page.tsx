@@ -13,6 +13,7 @@ import { usePermissions } from '@/components/AuthProvider';
 import { ExportButton } from '@/components/ExportButton';
 import { t, tEnum } from '@/i18n';
 import { api, qs } from '@/lib/api';
+import { usePipelines } from '@/lib/pipelines';
 import { fmtMoney } from '@/lib/format';
 
 const CURRENCIES = ['CNY', 'USD', 'EUR', 'HKD', 'JPY'];
@@ -98,17 +99,20 @@ export default function ForecastsPage() {
   const [currency, setCurrency] = useState('CNY');
   const [data, setData] = useState<Forecast | null>(null);
   const [loading, setLoading] = useState(true);
+  // 只统计某条管道的商机（目标不分管道）/ deals of one pipeline only (targets are not per pipeline)
+  const [pipelineId, setPipelineId] = useState<string>();
+  const pipelines = usePipelines();
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await api<Forecast>(`/api/forecasts${qs({ period: periodOf(kind, date), currency })}`));
+      setData(await api<Forecast>(`/api/forecasts${qs({ period: periodOf(kind, date), currency, pipelineId })}`));
     } catch (err) {
       message.error((err as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [kind, date, currency, message]);
+  }, [kind, date, currency, pipelineId, message]);
 
   useEffect(() => {
     // 条件变化时加载 / load when the period or currency changes
@@ -141,7 +145,8 @@ export default function ForecastsPage() {
         />
         <DatePicker aria-label={t('forecasts.period')} picker={kind} allowClear={false} value={date} onChange={(d) => d && setDate(d)} />
         <Select aria-label={t('forecasts.currency')} style={{ width: 100 }} value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
-        <ExportButton excel resource="forecasts" fileName={`forecast-${currency}-${periodOf(kind, date)}`} filters={{ period: periodOf(kind, date), currency }} />
+        <Select aria-label={t('pipelines.pipeline')} allowClear placeholder={t('pipelines.all')} style={{ width: 160 }} value={pipelineId} onChange={setPipelineId} options={pipelines.map((p) => ({ value: p.id, label: p.name }))} />
+        <ExportButton excel resource="forecasts" fileName={`forecast-${currency}-${periodOf(kind, date)}`} filters={{ period: periodOf(kind, date), currency, pipelineId }} />
       </Space>
       <Alert type="info" showIcon title={`${t('forecasts.hint', { probs })}${perm.can('record.read.all') ? '' : t('forecasts.salesScope')}`} style={{ marginBottom: 12 }} />
       {data?.kind === 'quarter' && perm.can('forecast.manage') && <Alert type="warning" showIcon title={t('forecasts.quarterHint')} style={{ marginBottom: 12 }} />}

@@ -33,6 +33,8 @@ const STAGE_COLOR: Record<string, string> = {
 interface Props {
   /** 搜索词（与列表共用）/ search term shared with the list */
   q: string;
+  /** 管道（不填为默认管道）/ pipeline (defaults to the default one) */
+  pipelineId?: string;
   /** 变化时重新加载 / reload when it changes */
   version: number;
   /** 打开详情 / open the detail drawer */
@@ -41,7 +43,7 @@ interface Props {
   scoreConfig?: ScoringConfig | null;
 }
 
-export function DealBoard({ q, version, onOpen, scoreConfig }: Props) {
+export function DealBoard({ q, pipelineId, version, onOpen, scoreConfig }: Props) {
   const { message } = App.useApp();
   const perm = usePermissions();
   const [columns, setColumns] = useState<Column[] | null>(null);
@@ -49,11 +51,11 @@ export function DealBoard({ q, version, onOpen, scoreConfig }: Props) {
 
   const load = useCallback(async () => {
     try {
-      setColumns((await api<{ columns: Column[] }>(`/api/deals/board${qs({ q })}`)).columns);
+      setColumns((await api<{ columns: Column[] }>(`/api/deals/board${qs({ q, pipelineId })}`)).columns);
     } catch (err) {
       message.error((err as Error).message);
     }
-  }, [q, message]);
+  }, [q, pipelineId, message]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

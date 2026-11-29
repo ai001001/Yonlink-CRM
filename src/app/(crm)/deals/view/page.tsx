@@ -44,7 +44,9 @@ function DealView({ id }: { id: string }) {
     // 有产品明细时金额与币种由明细决定 / with line items the amount and currency follow the items
     { key: 'amount', label: 'deals.amount', editor: 'amount', required: true, render: (r) => fmtMoney(r.amount, r.currency), value: (r) => r.amount, editable: (r) => !hasItems(r) },
     { key: 'currency', label: 'deals.currency', editor: 'select', required: true, render: (r) => r.currency, value: (r) => r.currency, options: () => CURRENCIES.map((c) => ({ value: c, label: c })), editable: (r) => !hasItems(r) },
-    { key: 'stage', label: 'deals.stage', editor: 'select', required: true, render: (r) => tEnum('dealStage', r.stage), value: (r) => r.stage, options: (r) => pickOptions('dealStage', STAGES, 'active', r.stage), editable: () => !blueprint },
+    { key: 'stage', label: 'deals.stage', editor: 'select', required: true, render: (r) => tEnum('dealStage', r.stage), value: (r) => r.stage, options: (r) => pickOptions('dealStage', r.pipeline?.stages ?? STAGES, 'active', r.stage), editable: () => !blueprint },
+    // 管道在编辑表单中修改（换管道可能需要同时换阶段）/ the pipeline changes in the edit form (it may need a new stage too)
+    { key: 'pipelineId', label: 'pipelines.pipeline', editor: 'none', render: (r) => r.pipeline?.name ?? null },
     { key: 'expectedCloseDate', label: 'deals.expectedCloseDate', editor: 'date', render: (r) => (r.expectedCloseDate ? fmtDate(r.expectedCloseDate) : null), value: (r) => r.expectedCloseDate?.slice(0, 10) ?? null },
     { key: 'ownerId', label: 'common.owner', editor: 'owner', render: (r) => r.owner?.name ?? t('common.unassigned'), value: (r) => r.ownerId, editable: () => perm.canAssign },
     { key: 'description', label: 'common.description', editor: 'textarea', render: (r) => r.description, value: (r) => r.description },

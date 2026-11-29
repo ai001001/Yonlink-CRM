@@ -275,7 +275,9 @@ export async function availableTransitions(ctx: AuthContext, entity: RecordEntit
   } catch {
     editable = false;
   }
-  const transitions = editable && !record.convertedAt ? parseTransitions(bp.transitions).filter((tr) => tr.from.includes(state) && (tr.roles as UserRole[]).includes(ctx.role)) : [];
+  // 商机只列出目标阶段属于其管道的转换 / deals only list transitions whose target stage is in their pipeline
+  const pipelineStages = (record.pipeline as { stages?: string[] } | undefined)?.stages;
+  const transitions = editable && !record.convertedAt ? parseTransitions(bp.transitions).filter((tr) => tr.from.includes(state) && (tr.roles as UserRole[]).includes(ctx.role) && (!pipelineStages || pipelineStages.includes(tr.to))) : [];
   return {
     blueprint: { id: bp.id, name: bp.name },
     state,

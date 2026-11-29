@@ -57,6 +57,10 @@ export function toApiError(err: unknown): ApiError {
     // P2003：外键约束 / FK violation
     if (err.code === 'P2003') return new ApiError(409, 'CONFLICT', 'Related records prevent this operation');
   }
+  // 管道的数据库兜底（并发时应用层检查可能已过期）/ pipeline database guards (the app check can be stale under concurrency)
+  const text = err instanceof Error ? err.message : '';
+  if (text.includes('deal stage not in pipeline')) return new ApiError(400, 'VALIDATION_ERROR', 'The stage is not in the pipeline', { stage: ['not_in_pipeline'] });
+  if (text.includes('pipeline stage in use')) return new ApiError(409, 'CONFLICT', 'Stages still used by deals', { stages: ['in_use'] });
   console.error('[api] unexpected error', err instanceof Error ? err.message : 'unknown');
   return new ApiError(500, 'INTERNAL_ERROR', 'Internal server error');
 }

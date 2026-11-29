@@ -10,6 +10,7 @@ import type { Dayjs } from 'dayjs';
 import { t } from '@/i18n';
 import { pickOptions, pickValues } from '@/lib/picklists';
 import { api, ClientApiError } from '@/lib/api';
+import { CLOSED_STAGES, usePipelines } from '@/lib/pipelines';
 import type { Ref } from '@/lib/types';
 import { RecordSelect } from './RecordSelect';
 
@@ -53,6 +54,9 @@ export function ConvertLeadModal({ lead, onClose, onConverted }: Props) {
   const [saving, setSaving] = useState(false);
   const accountMode = Form.useWatch('accountMode', form);
   const createDeal = Form.useWatch('createDeal', form);
+  // 新商机进入默认管道：阶段只列默认管道中的 / the new deal joins the default pipeline, so only its stages are offered
+  const pipelines = usePipelines();
+  const defaultStages = pipelines.find((p) => p.isDefault)?.stages ?? STAGES;
 
   useEffect(() => {
     if (!lead) return;
@@ -60,6 +64,11 @@ export function ConvertLeadModal({ lead, onClose, onConverted }: Props) {
     const base = lead.company ?? lead.name;
     form.setFieldsValue({ accountName: base, dealName: base });
   }, [lead, form]);
+  // 默认管道读取后，阶段不在其中时改为其第一个进行中阶段（不重置其他输入）/ once loaded, move the stage into the default pipeline (other input is kept)
+  useEffect(() => {
+    if (!lead || defaultStages.includes(form.getFieldValue('stage'))) return;
+    form.setFieldsValue({ stage: pickValues('dealStage', defaultStages.filter((s) => !CLOSED_STAGES.includes(s)), 'active')[0] ?? defaultStages[0] });
+  }, [lead, form, defaultStages]);
 
   const submit = async () => {
     if (!lead) return;

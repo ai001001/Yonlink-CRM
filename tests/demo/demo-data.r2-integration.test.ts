@@ -3,9 +3,10 @@
  * Turbocharger demo data round 2: integration tests.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildDemoData, demoCadenceActivities, demoDuplicates, DEMO_ORG_NAME, DEMO_USERS, LEGACY_DEMO_ORG_NAMES } from '../../prisma/demo-data';
+import { buildDemoData, demoCadenceActivities, demoDuplicates, DEMO_ORG_NAME, DEMO_USERS, inDemoRenewal, LEGACY_DEMO_ORG_NAMES } from '../../prisma/demo-data';
 import { seedDemo } from '../../prisma/seed-demo';
 import * as board from '@/app/api/deals/board/route';
+import * as pipelineList from '@/app/api/pipelines/route';
 import * as dashboard from '@/app/api/dashboard/route';
 import * as leads from '@/app/api/leads/route';
 import { hashToken } from '@/server/auth';
@@ -97,13 +98,19 @@ describe('demo data R2 roles & consistency', () => {
   it('看板各列合计与数据集金额一致（按币种精确）/ board totals equal dataset amounts per currency', async () => {
     await seedDemo();
     const token = await tokenFor('manager@demo.yonlink.test');
-    const b = (await call(board.GET, { token })).json;
-    for (const col of b.columns as { stage: string; count: number; sums: { currency: string; amount: string }[] }[]) {
-      const expected = data.deals.filter((d) => d.stage === col.stage);
-      expect(col.count).toBe(expected.length);
-      for (const s of col.sums) {
-        const cents = expected.filter((d) => d.currency === s.currency).reduce((n, d) => n + Math.round(Number(d.amount) * 100), 0);
-        expect(Math.round(Number(s.amount) * 100)).toBe(cents);
+    // 看板按管道显示（#72）：逐条管道核对，演示商机按 inDemoRenewal 分入续约管道 / the board is per pipeline (#72); check each, demo deals split by inDemoRenewal
+    const pipelines = (await call(pipelineList.GET, { token })).json.items as { id: string; isDefault: boolean }[];
+    expect(pipelines).toHaveLength(2);
+    for (const p of pipelines) {
+      const b = (await call(board.GET, { token, query: { pipelineId: p.id } })).json;
+      const inPipeline = data.deals.filter((d, i) => inDemoRenewal(i, d.stage) !== p.isDefault);
+      for (const col of b.columns as { stage: string; count: number; sums: { currency: string; amount: string }[] }[]) {
+        const expected = inPipeline.filter((d) => d.stage === col.stage);
+        expect(col.count).toBe(expected.length);
+        for (const s of col.sums) {
+          const cents = expected.filter((d) => d.currency === s.currency).reduce((n, d) => n + Math.round(Number(d.amount) * 100), 0);
+          expect(Math.round(Number(s.amount) * 100)).toBe(cents);
+        }
       }
     }
   });

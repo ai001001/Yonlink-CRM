@@ -17,7 +17,7 @@ export interface RequestMeta {
 }
 
 /** 审计对象类型 / Audited entity types */
-export type AuditEntity = 'lead' | 'account' | 'contact' | 'deal' | 'activity' | 'note' | 'product' | 'quote' | 'order' | 'invoice' | 'report' | 'rate' | 'campaign' | 'ticket' | 'sla' | 'scoring' | 'assignment' | 'workflow' | 'approval' | 'apikey' | 'webhook' | 'validation' | 'customfield' | 'territory' | 'macro' | 'blueprint' | 'cadence' | 'portal' | 'warehouse' | 'module' | 'customrecord' | 'picklist' | 'role' | 'fieldpermission' | 'sharing' | 'security' | 'article' | 'vendor' | 'purchase' | 'pricebook' | 'webform' | 'tag' | 'view' | 'attachment' | 'target' | 'user' | 'auth';
+export type AuditEntity = 'lead' | 'account' | 'contact' | 'deal' | 'activity' | 'note' | 'product' | 'quote' | 'order' | 'invoice' | 'report' | 'rate' | 'campaign' | 'ticket' | 'sla' | 'scoring' | 'assignment' | 'workflow' | 'approval' | 'apikey' | 'webhook' | 'validation' | 'customfield' | 'territory' | 'macro' | 'blueprint' | 'cadence' | 'portal' | 'warehouse' | 'module' | 'customrecord' | 'picklist' | 'role' | 'fieldpermission' | 'sharing' | 'security' | 'pipeline' | 'article' | 'vendor' | 'purchase' | 'pricebook' | 'webform' | 'tag' | 'view' | 'attachment' | 'target' | 'user' | 'auth';
 
 /** 字段策略 / Field policy */
 type Policy = 'plain' | 'mask' | 'redact';
@@ -58,6 +58,8 @@ export const AUDIT_FIELDS: Record<Exclude<AuditEntity, 'auth'>, Record<string, P
   fieldpermission: {},
   // 组织安全设置只记开关变化 / security settings record only the switch
   security: {},
+  // 管道的变更按名称与阶段记录 / pipeline changes record names and stages
+  pipeline: {},
   sharing: { name: 'plain', entity: 'plain', sourceUserId: 'plain', sourceRole: 'plain', targetUserId: 'plain', targetRole: 'plain', access: 'plain', isActive: 'plain' },
   campaign: {
     name: 'plain', type: 'plain', status: 'plain', startDate: 'plain', endDate: 'plain', currency: 'plain', budget: 'plain', actualCost: 'plain',

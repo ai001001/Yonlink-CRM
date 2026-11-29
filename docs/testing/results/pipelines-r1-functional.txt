@@ -1,0 +1,22 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+74 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ tests/pipelines/pipelines.r1-functional.test.ts > pipelines R1 maintenance > 默认管道、校验、排序、权限、上限、审计 / default, validation, ordering, permission, cap, audit 1298ms
+ ✓ tests/pipelines/pipelines.r1-functional.test.ts > pipelines R1 deals > 商机与管道：阶段、默认值、停用、换管道、筛选、看板 / deals and pipelines: stages, defaults, inactive, moves, filters, board 916ms
+ ✓ tests/pipelines/pipelines.r1-functional.test.ts > pipelines R1 deals > 修改管道：使用中的阶段、默认管道、删除 / pipeline edits: used stages, the default, deletion 450ms
+ ✓ tests/pipelines/pipelines.r1-functional.test.ts > pipelines R1 deals > 数据库兜底 / database guards 476ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  14:06:30
+   Duration  5.68s (tests 86%, import 11%, transform 3%)
+

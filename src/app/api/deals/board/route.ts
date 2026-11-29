@@ -7,6 +7,6 @@ import { dealBoard, dealBoardSchema } from '@/server/modules/deals';
 
 export const GET = authedRoute(async (req, ctx) => {
   const board = await dealBoard(ctx, parseQuery(req, dealBoardSchema));
-  return Response.json({ columns: board.columns.map((c) => ({ ...c, items: maskRecords(ctx, 'DEAL', c.items) })) });
+  return Response.json({ pipeline: board.pipeline, columns: board.columns.map((c) => ({ ...c, items: maskRecords(ctx, 'DEAL', c.items) })) });
 });
 export const OPTIONS = preflight;

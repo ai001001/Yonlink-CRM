@@ -324,7 +324,7 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
     const query = dealListSchema.parse(params);
     const rows = await prisma.deal.findMany({
       where: dealWhere(ctx, query, await gradeRange(ctx.organizationId, 'DEAL', query.grade), await territoryIdsFor(ctx, query.territoryId)),
-      include: { owner: { select: { name: true, email: true } }, account: { select: { name: true } } },
+      include: { owner: { select: { name: true, email: true } }, account: { select: { name: true } }, pipeline: { select: { name: true } } },
       orderBy,
       take,
     });
@@ -337,8 +337,8 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
       'deal',
       query,
       'deals',
-      [t('deals.name'), t('deals.account'), t('deals.amount'), t('deals.currency'), t('deals.stage'), t('deals.expectedCloseDate'), t('common.owner'), t('import.ownerEmail'), TIME_HEADER(t('common.createdAt')), t('common.description')],
-      data.map((d) => [d.name, d.account.name, d.amount.toFixed(2), d.currency, tEnum('dealStage', d.stage), fmtDate(d.expectedCloseDate), d.owner?.name, d.owner?.email, fmtTime(d.createdAt), d.description]),
+      [t('deals.name'), t('deals.account'), t('deals.amount'), t('deals.currency'), t('deals.stage'), t('deals.expectedCloseDate'), t('common.owner'), t('import.ownerEmail'), TIME_HEADER(t('common.createdAt')), t('common.description'), t('pipelines.pipeline')],
+      data.map((d) => [d.name, d.account.name, d.amount.toFixed(2), d.currency, tEnum('dealStage', d.stage), fmtDate(d.expectedCloseDate), d.owner?.name, d.owner?.email, fmtTime(d.createdAt), d.description, d.pipeline.name]),
       truncated,
       { 2: 'money' },
       { entity: 'DEAL', values: data.map((r) => r.custom) },

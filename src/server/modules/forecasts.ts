@@ -33,6 +33,8 @@ export const forecastQuerySchema = z.strictObject({
     .regex(/^\d{4}-(0[1-9]|1[0-2]|Q[1-4])$/, 'Invalid period')
     .optional(),
   currency: z.enum(CURRENCIES).default('CNY'),
+  /** 只统计某条管道的商机（目标不分管道）/ deals of one pipeline only (targets are not per pipeline) */
+  pipelineId: z.uuid().optional(),
 });
 
 /** 设定目标（amount 为 null 表示清除）/ set a target (null amount clears it) */
@@ -110,7 +112,7 @@ export async function getForecast(ctx: AuthContext, query: z.infer<typeof foreca
   // 无查看全部权限时只看自己及下属 / without read-all only the user and their reports
   const team = teamOwners(ctx);
   const forced = team ? { in: team } : undefined;
-  const ownerFilter = forced ? { ownerId: forced } : {};
+  const ownerFilter = { ...(forced ? { ownerId: forced } : {}), ...(query.pipelineId ? { pipelineId: query.pipelineId } : {}) };
   const closeDate = { gte: p.start, lt: p.endExclusive };
   const probabilities = await openStageProbabilities(org);
   const [targets, won, open] = await Promise.all([

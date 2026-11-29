@@ -13,6 +13,7 @@
  */
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
+import type { DealStage } from '@/generated/prisma/enums';
 import { audit, by, setActor } from '../audit';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
@@ -303,6 +304,15 @@ export async function restoreItem(ctx: AuthContext, itemId: string) {
       if (rec.campaignId && !(await exists.campaign(rec.campaignId))) {
         rec.campaignId = null;
         skipped.push('campaign');
+      }
+      // 原管道已删除或不再包含该阶段时改入默认管道；默认管道也不含该阶段时拒绝
+      // a vanished pipeline, or one without the stage, falls back to the default; refused when the default lacks the stage too
+      const pipeline = rec.pipelineId ? await tx.pipeline.findFirst({ where: { id: rec.pipelineId, organizationId: org }, select: { stages: true } }) : null;
+      if (!pipeline || !pipeline.stages.includes(rec.stage as DealStage)) {
+        const fallback = await tx.pipeline.findFirst({ where: { organizationId: org, isDefault: true }, select: { id: true, stages: true } });
+        if (fallback && !fallback.stages.includes(rec.stage as DealStage)) throw missing('pipeline', 'stage_not_in_pipeline');
+        if (rec.pipelineId) skipped.push('pipeline');
+        rec.pipelineId = fallback?.id;
       }
       await setActor(tx, ctx);
       await tx.deal.create({ data: rec });

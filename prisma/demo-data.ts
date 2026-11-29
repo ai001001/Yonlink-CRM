@@ -1815,3 +1815,12 @@ export const DEMO_REPORTS_TO: Partial<Record<(typeof DEMO_USERS)[number]['key'],
  * with 王芳.
  */
 export const DEMO_SHARING = { name: '【演示】陈静的客户共享给王芳（只读）', entity: 'ACCOUNT', source: 'sales2', target: 'sales1', access: 'READ', isActive: false } as const;
+
+/**
+ * 【演示】销售管道：续约业务用较短的阶段；按商机顺序每 4 条中的第 4 条（阶段属于该管道时）归入续约管道，其余在默认的标准管道。
+ * [Demo] pipelines: renewals use fewer stages; every fourth deal (when its stage belongs to it) joins the renewal
+ * pipeline, the rest stay in the default standard pipeline.
+ */
+export const DEMO_PIPELINES = [{ name: '【演示】续约管道', stages: ['QUALIFICATION', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] as const }];
+/** 是否归入演示续约管道 / whether a deal joins the demo renewal pipeline */
+export const inDemoRenewal = (index: number, stage: string): boolean => index % 4 === 3 && (DEMO_PIPELINES[0]!.stages as readonly string[]).includes(stage);

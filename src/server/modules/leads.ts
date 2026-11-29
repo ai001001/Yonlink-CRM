@@ -13,6 +13,7 @@ import { ApiError, notFound } from '../errors';
 import { assertOption, lockCustomOption, picklistCode } from './picklists';
 import { detachSharedActivities } from './activities';
 import { assertCampaign } from './campaign-links';
+import { firstOpenStage, resolvePipeline } from './pipelines';
 import { LEAD_SOURCES } from './dictionaries';
 import { amountSchema, CURRENCIES, dateOnly } from './deals';
 import { notifyAssigned } from './notifications';
@@ -223,7 +224,10 @@ export const leadConvertSchema = z.strictObject({
       name: requiredText(200),
       amount: amountSchema.default('0'),
       currency: z.enum(CURRENCIES).default('CNY'),
-      stage: z.enum(DealStage).default(DealStage.QUALIFICATION),
+      /** 不填时为管道中第一个启用的进行中阶段 / defaults to the pipeline's first active open stage */
+      stage: z.enum(DealStage).optional(),
+      /** 管道（不填为默认管道）/ pipeline (defaults to the default one) */
+      pipelineId: z.uuid().optional(),
       expectedCloseDate: dateOnly
         .nullish()
         .transform((v) => (v ? new Date(`${v}T00:00:00Z`) : null)),
@@ -246,8 +250,15 @@ export async function convertLead(ctx: AuthContext, id: string, input: z.infer<t
   assertCanUpdate(ctx, lead, 'LEAD');
   requirePermission(ctx, 'record.create');
   if (lead.convertedAt) throw new ApiError(409, 'CONFLICT', 'Lead already converted', { lead: ['Already converted'] });
-  // 同时创建的商机：阶段须为启用的选项 / the deal created alongside must use an active stage
-  if (input.deal) await assertOption(org, 'DEAL_STAGE', input.deal.stage, null, 'deal.stage');
+  // 同时创建的商机：管道须启用，阶段须为启用的选项且属于管道 / the deal created alongside: an active pipeline and an active stage within it
+  let dealData: (NonNullable<typeof input.deal> & { stage: DealStage; pipelineId: string }) | null = null;
+  if (input.deal) {
+    const pipeline = await resolvePipeline(org, input.deal.pipelineId);
+    const stage = input.deal.stage ?? (await firstOpenStage(org, pipeline.stages));
+    await assertOption(org, 'DEAL_STAGE', stage, null, 'deal.stage');
+    if (!pipeline.stages.includes(stage)) throw new ApiError(400, 'VALIDATION_ERROR', 'The stage is not in the pipeline', { 'deal.stage': ['not_in_pipeline'] });
+    dealData = { ...input.deal, stage, pipelineId: pipeline.id };
+  }
   const ownerId = lead.ownerId ?? ctx.userId;
 
   return prisma.$transaction(async (tx) => {
@@ -284,7 +295,7 @@ export async function convertLead(ctx: AuthContext, id: string, input: z.infer<t
     // 商机（可选）/ optional deal
     // 商机继承线索的来源市场活动 / the deal inherits the lead's source campaign
     if (input.deal) await setActor(tx, ctx);
-    const deal = input.deal ? await tx.deal.create({ data: { ...input.deal, organizationId: org, ownerId, accountId: account.id, campaignId: lead.campaignId } }) : null;
+    const deal = dealData ? await tx.deal.create({ data: { ...dealData, organizationId: org, ownerId, accountId: account.id, campaignId: lead.campaignId } }) : null;
     if (deal) {
       await audit(tx, { ...by(ctx), action: 'deal.create', entityType: 'deal', entityId: deal.id, changes: { after: snapshot('deal', deal), via: 'lead.convert' } });
     }

@@ -18,7 +18,7 @@ import { useOwners } from '@/lib/hooks';
 import { pickOptions } from '@/lib/picklists';
 
 export type Entity = 'LEAD' | 'ACCOUNT' | 'DEAL' | 'ACTIVITY';
-export type FieldType = 'text' | 'enum' | 'number' | 'amount' | 'date' | 'owner' | 'boolean' | 'account' | 'territory';
+export type FieldType = 'text' | 'enum' | 'number' | 'amount' | 'date' | 'owner' | 'boolean' | 'account' | 'territory' | 'pipeline';
 export interface FieldDef {
   type: FieldType;
   label: MessageKey;
@@ -97,6 +97,7 @@ export function showValue(def: FieldDef | undefined, value: unknown, currency?: 
       return fmtMoney(String(value), typeof currency === 'string' ? currency : undefined);
     case 'owner':
     case 'territory':
+    case 'pipeline':
       return (value as { name: string }).name;
     case 'account': {
       const a = value as { id: string; name: string };
@@ -115,8 +116,8 @@ export function FilterValue({ def, op, value, onChange, label }: { def: FieldDef
   const owners = useOwners();
   const [territories, setTerritories] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
-    if (def.type !== 'territory') return;
-    api<{ items: { id: string; name: string }[] }>('/api/territories?view=options')
+    if (def.type !== 'territory' && def.type !== 'pipeline') return;
+    api<{ items: { id: string; name: string }[] }>(def.type === 'pipeline' ? '/api/pipelines' : '/api/territories?view=options')
       .then((r) => setTerritories(r.items))
       .catch(() => setTerritories([]));
   }, [def.type]);
@@ -126,7 +127,7 @@ export function FilterValue({ def, op, value, onChange, label }: { def: FieldDef
   if (def.type === 'date') return <DatePicker {...common} value={value ? dayjs(value) : null} onChange={(d) => onChange(d ? d.format('YYYY-MM-DD') : null)} />;
   if (def.type === 'enum') return <Select {...common} options={enumOptions(def)} value={value ?? undefined} onChange={onChange} />;
   if (def.type === 'owner') return <Select {...common} options={[{ value: 'ME', label: t('customReports.me') }, ...owners.map((u) => ({ value: u.id, label: u.name }))]} value={value ?? undefined} onChange={onChange} />;
-  if (def.type === 'territory') return <Select {...common} options={territories.map((x) => ({ value: x.id, label: x.name }))} value={value ?? undefined} onChange={onChange} />;
+  if (def.type === 'territory' || def.type === 'pipeline') return <Select {...common} options={territories.map((x) => ({ value: x.id, label: x.name }))} value={value ?? undefined} onChange={onChange} />;
   if (def.type === 'account')
     return (
       <div style={{ width: 220 }}>

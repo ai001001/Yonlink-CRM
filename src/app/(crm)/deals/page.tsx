@@ -33,6 +33,7 @@ import { api, ClientApiError } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format';
 import { toFormErrors, useOpenFromUrl, useOwners, usePagedList, useSearch, useSelection, type PageResult } from '@/lib/hooks';
 import type { Deal } from '@/lib/types';
+import { CLOSED_STAGES, usePipelines } from '@/lib/pipelines';
 import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/components/CustomFields';
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 import { TerritoryFilter, useTerritoryOptions } from '@/components/Territories';
@@ -72,8 +73,11 @@ export default function DealsPage() {
   const [grade, setGrade] = useState<string>();
   const [sort, setSort] = useState<string>();
   const [territoryId, setTerritoryId] = useState<string>();
+  // 管道：列表筛选与看板共用（看板不选时为默认管道）/ pipeline: shared by the list filter and the board (the board defaults to the default pipeline)
+  const [pipelineId, setPipelineId] = useState<string>();
+  const pipelines = usePipelines();
   const territoryItems = useTerritoryOptions();
-  const { data, loading, reload, pagination } = usePagedList<Deal>('/api/deals', { q, stage, tagId, campaignId, grade, sort, territoryId });
+  const { data, loading, reload, pagination } = usePagedList<Deal>('/api/deals', { q, stage, tagId, campaignId, grade, sort, territoryId, pipelineId });
   const scoring = useScoring('deal');
   const [scoringOpen, setScoringOpen] = useState(false);
   /** 套用视图（null 恢复列表默认筛选）/ apply a saved view (null resets the list filters) */
@@ -82,6 +86,7 @@ export default function DealsPage() {
     setStage(f?.stage);
     setTagId(f?.tagId);
     setTerritoryId(f?.territoryId);
+    setPipelineId(f?.pipelineId);
   };
   const sel = useSelection(data.items, perm.can('record.update.own') || perm.canDelete);
   // 列表与看板一起刷新 / refresh both the list and the board
@@ -126,8 +131,17 @@ export default function DealsPage() {
   const openForm = (deal: Deal | 'new') => {
     form.resetFields();
     if (deal !== 'new') form.setFieldsValue({ ...deal, expectedCloseDate: deal.expectedCloseDate ? dayjs(deal.expectedCloseDate.slice(0, 10)) : null });
+    else {
+      // 新建：当前筛选的管道（启用时），否则默认管道；阶段为其第一个进行中阶段 / new: the filtered pipeline (when active) or the default; its first open stage
+      const p = pipelines.find((x) => x.id === pipelineId && x.isActive) ?? pipelines.find((x) => x.isDefault);
+      if (p) form.setFieldsValue({ pipelineId: p.id, stage: firstOpen(p.stages) as Deal['stage'] });
+    }
     setEditing(deal);
   };
+  // 表单中选中的管道及其阶段 / the pipeline selected in the form and its stages
+  const formPipelineId = Form.useWatch('pipelineId', form);
+  const formPipeline = pipelines.find((p) => p.id === formPipelineId);
+  const firstOpen = (stages: string[]) => pickValues('dealStage', stages.filter((s) => !CLOSED_STAGES.includes(s)), 'active')[0] ?? stages[0];
 
   const save = async () => {
     const v = await form.validateFields();
@@ -195,7 +209,17 @@ export default function DealsPage() {
               { value: 'board', label: t('deals.viewBoard') },
             ]}
           />
-          {view === 'list' && <SavedViews entity="deals" filters={{ q, stage, tagId }} onApply={applyView} />}
+          {view === 'list' && <SavedViews entity="deals" filters={{ q, stage, tagId, pipelineId }} onApply={applyView} />}
+          <Select
+            allowClear={view === 'list'}
+            aria-label={t('pipelines.pipeline')}
+            placeholder={view === 'list' ? t('pipelines.all') : t('pipelines.pipeline')}
+            style={{ width: 160 }}
+            data-testid="pipeline-filter"
+            options={pipelines.map((p) => ({ value: p.id, label: p.isActive ? p.name : `${p.name}${t('common.parens', { text: t('pipelines.inactive') })}` }))}
+            value={view === 'board' ? (pipelineId ?? pipelines.find((p) => p.isDefault)?.id) : pipelineId}
+            onChange={(v) => setPipelineId(v ?? undefined)}
+          />
           <Input.Search allowClear placeholder={t('deals.searchPlaceholder')} style={{ width: 280 }} {...search.inputProps} />
           {view === 'list' && <TagFilter value={tagId} onChange={setTagId} onManaged={() => refresh()} />}
           {view === 'list' && <TerritoryFilter items={territoryItems} value={territoryId} onChange={setTerritoryId} />}
@@ -215,7 +239,7 @@ export default function DealsPage() {
           </Space>
         )}
       </Space>
-      {view === 'board' && <DealBoard q={q} version={boardVersion} onOpen={setDetail} scoreConfig={scoring.config} />}
+      {view === 'board' && <DealBoard q={q} pipelineId={pipelineId} version={boardVersion} onOpen={setDetail} scoreConfig={scoring.config} />}
       {view === 'list' && (
         <BulkBar
           path="/api/deals"
@@ -252,6 +276,7 @@ export default function DealsPage() {
             { title: t('deals.account'), render: (_, r) => r.account.name },
             { title: t('deals.amount'), dataIndex: 'amount', align: 'right', render: (v: string, r) => fmtMoney(v, r.currency) },
             { title: t('deals.stage'), dataIndex: 'stage', render: (v: string) => <Tag color={STAGE_COLOR[v]}>{tEnum('dealStage', v)}</Tag> },
+            { title: t('pipelines.pipeline'), render: (_, r) => r.pipeline?.name },
             { title: t('scoring.score'), dataIndex: 'score', render: (v: number) => <ScoreTag score={v} config={scoring.config} /> },
             {
               title: t('deals.expectedCloseDate'),
@@ -319,8 +344,19 @@ export default function DealsPage() {
           </div>
           {amountLocked && <Typography.Paragraph type="secondary">{t('items.amountLocked')}</Typography.Paragraph>}
           <div className="form-row">
+            <Form.Item name="pipelineId" label={t('pipelines.pipeline')}>
+              <Select
+                options={pipelines.filter((p) => p.isActive || (editing && editing !== 'new' && editing.pipelineId === p.id)).map((p) => ({ value: p.id, label: p.name }))}
+                disabled={!!blueprint && editing !== 'new'}
+                onChange={(id: string) => {
+                  // 换管道后阶段不在其中时改为其第一个进行中阶段 / when the stage is not in the new pipeline, use its first open stage
+                  const p = pipelines.find((x) => x.id === id);
+                  if (p && !p.stages.includes(form.getFieldValue('stage'))) form.setFieldsValue({ stage: firstOpen(p.stages) as Deal['stage'] });
+                }}
+              />
+            </Form.Item>
             <Form.Item name="stage" label={t('deals.stage')} extra={blueprint && editing !== 'new' ? t('blueprints.lockedHint', { name: blueprint.name }) : undefined}>
-              <Select options={pickOptions('dealStage', DEAL_STAGES, 'active', editing && editing !== 'new' ? editing.stage : null)} disabled={!!blueprint && editing !== 'new'} />
+              <Select options={pickOptions('dealStage', formPipeline?.stages ?? DEAL_STAGES, 'active', editing && editing !== 'new' ? editing.stage : null)} disabled={!!blueprint && editing !== 'new'} />
             </Form.Item>
             <Form.Item name="expectedCloseDate" label={t('deals.expectedCloseDate')}>
               <DatePicker style={{ width: '100%' }} />
@@ -391,6 +427,7 @@ export default function DealsPage() {
                       <Descriptions.Item label={t('deals.stage')}>
                         <Tag color={STAGE_COLOR[detail.stage]}>{tEnum('dealStage', detail.stage)}</Tag>
                       </Descriptions.Item>
+                      <Descriptions.Item label={t('pipelines.pipeline')}>{detail.pipeline?.name}</Descriptions.Item>
                       <Descriptions.Item label={t('scoring.score')} span={2}>
                         <Space orientation="vertical" size={4}>
                           <ScoreTag score={detail.score} config={scoring.config} />

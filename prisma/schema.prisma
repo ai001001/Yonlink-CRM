@@ -93,6 +93,7 @@ model Organization {
   customRoles          CustomRole[]
   fieldPermissions     FieldPermission[]
   sharingRules         SharingRule[]
+  pipelines            Pipeline[]
   productStocks        ProductStock[]
   cadenceEnrollments   CadenceEnrollment[]
   territoryMembers     TerritoryMember[]
@@ -397,6 +398,9 @@ model Deal {
   description       String?            @db.Text
   /// 商机评分（由数据库触发器按评分规则计算）/ deal score (computed by a database trigger from the scoring rules)
   score             Int                @default(0)
+  /// 销售管道（未指定时由数据库触发器取组织的默认管道；阶段必须属于该管道）/ pipeline (a database trigger picks the organization's default when omitted; the stage must belong to it)
+  pipelineId        String             @default(dbgenerated()) @map("pipeline_id") @db.Uuid
+  pipeline          Pipeline           @relation(fields: [organizationId, pipelineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -431,6 +435,7 @@ model Deal {
   @@index([organizationId, accountId])
   @@index([organizationId, stage])
   @@index([organizationId, score(sort: Desc)])
+  @@index([organizationId, pipelineId, stage])
   @@map("deals")
 }
 
@@ -2720,4 +2725,24 @@ model LoginChallenge {
 
   @@index([userId])
   @@map("login_challenges")
+}
+
+/// 销售管道：从组织的商机阶段中选用一部分并排序（必须包含赢单与输单）；每个组织有且只有一个默认管道
+/// Sales pipeline: an ordered subset of the organization's deal stages (won and lost always included); exactly one default per organization
+model Pipeline {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String       @db.VarChar(50)
+  /// 阶段（按顺序）/ stages, in order
+  stages         DealStage[]
+  isDefault      Boolean      @default(false) @map("is_default")
+  isActive       Boolean      @default(true) @map("is_active")
+  position       Int          @default(0)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deals          Deal[]
+
+  @@unique([organizationId, id])
+  @@map("pipelines")
 }

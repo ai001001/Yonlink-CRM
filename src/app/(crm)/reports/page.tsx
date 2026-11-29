@@ -15,6 +15,7 @@ import { ExportButton } from '@/components/ExportButton';
 import { StageDurationCard } from '@/components/StageDurationCard';
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, ClientApiError, qs } from '@/lib/api';
+import { usePipelines } from '@/lib/pipelines';
 import { fmtMoney } from '@/lib/format';
 import { useOwners } from '@/lib/hooks';
 
@@ -67,6 +68,9 @@ export default function ReportsPage() {
   const [currency, setCurrency] = useState('CNY');
   const [range, setRange] = useState<[Dayjs, Dayjs]>(presets[3]!.value);
   const [ownerId, setOwnerId] = useState<string>();
+  // 只统计某条管道的商机 / deals of one pipeline only
+  const [pipelineId, setPipelineId] = useState<string>();
+  const pipelines = usePipelines();
   const [data, setData] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -75,7 +79,7 @@ export default function ReportsPage() {
     // 筛选变化时重新加载 / reload when filters change
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
-    api<Report>(`/api/reports/sales${qs({ currency, from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), ownerId })}`)
+    api<Report>(`/api/reports/sales${qs({ currency, from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), ownerId, pipelineId })}`)
       .then((r) => alive && setData(r))
       .catch((err: unknown) => {
         const code = err instanceof ClientApiError ? (err.details?.from?.[0] ?? err.details?.to?.[0]) : undefined;
@@ -85,7 +89,7 @@ export default function ReportsPage() {
     return () => {
       alive = false;
     };
-  }, [currency, range, ownerId, message]);
+  }, [currency, range, ownerId, pipelineId, message]);
 
   const m = (v: string) => fmtMoney(v, currency);
   const currencyOptions = [...new Set([...(data?.currencies ?? []), currency, ...CURRENCIES])].map((c) => ({ value: c, label: c }));
@@ -112,11 +116,21 @@ export default function ReportsPage() {
             options={owners.map((u) => ({ value: u.id, label: u.name }))}
           />
         )}
+        <Select
+          aria-label={t('pipelines.pipeline')}
+          allowClear
+          placeholder={t('pipelines.all')}
+          style={{ width: 160 }}
+          value={pipelineId}
+          onChange={setPipelineId}
+          options={pipelines.map((p) => ({ value: p.id, label: p.name }))}
+          data-testid="report-pipeline"
+        />
         <ExportButton
           excel
           resource="reports/sales"
           fileName={`sales-report-${currency}`}
-          filters={{ currency, from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), ownerId }}
+          filters={{ currency, from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), ownerId, pipelineId }}
         />
       </Space>
       <Alert type="info" showIcon title={`${t('reports.definitions')}${canPickOwner ? '' : t('reports.salesScope')}`} style={{ marginBottom: 16 }} />

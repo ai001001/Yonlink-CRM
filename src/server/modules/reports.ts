@@ -31,6 +31,8 @@ export const reportQuerySchema = z.strictObject({
   from: dateOnly.optional(),
   to: dateOnly.optional(),
   ownerId: z.uuid().optional(),
+  /** 只统计某条管道的商机（线索与跟进不受影响）/ deals of one pipeline only (leads and activities are unaffected) */
+  pipelineId: z.uuid().optional(),
 });
 
 /** 日期 → UTC 零点 / date → UTC midnight */
@@ -82,7 +84,8 @@ export async function salesReport(ctx: AuthContext, query: z.infer<typeof report
   const wanted = query.ownerId ?? null;
   const owner: Prisma.DealWhereInput = { AND: [forced ? { ownerId: forced } : {}, wanted ? { ownerId: wanted } : {}] };
   const ownerOf = owner as Prisma.LeadWhereInput & Prisma.ActivityWhereInput;
-  const deal = { organizationId: org, currency: query.currency, ...owner };
+  const pipe = query.pipelineId ?? null;
+  const deal = { organizationId: org, currency: query.currency, ...owner, ...(pipe ? { pipelineId: pipe } : {}) };
   const created = { gte: period.start, lt: period.endExclusive };
   const closeDate = { gte: period.start, lt: period.endExclusive };
 
@@ -103,6 +106,7 @@ export async function salesReport(ctx: AuthContext, query: z.infer<typeof report
         AND expected_close_date >= ${period.from}::date AND expected_close_date <= ${period.to}::date
         AND (${team}::uuid[] IS NULL OR owner_id = ANY(${team}::uuid[]))
         AND (${wanted}::uuid IS NULL OR owner_id = ${wanted}::uuid)
+        AND (${pipe}::uuid IS NULL OR pipeline_id = ${pipe}::uuid)
       GROUP BY 1, 2`,
     prisma.deal.groupBy({ by: ['ownerId'], where: { ...deal, stage: { in: [...OPEN_STAGES] } }, _count: { _all: true }, _sum: { amount: true }, orderBy: { ownerId: 'asc' } }),
     prisma.deal.groupBy({
@@ -116,7 +120,7 @@ export async function salesReport(ctx: AuthContext, query: z.infer<typeof report
     prisma.lead.groupBy({ by: ['source', 'status'], where: { organizationId: org, createdAt: created, ...ownerOf }, _count: { _all: true }, orderBy: [{ source: 'asc' }, { status: 'asc' }] }),
     prisma.quote.groupBy({
       by: ['status'],
-      where: { organizationId: org, currency: query.currency, createdAt: created, deal: owner },
+      where: { organizationId: org, currency: query.currency, createdAt: created, deal: { ...owner, ...(pipe ? { pipelineId: pipe } : {}) } },
       _count: { _all: true },
       _sum: { total: true },
       orderBy: { status: 'asc' },
@@ -137,6 +141,7 @@ export async function salesReport(ctx: AuthContext, query: z.infer<typeof report
     WHERE c.organization_id = ${org}::uuid AND d.currency = ${query.currency}
       AND (${team}::uuid[] IS NULL OR d.owner_id = ANY(${team}::uuid[]))
       AND (${wanted}::uuid IS NULL OR d.owner_id = ${wanted}::uuid)
+      AND (${pipe}::uuid IS NULL OR d.pipeline_id = ${pipe}::uuid)
     GROUP BY lower(c.name)`;
   const competitors = competitorRows
     .map((r) => ({ name: r.name, openCount: r.open, wonCount: r.won, lostCount: r.lost, lostAmount: money(new Prisma.Decimal(r.lost_amount)), winRate: rate(r.won, r.won + r.lost) }))

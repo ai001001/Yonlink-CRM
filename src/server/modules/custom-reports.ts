@@ -39,7 +39,7 @@ export const REPORT_EXPORT_MAX = 10_000;
 export const MAX_REPORTS = 50;
 
 /** 字段类型 / field type */
-export type ReportFieldType = 'text' | 'enum' | 'number' | 'amount' | 'date' | 'owner' | 'boolean' | 'account' | 'territory';
+export type ReportFieldType = 'text' | 'enum' | 'number' | 'amount' | 'date' | 'owner' | 'boolean' | 'account' | 'territory' | 'pipeline';
 /** 字段定义 / field definition */
 export interface ReportField {
   type: ReportFieldType;
@@ -82,6 +82,7 @@ export const REPORT_FIELDS: Record<ReportEntity, Record<string, ReportField>> = 
     amount: { type: 'amount', label: 'deals.amount' },
     currency: { type: 'enum', label: 'deals.currency', values: CURRENCIES },
     stage: { type: 'enum', label: 'deals.stage', prefix: 'dealStage', values: ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] },
+    pipelineId: { type: 'pipeline', label: 'pipelines.pipeline' },
     expectedCloseDate: { type: 'date', label: 'deals.expectedCloseDate' },
     score: { type: 'number', label: 'scoring.score' },
     ownerId: { type: 'owner', label: 'common.owner' },
@@ -109,11 +110,12 @@ export const REPORT_OPS: Record<ReportFieldType, readonly string[]> = {
   boolean: ['TRUE', 'FALSE'],
   account: ['EQUALS', 'EMPTY'],
   territory: ['EQUALS', 'EMPTY'],
+  pipeline: ['EQUALS'],
 };
 /** 不需要值的运算 / operators without a value */
 const NO_VALUE = new Set(['EMPTY', 'NOT_EMPTY', 'THIS_MONTH', 'THIS_YEAR', 'TRUE', 'FALSE']);
 /** 可分组的类型 / groupable types */
-const GROUPABLE = new Set<ReportFieldType>(['enum', 'owner', 'boolean', 'account', 'territory', 'date']);
+const GROUPABLE = new Set<ReportFieldType>(['enum', 'owner', 'boolean', 'account', 'territory', 'pipeline', 'date']);
 /** 可汇总的类型 / measurable types */
 const MEASURABLE = new Set<ReportFieldType>(['number', 'amount']);
 /** 可排序的类型（明细）/ sortable types (details) */
@@ -164,7 +166,7 @@ function checkDefinition(v: z.infer<z.ZodObject<typeof definitionFields>>, ctx: 
     if (def.type === 'date' && f.op === 'LAST_DAYS' && !(/^\d{1,4}$/.test(value) && Number(value) >= 1 && Number(value) <= 3650)) bad();
     if (def.type === 'date' && f.op !== 'LAST_DAYS' && !isDate(value)) bad();
     if (def.type === 'owner' && value !== 'ME' && !z.uuid().safeParse(value).success) bad();
-    if ((def.type === 'account' || def.type === 'territory') && !z.uuid().safeParse(value).success) bad();
+    if ((def.type === 'account' || def.type === 'territory' || def.type === 'pipeline') && !z.uuid().safeParse(value).success) bad();
   });
   if (v.groupBy) {
     const def = fields[v.groupBy.field];
@@ -335,14 +337,16 @@ async function runSummary(ctx: AuthContext, d: ReportDefinition, where: object):
   list.sort((a, b) => (a.key === null ? 1 : b.key === null ? -1 : gdef.type === 'date' ? a.key.localeCompare(b.key) : b.count - a.count || a.key.localeCompare(b.key)));
   // 关联对象的名称 / names of related records
   const ids = list.map((x) => x.key).filter((k): k is string => !!k);
-  if (gdef.type === 'owner' || gdef.type === 'account' || gdef.type === 'territory') {
+  if (gdef.type === 'owner' || gdef.type === 'account' || gdef.type === 'territory' || gdef.type === 'pipeline') {
     const where = { organizationId: ctx.organizationId, id: { in: ids } };
     const named =
       gdef.type === 'owner'
         ? await prisma.user.findMany({ where, select: { id: true, name: true } })
         : gdef.type === 'account'
           ? await prisma.account.findMany({ where, select: { id: true, name: true } })
-          : await prisma.territory.findMany({ where, select: { id: true, name: true } });
+          : gdef.type === 'pipeline'
+            ? await prisma.pipeline.findMany({ where, select: { id: true, name: true } })
+            : await prisma.territory.findMany({ where, select: { id: true, name: true } });
     const names = new Map(named.map((n) => [n.id, n.name]));
     list = list.map((x) => ({ ...x, name: x.key ? (names.get(x.key) ?? null) : null }));
   }
@@ -361,6 +365,7 @@ const RELATION: Partial<Record<ReportFieldType, (field: string) => Record<string
   owner: () => ({ owner: { select: { id: true, name: true } } }),
   account: () => ({ account: { select: { id: true, name: true } } }),
   territory: () => ({ territory: { select: { id: true, name: true } } }),
+  pipeline: () => ({ pipeline: { select: { id: true, name: true } } }),
 };
 
 /**
@@ -385,7 +390,7 @@ async function runDetail(d: ReportDefinition, where: object, page: number, pageS
       const values: Record<string, unknown> = {};
       for (const c of d.columns) {
         const type = fields[c]!.type;
-        values[c] = type === 'owner' ? r.owner : type === 'account' ? r.account : type === 'territory' ? r.territory : r[c] instanceof Prisma.Decimal ? (r[c] as Prisma.Decimal).toFixed(2) : r[c];
+        values[c] = type === 'owner' ? r.owner : type === 'account' ? r.account : type === 'territory' ? r.territory : type === 'pipeline' ? r.pipeline : r[c] instanceof Prisma.Decimal ? (r[c] as Prisma.Decimal).toFixed(2) : r[c];
         if (type === 'amount') values.currency = r.currency;
       }
       return { id: String(r.id), values };
@@ -589,7 +594,7 @@ export async function exportReport(ctx: AuthContext, id: string, query: z.infer<
     if (def.type === 'enum') return def.prefix ? tEnum(def.prefix, String(v)) : String(v);
     if (def.type === 'boolean') return translate(locale, v ? 'common.yes' : 'common.no');
     if (def.type === 'date') return (v as Date).toISOString().slice(0, field === 'dueAt' || field === 'createdAt' ? 16 : 10).replace('T', ' ');
-    if (def.type === 'owner' || def.type === 'account' || def.type === 'territory') return (v as { name: string }).name;
+    if (def.type === 'owner' || def.type === 'account' || def.type === 'territory' || def.type === 'pipeline') return (v as { name: string }).name;
     if (def.type === 'amount') return { value: Number(v), format: 'money' };
     if (def.type === 'number') return { value: Number(v), format: 'int' };
     return String(v);

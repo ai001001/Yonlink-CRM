@@ -31,7 +31,7 @@ export const MAX_VIEWS = 50;
 export const FILTER_SCHEMAS: Record<ViewEntity, z.ZodType<Record<string, string | undefined>>> = {
   leads: z.strictObject(leadListSchema.pick({ q: true, status: true, source: true, tagId: true, ownerId: true }).shape),
   accounts: z.strictObject(accountListSchema.pick({ q: true, industry: true, tagId: true, ownerId: true }).shape),
-  deals: z.strictObject(dealListSchema.pick({ q: true, stage: true, tagId: true, ownerId: true }).shape),
+  deals: z.strictObject(dealListSchema.pick({ q: true, stage: true, tagId: true, ownerId: true, pipelineId: true }).shape),
   activities: z.strictObject(activityListSchema.pick({ q: true, type: true, completed: true, ownerId: true }).shape),
 };
 
