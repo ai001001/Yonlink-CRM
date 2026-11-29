@@ -105,7 +105,7 @@ export function quoteTotals(subtotal: Prisma.Decimal, rate: string | Prisma.Deci
  */
 async function dealWithItems(ctx: AuthContext, dealId: string) {
   const deal = await prisma.deal.findFirst({
-    where: { id: dealId, ...visible(ctx) },
+    where: { id: dealId, ...visible(ctx, 'DEAL') },
     select: {
       id: true,
       name: true,
@@ -166,7 +166,7 @@ async function nextNumber(tx: Prisma.TransactionClient, organizationId: string):
  * Search quotes (number, subject, deal, account) on visible deals, paginated.
  */
 export async function listQuotes(ctx: AuthContext, query: z.infer<typeof quoteListSchema>): Promise<Page<unknown>> {
-  const where: Prisma.QuoteWhereInput = { AND: [{ organizationId: ctx.organizationId, deal: visible(ctx) }, { status: query.status, dealId: query.dealId }] };
+  const where: Prisma.QuoteWhereInput = { AND: [{ organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') }, { status: query.status, dealId: query.dealId }] };
   if (query.q) {
     const c = containsText(query.q);
     where.OR = [{ quoteNumber: c }, { subject: c }, { deal: { name: c } }, { deal: { account: { name: c } } }];
@@ -183,7 +183,7 @@ export async function listQuotes(ctx: AuthContext, query: z.infer<typeof quoteLi
  * Quote detail with lines, deal, account and organization name (for printing); 404 when not visible.
  */
 export async function getQuote(ctx: AuthContext, id: string) {
-  const quote = await prisma.quote.findFirst({ where: { id, organizationId: ctx.organizationId, deal: visible(ctx) }, include: detailInclude });
+  const quote = await prisma.quote.findFirst({ where: { id, organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') }, include: detailInclude });
   if (!quote) throw notFound();
   // 客户的隐藏字段（电话、地址）按字段权限去掉 / the account's hidden fields (phone, address) are removed per field-level security
   return { ...quote, deal: { ...quote.deal, account: maskRecord(ctx, 'ACCOUNT', quote.deal.account) } };
@@ -195,7 +195,7 @@ export async function getQuote(ctx: AuthContext, id: string) {
  */
 async function requireEditable(ctx: AuthContext, id: string, draftOnly: boolean) {
   const quote = await getQuote(ctx, id);
-  assertCanUpdate(ctx, quote.deal);
+  assertCanUpdate(ctx, quote.deal, 'DEAL');
   if (draftOnly && quote.status !== QuoteStatus.DRAFT) throw new ApiError(409, 'CONFLICT', 'Only drafts can be changed', { status: ['not_draft'] });
   if (draftOnly && quote.approvalStatus === ApprovalStatus.PENDING) throw new ApiError(409, 'CONFLICT', 'Quote is pending approval', { approvalStatus: ['pending'] });
   return quote;
@@ -227,7 +227,7 @@ function decisionCleared(status: ApprovalStatus | null) {
  */
 export async function createQuote(ctx: AuthContext, input: z.infer<typeof quoteCreateSchema>) {
   const deal = await dealWithItems(ctx, input.dealId);
-  assertCanUpdate(ctx, deal);
+  assertCanUpdate(ctx, deal, 'DEAL');
   const id = crypto.randomUUID();
   const { lines, subtotal } = snapshotLines(ctx.organizationId, id, deal.lineItems);
   await prisma.$transaction(async (tx) => {

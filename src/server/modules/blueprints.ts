@@ -271,7 +271,7 @@ export async function availableTransitions(ctx: AuthContext, entity: RecordEntit
   if (!bp) return { blueprint: null, state, transitions: [] };
   let editable = true;
   try {
-    assertCanUpdate(ctx, record);
+    assertCanUpdate(ctx, record, entity);
   } catch {
     editable = false;
   }
@@ -302,7 +302,7 @@ export async function runTransition(ctx: AuthContext, input: z.infer<typeof tran
   const tr = parseTransitions(bp.transitions).find((x) => x.id === input.transitionId);
   if (!tr) throw new ApiError(400, 'VALIDATION_ERROR', 'Unknown transition', { transitionId: ['not_found'] });
   const record = await loadRecord(ctx, entity, id);
-  assertCanUpdate(ctx, record);
+  assertCanUpdate(ctx, record, entity);
   const state = String(record[field]);
   if (record.convertedAt || !tr.from.includes(state)) throw new ApiError(409, 'CONFLICT', 'Transition not available', { transitionId: ['not_available'] });
   if (!(tr.roles as UserRole[]).includes(ctx.role)) throw new ApiError(403, 'FORBIDDEN', 'Role not allowed for this transition', { transitionId: ['role_not_allowed'] });

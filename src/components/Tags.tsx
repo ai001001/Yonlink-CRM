@@ -82,7 +82,7 @@ interface EditorProps {
 export function TagEditor({ path, record, onChanged }: EditorProps) {
   const { message } = App.useApp();
   const perm = usePermissions();
-  const editable = perm.canEdit(record);
+  const editable = perm.canEdit(record, path === '/api/leads' ? 'LEAD' : path === '/api/accounts' ? 'ACCOUNT' : 'DEAL');
   const [tags, setTags] = useState<Tag[]>(() => tagsOf(record));
   const [all, reloadAll] = useTags();
   const [adding, setAdding] = useState(false);

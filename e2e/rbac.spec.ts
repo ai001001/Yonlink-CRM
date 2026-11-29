@@ -161,7 +161,7 @@ test('系统管理员管理用户 / admin manages users', async ({ page }) => {
   await expect(page.getByTestId('current-role')).toHaveText('系统管理员');
   await nav(page, '用户管理');
   await expect(page.getByText('角色权限说明')).toBeVisible();
-  const me = page.getByRole('row', { name: /林管理/ });
+  const me = page.getByRole('row', { name: /^林管理/ });
   await expect(me).toContainText('（我）');
   await expect(me.getByRole('button', { name: /停\s*用/ })).toHaveCount(0);
 

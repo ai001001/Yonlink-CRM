@@ -60,7 +60,7 @@ export default function ContactsPage() {
   useOpenFromUrl(openDetail);
 
   /** 编辑权限跟随所属客户 / edit rights follow the account */
-  const canEdit = (c: ContactRow) => perm.canEdit(c.account);
+  const canEdit = (c: ContactRow) => perm.canEdit(c.account, 'ACCOUNT');
 
   const openForm = (c: ContactRow | 'new') => {
     form.resetFields();

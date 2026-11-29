@@ -21,7 +21,7 @@ import { Prisma } from '@/generated/prisma/client';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { notFound } from '../errors';
-import { visible } from '../permissions';
+import { teamOwners } from '../permissions';
 import { readableDeals, territoryReadScope } from './territory-rules';
 import { dateOnly } from './deals';
 import { stageProbabilities } from './picklists';
@@ -79,10 +79,10 @@ const days = (seconds: number | null) => (seconds === null ? null : Math.round((
 export async function stageDurationReport(ctx: AuthContext, query: z.infer<typeof stageDurationQuerySchema>, now = new Date()) {
   const period = resolvePeriod(query.from, query.to, now);
   const org = ctx.organizationId;
-  // 可见范围强制的负责人与筛选的负责人同时生效 / forced owner (sales reps) AND the requested owner
-  const forced = visible(ctx).ownerId ?? null;
+  // 可见范围强制的团队（自己及下属）与筛选的负责人同时生效 / the forced team (self and reports) AND the requested owner
+  const team = teamOwners(ctx);
   const wanted = query.ownerId ?? null;
-  const ownerSql = Prisma.sql`${forced ? Prisma.sql`AND d.owner_id = ${forced}::uuid` : Prisma.empty} ${wanted ? Prisma.sql`AND d.owner_id = ${wanted}::uuid` : Prisma.empty}`;
+  const ownerSql = Prisma.sql`${team ? Prisma.sql`AND d.owner_id = ANY(${team}::uuid[])` : Prisma.empty} ${wanted ? Prisma.sql`AND d.owner_id = ${wanted}::uuid` : Prisma.empty}`;
   const rows = await prisma.$queryRaw<{ stage: string; kind: string; count: number; avg_seconds: number | null }[]>`
     WITH h AS (
       SELECT h.deal_id, h.stage, h.changed_at,

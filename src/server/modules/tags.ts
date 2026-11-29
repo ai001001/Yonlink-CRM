@@ -13,6 +13,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { audit, by, diff, snapshot } from '../audit';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
+import type { SharedEntity } from '../record-access';
 import { ApiError, notFound } from '../errors';
 import { assertCanUpdate, requirePermission, visible } from '../permissions';
 
@@ -25,6 +26,8 @@ export const MAX_TAGS_PER_ORG = 200;
 
 /** 可打标签的对象 / taggable entities */
 export type TaggableEntity = 'lead' | 'account' | 'deal';
+/** 对应的共享对象 / the matching shareable entity */
+const SHARED: Record<TaggableEntity, SharedEntity> = { lead: 'LEAD', account: 'ACCOUNT', deal: 'DEAL' };
 
 const name = z
   .string()
@@ -159,7 +162,7 @@ export async function deleteTag(ctx: AuthContext, id: string): Promise<void> {
  * Load a visible record (for the permission check).
  */
 async function requireRecord(ctx: AuthContext, entity: TaggableEntity, id: string): Promise<{ ownerId: string | null }> {
-  const where = { id, ...visible(ctx) };
+  const where = { id, ...visible(ctx, SHARED[entity]) };
   const select = { ownerId: true } as const;
   const record =
     entity === 'lead'
@@ -192,7 +195,7 @@ async function currentTagIds(tx: Prisma.TransactionClient, entity: TaggableEntit
  */
 export async function changeRecordTags(ctx: AuthContext, entity: TaggableEntity, id: string, next: (current: string[]) => string[]) {
   const record = await requireRecord(ctx, entity, id);
-  assertCanUpdate(ctx, record);
+  assertCanUpdate(ctx, record, SHARED[entity]);
   return prisma.$transaction(async (tx) => {
     const current = await currentTagIds(tx, entity, id);
     const target = [...new Set(next(current))];

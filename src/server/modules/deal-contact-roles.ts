@@ -101,7 +101,7 @@ export async function listContactRoles(ctx: AuthContext, dealId: string) {
  * Add a contact role; marking it primary clears the other primary role of the deal.
  */
 export async function addContactRole(ctx: AuthContext, dealId: string, input: z.infer<typeof contactRoleCreateSchema>) {
-  assertCanUpdate(ctx, await requireDeal(ctx, dealId));
+  assertCanUpdate(ctx, await requireDeal(ctx, dealId), 'DEAL');
   const org = ctx.organizationId;
   try {
     return await prisma.$transaction(async (tx) => {
@@ -128,7 +128,7 @@ export async function addContactRole(ctx: AuthContext, dealId: string, input: z.
  */
 async function requireRole(ctx: AuthContext, id: string) {
   const role = await prisma.dealContactRole.findFirst({
-    where: { id, organizationId: ctx.organizationId, deal: visible(ctx) },
+    where: { id, organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') },
     include: { deal: { select: { id: true, ownerId: true } }, contact: { select: { name: true } } },
   });
   if (!role) throw notFound();
@@ -141,7 +141,7 @@ async function requireRole(ctx: AuthContext, id: string) {
  */
 export async function updateContactRole(ctx: AuthContext, id: string, input: z.infer<typeof contactRoleUpdateSchema>) {
   const current = await requireRole(ctx, id);
-  assertCanUpdate(ctx, current.deal);
+  assertCanUpdate(ctx, current.deal, 'DEAL');
   const org = ctx.organizationId;
   try {
     return await prisma.$transaction(async (tx) => {
@@ -170,7 +170,7 @@ export async function updateContactRole(ctx: AuthContext, id: string, input: z.i
  */
 export async function removeContactRole(ctx: AuthContext, id: string): Promise<void> {
   const current = await requireRole(ctx, id);
-  assertCanUpdate(ctx, current.deal);
+  assertCanUpdate(ctx, current.deal, 'DEAL');
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.dealContactRole.deleteMany({ where: { id, organizationId: ctx.organizationId } });
     if (!count) throw notFound();

@@ -1,0 +1,21 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+70 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+
+ Test Files  103 passed (103)
+      Tests  942 passed (942)
+   Start at  04:46:22
+   Duration  741.67s (tests 93%, import 6%, transform 1%)
+
+    Isolate  103 workers spawned · ~145ms startup each (spawn + environment, per file)
+             at least ~14.79s faster with isolate: false — reuses workers across files instead of one per file
+

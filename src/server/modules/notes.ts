@@ -12,6 +12,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { audit, by, snapshot } from '../audit';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
+import type { SharedEntity } from '../record-access';
 import { ApiError, notFound } from '../errors';
 import { assertCanUpdate, can, visible } from '../permissions';
 import { readableAccounts, readableDeals, territoryReadScope } from './territory-rules';
@@ -38,19 +39,18 @@ type Parent = { leadId?: string | null; accountId?: string | null; dealId?: stri
  * 读取对当前用户可见的所属记录（返回负责人，用于编辑权限判断），不可见时 404。
  * Load the parent record if visible (returns its owner for edit checks); 404 otherwise.
  */
-async function requireParent(ctx: AuthContext, p: Parent): Promise<{ ownerId: string | null }> {
-  const scope = visible(ctx);
+async function requireParent(ctx: AuthContext, p: Parent): Promise<{ ownerId: string | null; entity: SharedEntity }> {
   const select = { ownerId: true };
   // 客户、商机按区域只读范围放宽读取（写入另由 assertCanUpdate 判断）/ accounts and deals widen by territory (writes still checked)
   const row = p.leadId
-    ? await prisma.lead.findFirst({ where: { id: p.leadId, ...scope }, select })
+    ? await prisma.lead.findFirst({ where: { id: p.leadId, ...visible(ctx, 'LEAD') }, select })
     : p.accountId
       ? await prisma.account.findFirst({ where: { AND: [{ id: p.accountId }, readableAccounts(ctx, await territoryReadScope(ctx))] }, select })
       : p.dealId
         ? await prisma.deal.findFirst({ where: { AND: [{ id: p.dealId }, readableDeals(ctx, await territoryReadScope(ctx))] }, select })
         : null;
   if (!row) throw notFound();
-  return row;
+  return { ...row, entity: p.leadId ? 'LEAD' : p.accountId ? 'ACCOUNT' : 'DEAL' };
 }
 
 /**
@@ -58,9 +58,8 @@ async function requireParent(ctx: AuthContext, p: Parent): Promise<{ ownerId: st
  * Load a note whose parent is visible; 404 otherwise.
  */
 async function requireNote(ctx: AuthContext, id: string) {
-  const scope = visible(ctx);
   const note = await prisma.note.findFirst({
-    where: { id, organizationId: ctx.organizationId, OR: [{ lead: scope }, { account: scope }, { deal: scope }] },
+    where: { id, organizationId: ctx.organizationId, OR: [{ lead: visible(ctx, 'LEAD') }, { account: visible(ctx, 'ACCOUNT') }, { deal: visible(ctx, 'DEAL') }] },
     include,
   });
   if (!note) throw notFound();
@@ -87,7 +86,8 @@ export async function listNotes(ctx: AuthContext, query: z.infer<typeof noteList
  * Add a note; requires edit rights on the parent.
  */
 export async function createNote(ctx: AuthContext, input: z.infer<typeof noteCreateSchema>) {
-  assertCanUpdate(ctx, await requireParent(ctx, input));
+  const parent = await requireParent(ctx, input);
+  assertCanUpdate(ctx, parent, parent.entity);
   return prisma.$transaction(async (tx) => {
     const note = await tx.note.create({
       data: {

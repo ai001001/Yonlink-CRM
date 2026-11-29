@@ -193,7 +193,7 @@ export async function explainScore(ctx: AuthContext, entity: ScoringEntity, id: 
   let score: number;
   let rows: { rule_id: string; points: number }[];
   if (entity === ScoringEntity.LEAD) {
-    const r = await prisma.lead.findFirst({ where: { id, ...visible(ctx) }, select: { score: true } });
+    const r = await prisma.lead.findFirst({ where: { id, ...visible(ctx, 'LEAD') }, select: { score: true } });
     if (!r) throw notFound();
     score = r.score;
     rows = await prisma.$queryRaw`SELECT i.rule_id, i.points FROM "leads" l, "lead_score_items"(l) i WHERE l.id = ${id}::uuid AND l.organization_id = ${org}::uuid`;

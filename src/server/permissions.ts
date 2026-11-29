@@ -5,6 +5,7 @@
 import type { UserRole } from '@/generated/prisma/enums';
 import type { AuthContext } from './auth';
 import { ApiError, notFound } from './errors';
+import type { SharedEntity } from './record-access';
 
 /** 权限点 / Permissions */
 export type Permission =
@@ -81,21 +82,46 @@ export function requirePermission(ctx: AuthContext, permission: Permission): voi
   if (!can(ctx, permission)) throw new ApiError(403, 'FORBIDDEN', 'Permission denied', { permission: [permission] });
 }
 
+/** 负责人条件 / owner condition */
+export type OwnerFilter = string | { in: string[] };
+
+/** 列表转为负责人条件 / owners as a condition */
+const ownerFilter = (owners: string[]): OwnerFilter => (owners.length === 1 ? owners[0]! : { in: owners });
+
 /**
- * 可见范围条件：组织隔离 +（无全量查看权限时）只看自己负责的记录。用于线索/客户/商机/跟进。
- * Visibility filter: organization scope plus, without read-all, only records owned by the user.
+ * 当前用户的团队（自己及全部下属）；有查看全部权限时为 null。用于统计报表的强制范围。
+ * The user's team (self and all reports); null with read-all. Used as the forced scope of aggregate reports.
  */
-export function visible(ctx: AuthContext): { organizationId: string; ownerId?: string } {
-  return can(ctx, 'record.read.all') ? { organizationId: ctx.organizationId } : { organizationId: ctx.organizationId, ownerId: ctx.userId };
+export function teamOwners(ctx: AuthContext): string[] | null {
+  return can(ctx, 'record.read.all') ? null : (ctx.access?.owners ?? [ctx.userId]);
 }
 
 /**
- * 确认可以编辑某条可见记录：需全量编辑权限，或是负责人且有编辑自己记录的权限。
- * Ensure a visible record may be edited: update-all, or owner with update-own.
+ * 可见范围条件：组织隔离 +（无全量查看权限时）只看自己及下属负责的记录；指定对象（线索、客户、商机）时
+ * 另含共享给自己的记录。用于按负责人控制可见的对象。
+ * Visibility filter: organization scope plus, without read-all, records owned by the user or their reports; with an
+ * entity (lead, account, deal) records shared with the user are included too. Used for owner-scoped entities.
  */
-export function assertCanUpdate(ctx: AuthContext, record: { ownerId: string | null }): void {
+export function visible(ctx: AuthContext, entity?: SharedEntity): { organizationId: string; ownerId?: OwnerFilter } {
+  const team = teamOwners(ctx);
+  if (!team) return { organizationId: ctx.organizationId };
+  const shared = entity ? ctx.access?.shared[entity] : undefined;
+  const owners = shared ? [...new Set([...team, ...shared.read, ...shared.write])] : team;
+  return { organizationId: ctx.organizationId, ownerId: ownerFilter(owners) };
+}
+
+/**
+ * 确认可以编辑某条可见记录：需全量编辑权限；或有编辑自己记录的权限，且负责人是自己或下属，或（指定对象时）
+ * 记录以读写方式共享给自己。
+ * Ensure a visible record may be edited: update-all; or update-own with the owner being the user or one of their
+ * reports, or (with an entity) the record shared with the user read/write.
+ */
+export function assertCanUpdate(ctx: AuthContext, record: { ownerId: string | null }, entity?: SharedEntity): void {
   if (can(ctx, 'record.update.all')) return;
-  if (can(ctx, 'record.update.own') && record.ownerId === ctx.userId) return;
+  if (can(ctx, 'record.update.own') && record.ownerId) {
+    if ((ctx.access?.owners ?? [ctx.userId]).includes(record.ownerId)) return;
+    if (entity && ctx.access?.shared[entity]?.write.includes(record.ownerId)) return;
+  }
   throw new ApiError(403, 'FORBIDDEN', 'Permission denied', { permission: ['record.update'] });
 }
 
@@ -108,13 +134,15 @@ export function assertCanDelete(ctx: AuthContext): void {
 }
 
 /**
- * 负责人指派限制：无 owner.assign 时只能设为自己（不能取消分配或改给他人）。
- * Owner assignment: without owner.assign the owner can only be the user themself.
+ * 负责人指派限制：无 owner.assign 时，新建只能设为自己；编辑时不能改变负责人（下属或共享给自己的记录也不能改为自己负责）。
+ * Owner assignment: without owner.assign, new records can only be owned by the user, and edits cannot change the owner
+ * (records of reports or records shared with the user cannot be taken over either).
  * @param requested 请求的负责人（undefined 表示未修改）/ requested owner (undefined = unchanged)
+ * @param current 编辑时记录当前的负责人（新建时省略）/ the record's current owner on edits (omitted on create)
  */
-export function assertOwnerAssignable(ctx: AuthContext, requested: string | null | undefined): void {
+export function assertOwnerAssignable(ctx: AuthContext, requested: string | null | undefined, current?: string | null): void {
   if (requested === undefined || can(ctx, 'owner.assign')) return;
-  if (requested !== ctx.userId) throw new ApiError(403, 'FORBIDDEN', 'Cannot assign records to others', { ownerId: ['owner.assign required'] });
+  if (current !== undefined ? requested !== current : requested !== ctx.userId) throw new ApiError(403, 'FORBIDDEN', 'Cannot assign records to others', { ownerId: ['owner.assign required'] });
 }
 
 /** 不可见时统一 404（不泄露是否存在）/ invisible records are 404 (no existence leak) */

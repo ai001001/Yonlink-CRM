@@ -135,7 +135,7 @@ export function DealBoard({ q, version, onOpen, scoreConfig }: Props) {
             <Space orientation="vertical" size={8} style={{ width: '100%' }}>
               {col.items.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('deals.emptyColumn')} />}
               {col.items.map((deal) => {
-                const editable = perm.canEdit(deal);
+                const editable = perm.canEdit(deal, 'DEAL');
                 return (
                   <Card
                     key={deal.id}

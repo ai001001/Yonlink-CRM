@@ -267,7 +267,7 @@ async function runOne(ctx: AuthContext, entity: RecordEntity, actions: MacroActi
     ownerId = (isLead ? await updateLead(ctx, id, leadUpdateSchema.parse(body)) : await updateDeal(ctx, id, dealUpdateSchema.parse(body))).ownerId;
   } else {
     const record = isLead ? await getLead(ctx, id) : await getDeal(ctx, id);
-    assertCanUpdate(ctx, record);
+    assertCanUpdate(ctx, record, isLead ? 'LEAD' : 'DEAL');
     ownerId = record.ownerId;
   }
   // 2. 标签 / tags

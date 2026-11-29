@@ -140,7 +140,7 @@ export async function getWebForm(ctx: AuthContext, id: string) {
     where: { id, organizationId: ctx.organizationId },
     include: {
       ...include,
-      leads: { where: visible(ctx), select: { id: true, name: true, company: true, status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 10 },
+      leads: { where: visible(ctx, 'LEAD'), select: { id: true, name: true, company: true, status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 10 },
     },
   });
   if (!form) throw notFound();

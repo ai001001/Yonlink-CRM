@@ -102,7 +102,7 @@ export async function nextNumber(tx: Prisma.TransactionClient, organizationId: s
  * Check the account is visible and the contact belongs to it.
  */
 async function assertParties(ctx: AuthContext, accountId: string, contactId: string | null | undefined) {
-  const account = await prisma.account.count({ where: { id: accountId, ...visible(ctx) } });
+  const account = await prisma.account.count({ where: { id: accountId, ...visible(ctx, 'ACCOUNT') } });
   if (!account) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid account', { accountId: ['not_found'] });
   if (contactId) {
     const contact = await prisma.contact.findFirst({ where: { id: contactId, organizationId: ctx.organizationId }, select: { accountId: true } });
@@ -208,7 +208,7 @@ export async function updateTicket(ctx: AuthContext, id: string, input: z.infer<
   const current = await getTicket(ctx, id);
   assertCanUpdate(ctx, current);
   const { ownerId, ...data } = input;
-  assertOwnerAssignable(ctx, ownerId);
+  assertOwnerAssignable(ctx, ownerId, current.ownerId);
   const accountId = data.accountId ?? current.accountId;
   const contactId = data.contactId !== undefined ? data.contactId : current.contactId;
   if (data.accountId !== undefined || data.contactId !== undefined) await assertParties(ctx, accountId, contactId);

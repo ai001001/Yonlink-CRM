@@ -23,16 +23,18 @@ export const userCreateSchema = z.strictObject({
   role: z.enum(UserRole),
   /** 自定义角色（基础角色须与 role 一致）/ custom role (its base role must match role) */
   customRoleId: z.uuid().nullish(),
+  /** 汇报上级（同组织、启用中；不能成环）/ reports to (same organization, active; no cycles) */
+  reportsToId: z.uuid().nullish(),
   password,
 });
 
 /** 更新用户（不含密码）/ Update user (no password) */
-export const userUpdateSchema = z.strictObject({ name: requiredText(100), role: z.enum(UserRole), customRoleId: z.uuid().nullable(), isActive: z.boolean() }).partial();
+export const userUpdateSchema = z.strictObject({ name: requiredText(100), role: z.enum(UserRole), customRoleId: z.uuid().nullable(), reportsToId: z.uuid().nullable(), isActive: z.boolean() }).partial();
 
 /** 重置密码 / Reset password */
 export const passwordResetSchema = z.strictObject({ password });
 
-const select = { id: true, name: true, email: true, role: true, customRoleId: true, customRole: { select: { id: true, name: true } }, isActive: true, isDemo: true, createdAt: true } satisfies Prisma.UserSelect;
+const select = { id: true, name: true, email: true, role: true, customRoleId: true, customRole: { select: { id: true, name: true } }, reportsToId: true, reportsTo: { select: { id: true, name: true } }, isActive: true, isDemo: true, createdAt: true } satisfies Prisma.UserSelect;
 
 /**
  * 本组织全部用户（含停用）。
@@ -52,8 +54,9 @@ export async function createUser(ctx: AuthContext, input: z.infer<typeof userCre
   const customRoleId = await resolveCustomRole(ctx, input.role, input.customRoleId ?? null);
   const passwordHash = await hashPassword(input.password);
   return prisma.$transaction(async (tx) => {
+    const reportsToId = await checkReportsTo(tx, ctx, null, input.reportsToId ?? null);
     const user = await tx.user.create({
-      data: { organizationId: ctx.organizationId, name: input.name, email: input.email, role: input.role, customRoleId, passwordHash },
+      data: { organizationId: ctx.organizationId, name: input.name, email: input.email, role: input.role, customRoleId, reportsToId, passwordHash },
       select,
     });
     await audit(tx, { ...by(ctx), action: 'user.create', entityType: 'user', entityId: user.id, changes: { after: snapshot('user', user) } });
@@ -73,6 +76,34 @@ async function resolveCustomRole(ctx: AuthContext, role: UserRole, customRoleId:
   if (custom.baseRole === role) return customRoleId;
   if (lenient) return null;
   throw new ApiError(400, 'VALIDATION_ERROR', 'The custom role does not match the role', { customRoleId: ['role_mismatch'] });
+}
+
+/**
+ * 校验汇报上级：须为本组织启用中的用户，不能是自己或自己的下属（成环）。在组织级锁内检查，并发修改汇报关系时串行。
+ * Check a reporting line: the superior must be an active user of the organization, never the user or one of their
+ * reports (a cycle). Checked under an organization lock so concurrent changes are serialised.
+ * @param userId 被修改的用户；新建时为 null / the user being changed; null on create
+ * @returns 规范化后的上级 ID / the normalised superior id
+ */
+async function checkReportsTo(tx: Prisma.TransactionClient, ctx: AuthContext, userId: string | null, reportsToId: string | null): Promise<string | null> {
+  if (!reportsToId) return null;
+  const bad = (code: string) => new ApiError(400, 'VALIDATION_ERROR', 'Invalid reporting line', { reportsToId: [code] });
+  if (reportsToId === userId) throw bad('self');
+  await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtextextended(${`hierarchy:${ctx.organizationId}`}, 0))`;
+  const boss = await tx.user.findFirst({ where: { id: reportsToId, organizationId: ctx.organizationId }, select: { isActive: true } });
+  if (!boss) throw bad('not_found');
+  if (!boss.isActive) throw bad('inactive');
+  if (userId) {
+    const [hit] = await tx.$queryRaw<{ n: number }[]>`
+      WITH RECURSIVE down(id, depth) AS (
+        SELECT ${userId}::uuid, 0
+        UNION
+        SELECT u.id, d.depth + 1 FROM users u JOIN down d ON u.reports_to_id = d.id WHERE u.organization_id = ${ctx.organizationId}::uuid AND d.depth < 100
+      )
+      SELECT count(*)::int AS n FROM down WHERE id = ${reportsToId}::uuid`;
+    if (hit && hit.n > 0) throw bad('cycle');
+  }
+  return reportsToId;
 }
 
 /**
@@ -115,6 +146,7 @@ export async function updateUser(ctx: AuthContext, id: string, input: z.infer<ty
       const held = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM custom_roles WHERE id = ${data.customRoleId}::uuid AND organization_id = ${ctx.organizationId}::uuid FOR SHARE`;
       if (!held.length) throw new ApiError(400, 'VALIDATION_ERROR', 'Unknown custom role', { customRoleId: ['not_found'] });
     }
+    if (input.reportsToId !== undefined) await checkReportsTo(tx, ctx, id, input.reportsToId);
     const user = await tx.user.update({ where: { id }, data, select });
     const losesAdmin = current.role === 'ADMIN' && current.isActive && (user.role !== 'ADMIN' || !user.isActive);
     if (losesAdmin) {

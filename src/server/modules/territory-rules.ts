@@ -150,7 +150,7 @@ export async function territoryReadScope(ctx: AuthContext): Promise<string[]> {
  * @param territories territoryReadScope 的结果 / the result of territoryReadScope
  */
 export function readableAccounts(ctx: AuthContext, territories: string[]): Prisma.AccountWhereInput {
-  const own = visible(ctx);
+  const own = visible(ctx, 'ACCOUNT');
   if (!own.ownerId || !territories.length) return own;
   return { organizationId: ctx.organizationId, OR: [{ ownerId: own.ownerId }, { territoryId: { in: territories } }] };
 }
@@ -161,7 +161,7 @@ export function readableAccounts(ctx: AuthContext, territories: string[]): Prism
  * @param territories territoryReadScope 的结果 / the result of territoryReadScope
  */
 export function readableDeals(ctx: AuthContext, territories: string[]): Prisma.DealWhereInput {
-  const own = visible(ctx);
+  const own = visible(ctx, 'DEAL');
   if (!own.ownerId || !territories.length) return own;
   return { organizationId: ctx.organizationId, OR: [{ ownerId: own.ownerId }, { account: { territoryId: { in: territories } } }] };
 }

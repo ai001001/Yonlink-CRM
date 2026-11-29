@@ -253,7 +253,7 @@ async function reportWhere(ctx: AuthContext, d: ReportDefinition, now: Date): Pr
       ? readableAccounts(ctx, await territoryReadScope(ctx))
       : d.entity === ReportEntity.DEAL
         ? readableDeals(ctx, await territoryReadScope(ctx))
-        : visible(ctx);
+        : visible(ctx, d.entity === ReportEntity.LEAD ? 'LEAD' : undefined);
   return { AND: [scope, ...d.filters.map((f) => filterWhere(ctx, fields[f.field]!, f.field, f.op, f.value ?? '', now))] };
 }
 

@@ -107,7 +107,7 @@ async function nextNumber(tx: Prisma.TransactionClient, organizationId: string):
  */
 export async function listOrders(ctx: AuthContext, query: z.infer<typeof orderListSchema>): Promise<Page<unknown>> {
   const where: Prisma.SalesOrderWhereInput = {
-    AND: [{ organizationId: ctx.organizationId, deal: visible(ctx) }, { status: query.status, dealId: query.dealId, quoteId: query.quoteId }],
+    AND: [{ organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') }, { status: query.status, dealId: query.dealId, quoteId: query.quoteId }],
   };
   if (query.q) {
     const c = containsText(query.q);
@@ -125,7 +125,7 @@ export async function listOrders(ctx: AuthContext, query: z.infer<typeof orderLi
  * Order detail with lines, deal, account and organization name (for printing); 404 when not visible.
  */
 export async function getOrder(ctx: AuthContext, id: string) {
-  const order = await prisma.salesOrder.findFirst({ where: { id, organizationId: ctx.organizationId, deal: visible(ctx) }, include: detailInclude });
+  const order = await prisma.salesOrder.findFirst({ where: { id, organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') }, include: detailInclude });
   if (!order) throw notFound();
   // 客户的隐藏字段（电话、地址）按字段权限去掉 / the account's hidden fields (phone, address) are removed per field-level security
   return { ...order, deal: { ...order.deal, account: maskRecord(ctx, 'ACCOUNT', order.deal.account) } };
@@ -137,11 +137,11 @@ export async function getOrder(ctx: AuthContext, id: string) {
  */
 export async function createOrder(ctx: AuthContext, input: z.infer<typeof orderCreateSchema>) {
   const quote = await prisma.quote.findFirst({
-    where: { id: input.quoteId, organizationId: ctx.organizationId, deal: visible(ctx) },
+    where: { id: input.quoteId, organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') },
     include: { lines: { orderBy: { position: 'asc' } }, deal: { select: { id: true, ownerId: true, account: { select: { address: true } } } } },
   });
   if (!quote) throw notFound();
-  assertCanUpdate(ctx, quote.deal);
+  assertCanUpdate(ctx, quote.deal, 'DEAL');
   if (quote.status !== QuoteStatus.ACCEPTED) throw new ApiError(409, 'CONFLICT', 'Only accepted quotes can become orders', { quoteId: ['not_accepted'] });
   const active = { organizationId: ctx.organizationId, quoteId: quote.id, status: { not: SalesOrderStatus.CANCELLED } };
   if (await prisma.salesOrder.count({ where: active })) throw hasOrder();
@@ -198,7 +198,7 @@ export async function createOrder(ctx: AuthContext, input: z.infer<typeof orderC
  */
 async function requireOpen(ctx: AuthContext, id: string) {
   const order = await getOrder(ctx, id);
-  assertCanUpdate(ctx, order.deal);
+  assertCanUpdate(ctx, order.deal, 'DEAL');
   if (FINAL.includes(order.status)) throw new ApiError(409, 'CONFLICT', 'Order is closed', { status: ['final'] });
   return order;
 }
@@ -225,7 +225,7 @@ export async function updateOrder(ctx: AuthContext, id: string, input: z.infer<t
  */
 export async function changeOrderStatus(ctx: AuthContext, id: string, input: z.infer<typeof orderStatusSchema>) {
   const current = await getOrder(ctx, id);
-  assertCanUpdate(ctx, current.deal);
+  assertCanUpdate(ctx, current.deal, 'DEAL');
   if (!ORDER_TRANSITIONS[current.status].includes(input.status)) {
     throw new ApiError(409, 'CONFLICT', 'Invalid status transition', { status: [`${current.status}->${input.status}`] });
   }

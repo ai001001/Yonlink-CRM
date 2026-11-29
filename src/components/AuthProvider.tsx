@@ -21,6 +21,8 @@ export interface Me {
   permissions: string[];
   /** 字段权限（隐藏、只读的字段）/ field-level rules (hidden and read-only fields) */
   fieldAccess?: FieldAccessRules;
+  /** 可编辑范围：自己及下属、读写共享给自己的负责人（系统管理员为 null）/ editable scope: the team and read/write-shared owners (null for admins) */
+  access?: { owners: string[]; writable: Partial<Record<'LEAD' | 'ACCOUNT' | 'DEAL', string[]>> } | null;
   organization: { id: string; name: string };
 }
 
@@ -113,8 +115,13 @@ export function usePermissions() {
   const can = (permission: string) => !!me?.permissions.includes(permission);
   return {
     can,
-    /** 能否编辑该记录 / whether the record can be edited */
-    canEdit: (record: { ownerId: string | null }) => can('record.update.all') || (can('record.update.own') && record.ownerId === me?.id),
+    /**
+     * 能否编辑该记录：负责人是自己或下属，或（指定对象时）以读写方式共享给自己。
+     * Whether the record can be edited: owned by the user or a report, or (with an entity) shared read/write.
+     */
+    canEdit: (record: { ownerId: string | null }, entity?: 'LEAD' | 'ACCOUNT' | 'DEAL') =>
+      can('record.update.all') ||
+      (can('record.update.own') && !!record.ownerId && ((me?.access?.owners ?? [me?.id]).includes(record.ownerId) || (!!entity && !!me?.access?.writable[entity]?.includes(record.ownerId)))),
     canCreate: can('record.create'),
     canDelete: can('record.delete'),
     canAssign: can('owner.assign'),

@@ -38,7 +38,7 @@ interface CompetitorForm {
 export function DealCompetitorsPanel({ deal }: Props) {
   const { message } = App.useApp();
   const perm = usePermissions();
-  const editable = perm.canEdit(deal);
+  const editable = perm.canEdit(deal, 'DEAL');
   const [items, setItems] = useState<Competitor[]>([]);
   /** 正在编辑：'new' 为新增 / being edited; 'new' for a new one */
   const [editing, setEditing] = useState<Competitor | 'new' | null>(null);

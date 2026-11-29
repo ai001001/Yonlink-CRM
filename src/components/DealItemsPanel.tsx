@@ -56,7 +56,7 @@ function itemError(err: unknown): string {
 export function DealItemsPanel({ deal, onChanged }: Props) {
   const { message } = App.useApp();
   const perm = usePermissions();
-  const editable = perm.canEdit(deal);
+  const editable = perm.canEdit(deal, 'DEAL');
   const [items, setItems] = useState<DealItem[]>([]);
   const [total, setTotal] = useState('0.00');
   const [options, setOptions] = useState<Product[]>([]);

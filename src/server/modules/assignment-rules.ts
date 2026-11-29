@@ -248,7 +248,7 @@ export async function saveAssignmentRules(ctx: AuthContext, input: z.infer<typeo
 export async function reassignLead(ctx: AuthContext, id: string) {
   requirePermission(ctx, 'owner.assign');
   const lead = await getLead(ctx, id);
-  assertCanUpdate(ctx, lead);
+  assertCanUpdate(ctx, lead, 'LEAD');
   if (lead.convertedAt) throw new ApiError(409, 'CONFLICT', 'Lead already converted', { status: ['converted'] });
   return prisma.$transaction(async (tx) => {
     const assigned = await assignByRules(tx, ctx.organizationId, lead);

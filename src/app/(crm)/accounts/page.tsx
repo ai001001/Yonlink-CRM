@@ -194,7 +194,7 @@ export default function AccountsPage() {
             title: t('common.actions'),
             render: (_, r) => (
               <Space>
-                {perm.canEdit(r) && (
+                {perm.canEdit(r, 'ACCOUNT') && (
                   <Button type="link" size="small" onClick={() => openForm(r)}>
                     {t('common.edit')}
                   </Button>
@@ -281,7 +281,7 @@ export default function AccountsPage() {
         size={760}
         open={detail !== null}
         onClose={() => setDetail(null)}
-        extra={detail && perm.canEdit(detail) && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
+        extra={detail && perm.canEdit(detail, 'ACCOUNT') && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
       >
         {detail && (
           <Tabs
@@ -361,7 +361,7 @@ export default function AccountsPage() {
                 label: `${t('accounts.tabContacts')} (${detail.contacts?.length ?? 0})`,
                 children: (
                   <ContactsPanel
-                    editable={perm.canEdit(detail)}
+                    editable={perm.canEdit(detail, 'ACCOUNT')}
                     accountId={detail.id}
                     contacts={detail.contacts ?? []}
                     onChanged={() => {

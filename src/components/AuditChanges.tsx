@@ -153,6 +153,7 @@ const fieldLabel = (field: string, entityType: string): string => {
   if (entityType === 'user' && field === 'email') return t('users.email');
   if (entityType === 'user' && field === 'role') return t('users.role');
   if (entityType === 'user' && field === 'customRoleId') return t('roles.custom');
+  if (entityType === 'user' && field === 'reportsToId') return t('users.reportsTo');
   if (entityType === 'user' && field === 'isActive') return t('users.status');
   if (entityType === 'account' && field === 'phone') return t('accounts.phone');
   if (entityType === 'product' && field === 'name') return t('products.name');
@@ -449,6 +450,12 @@ export function AuditChanges({ entry, users }: { entry: AuditLogEntry; users: Ma
       lines.push(t('fieldPerms.auditChange', { field: name, from: access(v[0]), to: access(v[1]) }));
     }
   }
+  if (entry.entityType === 'sharing') {
+    // 共享规则：名称、模块与访问级别；修改列出变化的项 / sharing rules: name, module and access; updates list the changed items
+    const snapS = (c.after ?? c.before) as { name?: string; entity?: string; access?: string } | undefined;
+    lines.push(t('sharing.audit', { name: String(snapS?.name ?? c.name ?? '') }));
+    if (snapS?.entity) lines.push(`${t(`customFields.entity.${snapS.entity}` as MessageKey)} · ${t(`sharing.access.${snapS.access ?? 'READ'}` as MessageKey)}`);
+  }
   if (entry.entityType === 'picklist' && typeof c.field === 'string') {
     // 下拉选项：字段与变化的选项（名称、启用、概率、新增、删除）/ pick list: the field and the changed options
     type O = { value: string; label: string | null; isActive: boolean; probability: number | null };
@@ -506,9 +513,9 @@ export function AuditChanges({ entry, users }: { entry: AuditLogEntry; users: Ma
       const show = (f: string, v: unknown) => (Array.isArray(v) ? t('workflows.auditCount', { n: v.length }) : f === 'trigger' ? tEnum('workflows.trigger', String(v)) : value(f, v, users));
       for (const [f, [b, a]] of Object.entries(fields)) lines.push(`${LABEL[f] ? t(LABEL[f]) : f}${t('common.colon')}${show(f, b)} → ${show(f, a)}`);
     }
-  } else if (fields && !customReport && entry.entityType !== 'role' && entry.entityType !== 'fieldpermission' && entry.entityType !== 'module' && entry.entityType !== 'territory' && entry.entityType !== 'macro' && entry.entityType !== 'blueprint' && entry.entityType !== 'cadence' && entry.entityType !== 'portal' && entry.entityType !== 'warehouse') {
+  } else if (fields && !customReport && entry.entityType !== 'role' && entry.entityType !== 'fieldpermission' && entry.entityType !== 'sharing' && entry.entityType !== 'module' && entry.entityType !== 'territory' && entry.entityType !== 'macro' && entry.entityType !== 'blueprint' && entry.entityType !== 'cadence' && entry.entityType !== 'portal' && entry.entityType !== 'warehouse') {
     for (const [f, [b, a]] of Object.entries(fields)) lines.push(`${fieldLabel(f, entry.entityType)}${t('common.colon')}${value(f, b, users, entry.entityType)} → ${value(f, a, users, entry.entityType)}`);
-  } else if (snap && !customReport && entry.entityType !== 'role' && entry.entityType !== 'customfield' && entry.entityType !== 'module' && entry.entityType !== 'picklist' && entry.entityType !== 'territory' && entry.entityType !== 'macro' && entry.entityType !== 'blueprint' && entry.entityType !== 'cadence' && entry.entityType !== 'warehouse') {
+  } else if (snap && !customReport && entry.entityType !== 'role' && entry.entityType !== 'sharing' && entry.entityType !== 'customfield' && entry.entityType !== 'module' && entry.entityType !== 'picklist' && entry.entityType !== 'territory' && entry.entityType !== 'macro' && entry.entityType !== 'blueprint' && entry.entityType !== 'cadence' && entry.entityType !== 'warehouse') {
     for (const [f, v] of Object.entries(snap)) if (v !== null) lines.push(`${fieldLabel(f, entry.entityType)}${t('common.colon')}${value(f, v, users, entry.entityType)}`);
   } else if (typeof c.reason === 'string') {
     lines.push(tEnum('auditReason', c.reason));

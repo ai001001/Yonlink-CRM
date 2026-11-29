@@ -61,7 +61,7 @@ function AccountView({ id }: { id: string }) {
         {
           key: 'contacts',
           label: `${t('accounts.tabContacts')} (${r.contacts?.length ?? 0})`,
-          children: <ContactsPanel editable={perm.canEdit(r)} accountId={r.id} contacts={r.contacts ?? []} onChanged={reload} />,
+          children: <ContactsPanel editable={perm.canEdit(r, 'ACCOUNT')} accountId={r.id} contacts={r.contacts ?? []} onChanged={reload} />,
         },
         { key: 'deals', label: `${t('accounts.tabDeals')} (${r._count.deals})`, children: <AccountDeals key={`deals-${version}`} accountId={r.id} /> },
         { key: 'activities', label: t('accounts.tabActivities'), children: <RelatedActivities relation={{ accountId: r.id }} /> },

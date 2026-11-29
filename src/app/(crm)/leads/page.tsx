@@ -247,12 +247,12 @@ export default function LeadsPage() {
             title: t('common.actions'),
             render: (_, r) => (
               <Space>
-                {perm.canEdit(r) && (
+                {perm.canEdit(r, 'LEAD') && (
                   <Button type="link" size="small" onClick={() => openForm(r)}>
                     {t('common.edit')}
                   </Button>
                 )}
-                {perm.canEdit(r) && perm.canCreate && (
+                {perm.canEdit(r, 'LEAD') && perm.canCreate && (
                   <Button type="link" size="small" disabled={r.convertedAt !== null} onClick={() => setConverting(r)}>
                     {t('convert.action')}
                   </Button>
@@ -361,21 +361,21 @@ export default function LeadsPage() {
         extra={
           detail && (
             <Space>
-              {!detail.convertedAt && perm.canEdit(detail) && perm.canCreate && (
+              {!detail.convertedAt && perm.canEdit(detail, 'LEAD') && perm.canCreate && (
                 <Button type="primary" icon={<SwapOutlined />} onClick={() => setConverting(detail)}>
                   {t('convert.action')}
                 </Button>
               )}
-              {perm.canEdit(detail) && !detail.convertedAt && <CadenceEnroller entity="LEAD" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />}
-              {perm.canEdit(detail) && <MacroRunner entity="LEAD" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />}
-              {perm.canEdit(detail) && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
+              {perm.canEdit(detail, 'LEAD') && !detail.convertedAt && <CadenceEnroller entity="LEAD" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />}
+              {perm.canEdit(detail, 'LEAD') && <MacroRunner entity="LEAD" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />}
+              {perm.canEdit(detail, 'LEAD') && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
             </Space>
           )
         }
       >
         {detail && (
           <Fragment key={detailVersion}>
-            <CadencePanel entity="LEAD" id={detail.id} editable={perm.canEdit(detail)} version={detailVersion} />
+            <CadencePanel entity="LEAD" id={detail.id} editable={perm.canEdit(detail, 'LEAD')} version={detailVersion} />
             <BlueprintPanel entity="LEAD" record={detail as unknown as { id: string } & Record<string, unknown>} onDone={() => void refreshDetail(detail.id)} />
             <Descriptions column={2} bordered size="small">
               <Descriptions.Item label={t('leads.name')}>{detail.name}</Descriptions.Item>

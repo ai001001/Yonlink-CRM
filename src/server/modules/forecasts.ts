@@ -15,7 +15,7 @@ import type { AuthContext } from '../auth';
 import type { DealStage } from '@/generated/prisma/enums';
 import { prisma } from '../db';
 import { ApiError } from '../errors';
-import { can, requirePermission, visible } from '../permissions';
+import { can, requirePermission, teamOwners } from '../permissions';
 import { DEFAULT_PROBABILITY, openStageProbabilities } from './picklists';
 import { amountSchema, CURRENCIES } from './deals';
 import { rate } from './reports';
@@ -107,7 +107,9 @@ function present(r: Row) {
 export async function getForecast(ctx: AuthContext, query: z.infer<typeof forecastQuerySchema>) {
   const p = resolveForecastPeriod(query.period);
   const org = ctx.organizationId;
-  const forced = visible(ctx).ownerId; // 销售代表只看自己 / sales reps see only themselves
+  // 无查看全部权限时只看自己及下属 / without read-all only the user and their reports
+  const team = teamOwners(ctx);
+  const forced = team ? { in: team } : undefined;
   const ownerFilter = forced ? { ownerId: forced } : {};
   const closeDate = { gte: p.start, lt: p.endExclusive };
   const probabilities = await openStageProbabilities(org);

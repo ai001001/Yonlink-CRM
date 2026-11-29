@@ -162,7 +162,7 @@ export function QuoteDrawer({ quoteId, onClose, onChanged }: Props) {
     }
   };
 
-  const editable = !!quote && perm.canEdit(quote.deal);
+  const editable = !!quote && perm.canEdit(quote.deal, 'DEAL');
   // 待审批的草稿锁定（不能修改、同步、发送、删除）/ pending drafts are locked
   const draft = quote?.status === 'DRAFT' && quote.approvalStatus !== 'PENDING';
   // 已接受且没有未取消的订单时可生成订单 / an accepted quote without an active order can become an order

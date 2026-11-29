@@ -62,7 +62,7 @@ async function rawFetch(path: string, init: RequestInit = {}): Promise<Response>
 export function AttachmentsPanel({ parent, ownerId }: { parent: Parent; ownerId: string | null }) {
   const { message } = App.useApp();
   const perm = usePermissions();
-  const editable = perm.canEdit({ ownerId });
+  const editable = perm.canEdit({ ownerId }, 'leadId' in parent ? 'LEAD' : 'accountId' in parent ? 'ACCOUNT' : 'DEAL');
   const [items, setItems] = useState<Attachment[]>([]);
   const [limits, setLimits] = useState<{ maxBytes: number; extensions: string[] }>({ maxBytes: 10 * 1024 * 1024, extensions: [] });
   const [uploading, setUploading] = useState(false);

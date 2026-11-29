@@ -78,7 +78,7 @@ export async function listCompetitors(ctx: AuthContext, dealId: string) {
  * Add a competitor.
  */
 export async function addCompetitor(ctx: AuthContext, dealId: string, input: z.infer<typeof competitorCreateSchema>) {
-  assertCanUpdate(ctx, await requireDeal(ctx, dealId));
+  assertCanUpdate(ctx, await requireDeal(ctx, dealId), 'DEAL');
   try {
     return await prisma.$transaction(async (tx) => {
       const item = await tx.dealCompetitor.create({
@@ -97,7 +97,7 @@ export async function addCompetitor(ctx: AuthContext, dealId: string, input: z.i
  * Load a competitor whose deal is visible.
  */
 async function requireCompetitor(ctx: AuthContext, id: string) {
-  const item = await prisma.dealCompetitor.findFirst({ where: { id, organizationId: ctx.organizationId, deal: visible(ctx) }, include: { deal: { select: { id: true, ownerId: true } } } });
+  const item = await prisma.dealCompetitor.findFirst({ where: { id, organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') }, include: { deal: { select: { id: true, ownerId: true } } } });
   if (!item) throw notFound();
   return item;
 }
@@ -108,7 +108,7 @@ async function requireCompetitor(ctx: AuthContext, id: string) {
  */
 export async function updateCompetitor(ctx: AuthContext, id: string, input: z.infer<typeof competitorUpdateSchema>) {
   const { deal, ...current } = await requireCompetitor(ctx, id);
-  assertCanUpdate(ctx, deal);
+  assertCanUpdate(ctx, deal, 'DEAL');
   try {
     return await prisma.$transaction(async (tx) => {
       const { count } = await tx.dealCompetitor.updateMany({ where: { id, organizationId: ctx.organizationId }, data: input });
@@ -136,7 +136,7 @@ export async function updateCompetitor(ctx: AuthContext, id: string, input: z.in
  */
 export async function removeCompetitor(ctx: AuthContext, id: string): Promise<void> {
   const { deal, ...current } = await requireCompetitor(ctx, id);
-  assertCanUpdate(ctx, deal);
+  assertCanUpdate(ctx, deal, 'DEAL');
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.dealCompetitor.deleteMany({ where: { id, organizationId: ctx.organizationId } });
     if (!count) throw notFound();

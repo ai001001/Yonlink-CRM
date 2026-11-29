@@ -49,7 +49,7 @@ const roleOptions = () => CONTACT_ROLES.map((r) => ({ value: r, label: tEnum('de
 export function DealContactRolesPanel({ deal }: Props) {
   const { message } = App.useApp();
   const perm = usePermissions();
-  const editable = perm.canEdit(deal);
+  const editable = perm.canEdit(deal, 'DEAL');
   const [roles, setRoles] = useState<ContactRole[]>([]);
   const [contacts, setContacts] = useState<{ id: string; name: string; title: string | null }[]>([]);
   const [loaded, setLoaded] = useState(false);

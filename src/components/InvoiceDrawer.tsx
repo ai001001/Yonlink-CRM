@@ -206,7 +206,7 @@ export function InvoiceDrawer({ invoiceId, onClose, onChanged }: Props) {
   };
 
   const active = !!invoice && invoice.status !== 'VOID';
-  const editable = active && perm.canEdit(invoice.deal);
+  const editable = active && perm.canEdit(invoice.deal, 'DEAL');
   const canPay = editable && (invoice.status === 'UNPAID' || invoice.status === 'PARTIALLY_PAID');
   const canVoid = editable && Number(invoice.paidAmount) === 0;
 

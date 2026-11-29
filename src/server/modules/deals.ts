@@ -95,7 +95,7 @@ const include = {
  * Ensure the account belongs to the organization and is visible to the user.
  */
 async function assertAccount(ctx: AuthContext, accountId: string): Promise<void> {
-  const n = await prisma.account.count({ where: { id: accountId, ...visible(ctx) } });
+  const n = await prisma.account.count({ where: { id: accountId, ...visible(ctx, 'ACCOUNT') } });
   if (!n) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid account', { accountId: ['Account not found'] });
 }
 
@@ -196,12 +196,12 @@ export async function createDeal(ctx: AuthContext, input: z.infer<typeof dealCre
  */
 export async function updateDeal(ctx: AuthContext, id: string, input: z.infer<typeof dealUpdateSchema>, opts: { expectedStage?: DealStage } = {}) {
   const current = await getDeal(ctx, id);
-  assertCanUpdate(ctx, current);
+  assertCanUpdate(ctx, current, 'DEAL');
   // 启用流程蓝图时阶段只能通过转换修改（转换会传入期望的当前阶段）/ with a blueprint the stage moves only via transitions
   if (input.stage !== undefined && input.stage !== current.stage && !opts.expectedStage) await assertNotControlled(ctx.organizationId, 'DEAL');
   const { ownerId, custom, ...data } = input;
   assertFieldWrites(ctx, 'DEAL', data, current);
-  assertOwnerAssignable(ctx, ownerId);
+  assertOwnerAssignable(ctx, ownerId, current.ownerId);
   await assertCampaign(ctx.organizationId, data.campaignId);
   // 改为的阶段须启用（流程蓝图转换按管理员配置执行，不检查）/ a new stage must be active (blueprint transitions follow the admin's setup)
   if (!opts.expectedStage) await assertOption(ctx.organizationId, 'DEAL_STAGE', data.stage, current.stage, 'stage');

@@ -202,7 +202,7 @@ export async function mergeDuplicates(ctx: AuthContext, input: z.infer<typeof me
       const v = byId.get(source)![field];
       if (v !== master[field]) data[field] = v;
     }
-    if ('ownerId' in data) assertOwnerAssignable(ctx, (data.ownerId as string | null) ?? null);
+    if ('ownerId' in data) assertOwnerAssignable(ctx, (data.ownerId as string | null) ?? null, master.ownerId);
     // 隐藏或只读的字段不能通过合并改变 / hidden or read-only fields cannot change through a merge
     assertFieldWrites(ctx, input.entity === 'leads' ? 'LEAD' : 'ACCOUNT', data, master);
     // 启用线索蓝图时合并不能改变主线索的状态 / with a lead blueprint a merge cannot change the master's status

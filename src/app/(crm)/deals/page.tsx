@@ -264,7 +264,7 @@ export default function DealsPage() {
               title: t('common.actions'),
               render: (_, r) => (
                 <Space>
-                  {perm.canEdit(r) && (
+                  {perm.canEdit(r, 'DEAL') && (
                     <Button type="link" size="small" onClick={() => openForm(r)}>
                       {t('common.edit')}
                     </Button>
@@ -360,7 +360,7 @@ export default function DealsPage() {
         extra={
           detail && (
             <Space>
-              {perm.canEdit(detail) && (
+              {perm.canEdit(detail, 'DEAL') && (
                 <>
                   <CadenceEnroller entity="DEAL" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />
                   <MacroRunner entity="DEAL" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />
@@ -380,7 +380,7 @@ export default function DealsPage() {
                 label: t('accounts.tabProfile'),
                 children: (
                   <>
-                    <CadencePanel entity="DEAL" id={detail.id} editable={perm.canEdit(detail)} version={detailVersion} />
+                    <CadencePanel entity="DEAL" id={detail.id} editable={perm.canEdit(detail, 'DEAL')} version={detailVersion} />
                     <BlueprintPanel entity="DEAL" record={detail as unknown as { id: string } & Record<string, unknown>} onDone={() => void refreshDetail(detail.id)} />
                     <Descriptions column={2} bordered size="small">
                       <Descriptions.Item label={t('deals.name')} span={2}>

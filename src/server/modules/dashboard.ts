@@ -122,25 +122,24 @@ export const searchSchema = z.object({ q: z.string().trim().min(1).max(100) });
  * Search across leads, accounts (including contact names) and deals, up to 10 each.
  */
 export async function globalSearch(ctx: AuthContext, q: string) {
-  // 统计与搜索遵循可见范围（销售代表只统计自己负责的）/ figures and search follow visibility
-  const scope = visible(ctx);
+  // 搜索遵循可见范围（含下属与共享给自己的记录）/ search follows visibility (reports and records shared with the user included)
   const c = containsText(q);
   // 隐藏的字段不参与搜索 / hidden fields are not searched
   const [leads, accounts, deals] = await prisma.$transaction([
     prisma.lead.findMany({
-      where: { ...scope, OR: [{ name: c }, { company: c }, ...searchable(ctx, 'LEAD', ['email', 'phone', 'mobile'] as const).map((f) => ({ [f]: c }))] },
+      where: { ...visible(ctx, 'LEAD'), OR: [{ name: c }, { company: c }, ...searchable(ctx, 'LEAD', ['email', 'phone', 'mobile'] as const).map((f) => ({ [f]: c }))] },
       select: { id: true, name: true, company: true, status: true },
       orderBy: { createdAt: 'desc' },
       take: 10,
     }),
     prisma.account.findMany({
-      where: { ...scope, OR: [{ name: c }, ...searchable(ctx, 'ACCOUNT', ['phone'] as const).map((f) => ({ [f]: c })), { contacts: { some: { name: c } } }] },
+      where: { ...visible(ctx, 'ACCOUNT'), OR: [{ name: c }, ...searchable(ctx, 'ACCOUNT', ['phone'] as const).map((f) => ({ [f]: c })), { contacts: { some: { name: c } } }] },
       select: { id: true, name: true, industry: true },
       orderBy: { createdAt: 'desc' },
       take: 10,
     }),
     prisma.deal.findMany({
-      where: { ...scope, OR: [{ name: c }, { account: { name: c } }] },
+      where: { ...visible(ctx, 'DEAL'), OR: [{ name: c }, { account: { name: c } }] },
       select: { id: true, name: true, stage: true, amount: true, currency: true, account: { select: { id: true, name: true } } },
       orderBy: { createdAt: 'desc' },
       take: 10,

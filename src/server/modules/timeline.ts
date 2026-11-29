@@ -54,7 +54,7 @@ export async function getTimeline(ctx: AuthContext, query: z.infer<typeof timeli
   const scope = await territoryReadScope(ctx);
   const found =
     query.entity === 'lead'
-      ? await prisma.lead.count({ where: { id: query.id, ...visible(ctx) } })
+      ? await prisma.lead.count({ where: { id: query.id, ...visible(ctx, 'LEAD') } })
       : query.entity === 'account'
         ? await prisma.account.count({ where: { AND: [{ id: query.id }, readableAccounts(ctx, scope)] } })
         : await prisma.deal.count({ where: { AND: [{ id: query.id }, readableDeals(ctx, scope)] } });

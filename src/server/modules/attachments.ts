@@ -14,6 +14,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { audit, by, snapshot } from '../audit';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
+import type { SharedEntity } from '../record-access';
 import { ApiError, notFound } from '../errors';
 import { assertCanUpdate, can, visible } from '../permissions';
 import { readableAccounts, readableDeals, territoryReadScope } from './territory-rules';
@@ -99,8 +100,8 @@ const select = {
  * 读取可见的所属记录（含负责人，用于编辑权限判断）。
  * Load the visible parent (with its owner for the edit check).
  */
-async function requireParent(ctx: AuthContext, parent: Parent): Promise<{ ownerId: string | null }> {
-  const where = { ...visible(ctx) };
+async function requireParent(ctx: AuthContext, parent: Parent): Promise<{ ownerId: string | null; entity: SharedEntity }> {
+  const where = { ...visible(ctx, 'LEAD') };
   const sel = { ownerId: true } as const;
   // 客户、商机按区域只读范围放宽读取（上传另由 assertCanUpdate 判断）/ accounts and deals widen by territory (uploads still checked)
   const territories = await territoryReadScope(ctx);
@@ -110,7 +111,7 @@ async function requireParent(ctx: AuthContext, parent: Parent): Promise<{ ownerI
       ? await prisma.account.findFirst({ where: { AND: [{ id: parent.accountId }, readableAccounts(ctx, territories)] }, select: sel })
       : await prisma.deal.findFirst({ where: { AND: [{ id: parent.dealId }, readableDeals(ctx, territories)] }, select: sel });
   if (!record) throw notFound();
-  return record;
+  return { ...record, entity: parent.leadId ? 'LEAD' : parent.accountId ? 'ACCOUNT' : 'DEAL' };
 }
 
 /**
@@ -132,7 +133,8 @@ export async function listAttachments(ctx: AuthContext, parent: Parent) {
  * Upload an attachment.
  */
 export async function uploadAttachment(ctx: AuthContext, parent: Parent, file: { name: string; data: Uint8Array }) {
-  assertCanUpdate(ctx, await requireParent(ctx, parent));
+  const owner = await requireParent(ctx, parent);
+  assertCanUpdate(ctx, owner, owner.entity);
   if (file.data.byteLength === 0) throw new ApiError(400, 'VALIDATION_ERROR', 'Empty file', { file: ['empty'] });
   if (file.data.byteLength > MAX_FILE_BYTES) throw new ApiError(413, 'VALIDATION_ERROR', 'File too large', { file: ['too_large'] });
   const fileName = cleanFileName(file.name);
@@ -166,14 +168,14 @@ export async function uploadAttachment(ctx: AuthContext, parent: Parent, file: {
  * widen by the territory read scope.
  */
 async function requireAttachment(ctx: AuthContext, id: string, read = false) {
-  const v = visible(ctx);
+  const v = visible(ctx, 'LEAD');
   const territories = read ? await territoryReadScope(ctx) : [];
   const row = await prisma.attachment.findFirst({
     where: { id, organizationId: ctx.organizationId, OR: [{ lead: v }, { account: readableAccounts(ctx, territories) }, { deal: readableDeals(ctx, territories) }] },
     select: { ...select, uploadedById: true, sha256: true, lead: { select: { ownerId: true } }, account: { select: { ownerId: true } }, deal: { select: { ownerId: true } } },
   });
   if (!row) throw notFound();
-  return { ...row, parentOwnerId: (row.lead ?? row.account ?? row.deal)?.ownerId ?? null };
+  return { ...row, parentOwnerId: (row.lead ?? row.account ?? row.deal)?.ownerId ?? null, parentEntity: (row.lead ? 'LEAD' : row.account ? 'ACCOUNT' : 'DEAL') as SharedEntity };
 }
 
 /**
@@ -195,7 +197,7 @@ export async function deleteAttachment(ctx: AuthContext, id: string): Promise<vo
   const row = await requireAttachment(ctx, id);
   if (!can(ctx, 'record.delete')) {
     if (row.uploadedById !== ctx.userId) throw new ApiError(403, 'FORBIDDEN', 'Only the uploader can delete this attachment');
-    assertCanUpdate(ctx, { ownerId: row.parentOwnerId });
+    assertCanUpdate(ctx, { ownerId: row.parentOwnerId }, row.parentEntity);
   }
   await prisma.$transaction(async (tx) => {
     await tx.attachment.delete({ where: { id } });

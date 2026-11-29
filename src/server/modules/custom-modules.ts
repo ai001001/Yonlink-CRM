@@ -276,7 +276,7 @@ const recordScope = (ctx: AuthContext): Prisma.CustomRecordWhereInput => visible
  */
 async function assertAccount(ctx: AuthContext, accountId: string | null | undefined): Promise<void> {
   if (!accountId) return;
-  if (!(await prisma.account.count({ where: { id: accountId, ...visible(ctx) } }))) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid account', { accountId: ['not_found'] });
+  if (!(await prisma.account.count({ where: { id: accountId, ...visible(ctx, 'ACCOUNT') } }))) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid account', { accountId: ['not_found'] });
 }
 
 /** 停用的模块不能写入 / inactive modules are read-only */
@@ -363,7 +363,7 @@ export async function updateRecord(ctx: AuthContext, id: string, input: z.infer<
   const current = await getRecord(ctx, id);
   assertCanUpdate(ctx, current);
   assertActive(current.module);
-  assertOwnerAssignable(ctx, ownerId);
+  assertOwnerAssignable(ctx, ownerId, current.ownerId);
   const owner = ownerId === undefined ? undefined : await resolveOwner(ctx.organizationId, ownerId, null);
   if (accountId !== undefined) await assertAccount(ctx, accountId);
   const defs = await defsOf(ctx.organizationId, current.moduleId);

@@ -315,7 +315,7 @@ async function processEnrollment(
 /** 读取记录（可见且可编辑）/ load a visible, editable record */
 async function editableRecord(ctx: AuthContext, entity: RecordEntity, id: string) {
   const r = entity === WorkflowEntity.LEAD ? await getLead(ctx, id) : await getDeal(ctx, id);
-  assertCanUpdate(ctx, r);
+  assertCanUpdate(ctx, r, entity === WorkflowEntity.LEAD ? 'LEAD' : 'DEAL');
   return r;
 }
 

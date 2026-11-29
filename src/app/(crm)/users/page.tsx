@@ -20,6 +20,9 @@ interface UserRow {
   role: 'ADMIN' | 'MANAGER' | 'SALES' | 'READONLY';
   customRoleId: string | null;
   customRole: { id: string; name: string } | null;
+  /** 汇报上级 / reports to */
+  reportsToId: string | null;
+  reportsTo: { id: string; name: string } | null;
   isActive: boolean;
   isDemo: boolean;
   createdAt: string;
@@ -105,8 +108,9 @@ export default function UsersPage() {
   const save = async () => {
     const values = await form.validateFields();
     try {
-      if (editing === 'new') await api('/api/admin/users', { method: 'POST', body: { ...values, ...roleFields(values.role) } });
-      else await api(`/api/admin/users/${(editing as UserRow).id}`, { method: 'PATCH', body: { name: values.name, ...roleFields(values.role) } });
+      const reportsToId = values.reportsToId ?? null;
+      if (editing === 'new') await api('/api/admin/users', { method: 'POST', body: { ...values, ...roleFields(values.role), reportsToId } });
+      else await api(`/api/admin/users/${(editing as UserRow).id}`, { method: 'PATCH', body: { name: values.name, ...roleFields(values.role), reportsToId } });
       message.success(t('common.saved'));
       setEditing(null);
       void load();
@@ -163,6 +167,7 @@ export default function UsersPage() {
               </Space>
             ),
           },
+          { title: t('users.reportsTo'), render: (_, r) => r.reportsTo?.name ?? null },
           {
             title: t('users.status'),
             dataIndex: 'isActive',
@@ -242,6 +247,15 @@ export default function UsersPage() {
             extra={editing !== 'new' && editing?.id === me?.id ? t('users.selfLocked') : undefined}
           >
             <Select options={roleOptions} disabled={editing !== 'new' && editing?.id === me?.id} />
+          </Form.Item>
+          {/* 汇报上级：上级可查看、编辑下属负责的记录；不能选自己（成环由服务端拒绝）/ superiors see and edit their reports' records; cycles are refused by the server */}
+          <Form.Item name="reportsToId" label={t('users.reportsTo')} extra={t('users.reportsToHint')}>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              options={items.filter((u) => u.isActive && (editing === 'new' || u.id !== editing?.id)).map((u) => ({ value: u.id, label: u.name }))}
+            />
           </Form.Item>
           {editing === 'new' && (
             <Form.Item name="password" label={t('users.password')} extra={t('users.passwordHint')} rules={[{ required: true, min: 10, max: 200, message: t('users.passwordHint') }]}>

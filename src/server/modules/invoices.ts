@@ -121,7 +121,7 @@ export async function listInvoices(ctx: AuthContext, query: z.infer<typeof invoi
   const status: Prisma.InvoiceWhereInput =
     query.status === 'OVERDUE' ? { status: { in: OPEN }, dueDate: { lt: todayUtc() } } : { status: query.status };
   const where: Prisma.InvoiceWhereInput = {
-    AND: [{ organizationId: ctx.organizationId, deal: visible(ctx) }, status, { dealId: query.dealId, salesOrderId: query.salesOrderId }],
+    AND: [{ organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') }, status, { dealId: query.dealId, salesOrderId: query.salesOrderId }],
   };
   if (query.q) {
     const c = containsText(query.q);
@@ -139,7 +139,7 @@ export async function listInvoices(ctx: AuthContext, query: z.infer<typeof invoi
  * Invoice detail with lines, payments, deal, account and organization name; 404 when not visible.
  */
 export async function getInvoice(ctx: AuthContext, id: string) {
-  const invoice = await prisma.invoice.findFirst({ where: { id, organizationId: ctx.organizationId, deal: visible(ctx) }, include: detailInclude });
+  const invoice = await prisma.invoice.findFirst({ where: { id, organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') }, include: detailInclude });
   if (!invoice) throw notFound();
   // 客户的隐藏字段（电话、地址）按字段权限去掉 / the account's hidden fields (phone, address) are removed per field-level security
   return { ...invoice, deal: { ...invoice.deal, account: maskRecord(ctx, 'ACCOUNT', invoice.deal.account) } };
@@ -151,11 +151,11 @@ export async function getInvoice(ctx: AuthContext, id: string) {
  */
 export async function createInvoice(ctx: AuthContext, input: z.infer<typeof invoiceCreateSchema>) {
   const order = await prisma.salesOrder.findFirst({
-    where: { id: input.salesOrderId, organizationId: ctx.organizationId, deal: visible(ctx) },
+    where: { id: input.salesOrderId, organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') },
     include: { lines: { orderBy: { position: 'asc' } }, deal: { select: { id: true, ownerId: true } } },
   });
   if (!order) throw notFound();
-  assertCanUpdate(ctx, order.deal);
+  assertCanUpdate(ctx, order.deal, 'DEAL');
   const invoiceDate = input.invoiceDate ?? todayUtc();
   const dueDate = input.dueDate ?? new Date(invoiceDate.getTime() + DEFAULT_TERM_DAYS * 86400_000);
   if (dueDate < invoiceDate) throw badDates();
@@ -227,7 +227,7 @@ export async function createInvoice(ctx: AuthContext, input: z.infer<typeof invo
  */
 async function requireActive(ctx: AuthContext, id: string) {
   const invoice = await getInvoice(ctx, id);
-  assertCanUpdate(ctx, invoice.deal);
+  assertCanUpdate(ctx, invoice.deal, 'DEAL');
   if (invoice.status === InvoiceStatus.VOID) throw new ApiError(409, 'CONFLICT', 'Invoice is void', { status: ['void'] });
   return invoice;
 }

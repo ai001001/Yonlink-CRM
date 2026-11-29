@@ -174,9 +174,9 @@ export function SalesOrderDrawer({ orderId, onClose, onChanged }: Props) {
   const setStatus = (status: SalesOrderStatus, reason?: string, warehouseId?: string) =>
     run(() => api<SalesOrder>(`/api/sales-orders/${order!.id}/status`, { method: 'POST', body: { status, ...(reason ? { reason } : {}), ...(warehouseId ? { warehouseId } : {}) } }), t('common.saved'));
 
-  const editable = !!order && perm.canEdit(order.deal) && !isFinal(order.status);
+  const editable = !!order && perm.canEdit(order.deal, 'DEAL') && !isFinal(order.status);
   // 未取消且没有未作废发票的订单可开票（含已交付）/ non-cancelled orders without an active invoice can be invoiced
-  const canInvoice = !!order && perm.canEdit(order.deal) && order.status !== 'CANCELLED' && !order.invoices?.some((i) => i.status !== 'VOID');
+  const canInvoice = !!order && perm.canEdit(order.deal, 'DEAL') && order.status !== 'CANCELLED' && !order.invoices?.some((i) => i.status !== 'VOID');
 
   const openEdit = () => {
     if (!order) return;

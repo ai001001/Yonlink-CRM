@@ -39,7 +39,7 @@ export function NotesPanel({ parent, ownerId }: Props) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const key = JSON.stringify(parent);
-  const canAdd = perm.canEdit({ ownerId });
+  const canAdd = perm.canEdit({ ownerId }, 'leadId' in parent ? 'LEAD' : 'accountId' in parent ? 'ACCOUNT' : 'DEAL');
 
   const load = useCallback(async () => {
     try {

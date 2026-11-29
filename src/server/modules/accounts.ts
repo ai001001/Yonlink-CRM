@@ -183,10 +183,10 @@ export async function createAccount(ctx: AuthContext, input: z.infer<typeof acco
  */
 export async function updateAccount(ctx: AuthContext, id: string, input: z.infer<typeof accountUpdateSchema>) {
   const current = await getAccount(ctx, id);
-  assertCanUpdate(ctx, current);
+  assertCanUpdate(ctx, current, 'ACCOUNT');
   const { ownerId, custom, territoryId, ...data } = input;
   assertFieldWrites(ctx, 'ACCOUNT', data, current);
-  assertOwnerAssignable(ctx, ownerId);
+  assertOwnerAssignable(ctx, ownerId, current.ownerId);
   await assertOption(ctx.organizationId, 'INDUSTRY', data.industry, current.industry, 'industry');
   const owner = await resolveOwner(ctx.organizationId, ownerId, current.ownerId);
   const cf = custom === undefined ? null : await resolveCustom(ctx.organizationId, 'ACCOUNT', custom, current.custom, ctx);
@@ -257,7 +257,7 @@ async function requireAccount(ctx: AuthContext, accountId: string): Promise<{ id
  */
 async function requireContact(ctx: AuthContext, id: string) {
   const contact = await prisma.contact.findFirst({
-    where: { id, organizationId: ctx.organizationId, account: visible(ctx) },
+    where: { id, organizationId: ctx.organizationId, account: visible(ctx, 'ACCOUNT') },
     include: { account: { select: { ownerId: true } } },
   });
   if (!contact) throw notFound();
@@ -329,7 +329,7 @@ export async function listContacts(ctx: AuthContext, accountId: string) {
  */
 export async function createContact(ctx: AuthContext, accountId: string, input: z.infer<typeof contactCreateSchema>) {
   // 联系人属于客户资料，按客户编辑权限判断 / contacts are part of the account: account edit rights apply
-  assertCanUpdate(ctx, await requireAccount(ctx, accountId));
+  assertCanUpdate(ctx, await requireAccount(ctx, accountId), 'ACCOUNT');
   const { custom, ...data } = input;
   assertFieldWrites(ctx, 'CONTACT', data, null);
   const cf = await resolveCustom(ctx.organizationId, 'CONTACT', custom, null, ctx);
@@ -350,7 +350,7 @@ export async function createContact(ctx: AuthContext, accountId: string, input: 
  */
 export async function updateContact(ctx: AuthContext, id: string, input: z.infer<typeof contactUpdateSchema>) {
   const { account, ...contact } = await requireContact(ctx, id);
-  assertCanUpdate(ctx, account);
+  assertCanUpdate(ctx, account, 'ACCOUNT');
   const { custom, ...data } = input;
   assertFieldWrites(ctx, 'CONTACT', data, contact);
   const cf = custom === undefined ? null : await resolveCustom(ctx.organizationId, 'CONTACT', custom, contact.custom, ctx);
@@ -377,7 +377,7 @@ export async function updateContact(ctx: AuthContext, id: string, input: z.infer
  */
 export async function deleteContact(ctx: AuthContext, id: string): Promise<void> {
   const { account, ...contact } = await requireContact(ctx, id);
-  assertCanUpdate(ctx, account);
+  assertCanUpdate(ctx, account, 'ACCOUNT');
   await prisma.$transaction(async (tx) => {
     // 工单的联系人置空（工单保留）/ clear the contact on tickets (tickets are kept)
     const tickets = await tx.ticket.updateMany({ where: { organizationId: ctx.organizationId, contactId: id }, data: { contactId: null } });

@@ -1801,3 +1801,17 @@ export const DEMO_FIELD_PERMISSIONS: { entity: 'LEAD' | 'ACCOUNT' | 'CONTACT' | 
   { entity: 'CONTACT', field: 'phone', role: 'READONLY', access: 'HIDDEN' },
   { entity: 'ACCOUNT', field: 'address', role: 'SALES', access: 'READ_ONLY' },
 ];
+
+/**
+ * 【演示】汇报关系：两名销售代表汇报给经理，经理汇报给管理员（经理本来能看到全部记录，演示账号的可见范围不变）。
+ * [Demo] reporting lines: both sales reps report to the manager, the manager to the admin (the manager already sees
+ * every record, so the demo accounts' visibility does not change).
+ */
+export const DEMO_REPORTS_TO: Partial<Record<(typeof DEMO_USERS)[number]['key'], (typeof DEMO_USERS)[number]['key']>> = { manager: 'admin', sales1: 'manager', sales2: 'manager' };
+
+/**
+ * 【演示】共享规则（停用，演示账号的可见范围不变）：陈静负责的客户只读共享给王芳。
+ * [Demo] sharing rule (inactive, so the demo accounts' visibility does not change): 陈静's accounts shared read-only
+ * with 王芳.
+ */
+export const DEMO_SHARING = { name: '【演示】陈静的客户共享给王芳（只读）', entity: 'ACCOUNT', source: 'sales2', target: 'sales1', access: 'READ', isActive: false } as const;

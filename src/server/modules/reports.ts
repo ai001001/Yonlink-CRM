@@ -16,7 +16,7 @@ import { Prisma } from '@/generated/prisma/client';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { ApiError } from '../errors';
-import { visible } from '../permissions';
+import { teamOwners } from '../permissions';
 import { CURRENCIES, dateOnly } from './deals';
 import { BASE_CURRENCY, ratesOn, sumInBase } from './exchange-rates';
 
@@ -76,8 +76,9 @@ const money = (v: Prisma.Decimal | null | undefined) => (v ?? new Prisma.Decimal
 export async function salesReport(ctx: AuthContext, query: z.infer<typeof reportQuerySchema>) {
   const period = resolvePeriod(query.from, query.to);
   const org = ctx.organizationId;
-  // 可见范围强制的负责人（销售代表）与筛选的负责人同时生效 / forced owner (sales reps) AND the requested owner
-  const forced = visible(ctx).ownerId ?? null;
+  // 可见范围强制的团队（自己及下属）与筛选的负责人同时生效 / the forced team (self and reports) AND the requested owner
+  const team = teamOwners(ctx);
+  const forced = team ? { in: team } : null;
   const wanted = query.ownerId ?? null;
   const owner: Prisma.DealWhereInput = { AND: [forced ? { ownerId: forced } : {}, wanted ? { ownerId: wanted } : {}] };
   const ownerOf = owner as Prisma.LeadWhereInput & Prisma.ActivityWhereInput;
@@ -100,7 +101,7 @@ export async function salesReport(ctx: AuthContext, query: z.infer<typeof report
       WHERE organization_id = ${org}::uuid AND currency = ${query.currency}
         AND stage IN ('CLOSED_WON', 'CLOSED_LOST')
         AND expected_close_date >= ${period.from}::date AND expected_close_date <= ${period.to}::date
-        AND (${forced}::uuid IS NULL OR owner_id = ${forced}::uuid)
+        AND (${team}::uuid[] IS NULL OR owner_id = ANY(${team}::uuid[]))
         AND (${wanted}::uuid IS NULL OR owner_id = ${wanted}::uuid)
       GROUP BY 1, 2`,
     prisma.deal.groupBy({ by: ['ownerId'], where: { ...deal, stage: { in: [...OPEN_STAGES] } }, _count: { _all: true }, _sum: { amount: true }, orderBy: { ownerId: 'asc' } }),
@@ -134,7 +135,7 @@ export async function salesReport(ctx: AuthContext, query: z.infer<typeof report
     FROM deal_competitors c
     JOIN deals d ON d.organization_id = c.organization_id AND d.id = c.deal_id
     WHERE c.organization_id = ${org}::uuid AND d.currency = ${query.currency}
-      AND (${forced}::uuid IS NULL OR d.owner_id = ${forced}::uuid)
+      AND (${team}::uuid[] IS NULL OR d.owner_id = ANY(${team}::uuid[]))
       AND (${wanted}::uuid IS NULL OR d.owner_id = ${wanted}::uuid)
     GROUP BY lower(c.name)`;
   const competitors = competitorRows

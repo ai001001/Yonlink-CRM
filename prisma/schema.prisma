@@ -88,6 +88,7 @@ model Organization {
   customReports        CustomReport[]
   customRoles          CustomRole[]
   fieldPermissions     FieldPermission[]
+  sharingRules         SharingRule[]
   productStocks        ProductStock[]
   cadenceEnrollments   CadenceEnrollment[]
   territoryMembers     TerritoryMember[]
@@ -119,6 +120,12 @@ model User {
   /// 自定义角色（为空时按 role 的系统权限；系统管理员不能套用）/ custom role (null = the system permissions of role; never for admins)
   customRoleId         String?                 @map("custom_role_id") @db.Uuid
   customRole           CustomRole?             @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  /// 汇报上级（同组织；上级可查看、编辑下属负责的记录）/ reports to (same organization; superiors see and edit their reports' records)
+  reportsToId          String?                 @map("reports_to_id") @db.Uuid
+  reportsTo            User?                   @relation("UserReportsTo", fields: [organizationId, reportsToId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  directReports        User[]                  @relation("UserReportsTo")
+  sharingFrom          SharingRule[]           @relation("SharingSourceUser")
+  sharingTo            SharingRule[]           @relation("SharingTargetUser")
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
   isDemo               Boolean                 @default(false) @map("is_demo")
@@ -2638,4 +2645,40 @@ model FieldPermission {
   @@index([organizationId, role])
   @@index([organizationId, customRoleId])
   @@map("field_permissions")
+}
+
+/// 共享访问级别 / sharing access level
+enum SharingAccess {
+  READ
+  READ_WRITE
+
+  @@map("sharing_access")
+}
+
+/// 记录共享规则：把某用户（含下属）或某系统角色负责的线索、客户或商机共享给某用户或某系统角色，只读或读写
+/// Record sharing rule: leads, accounts or deals owned by a user (and their reports) or a system role are shared with a
+/// user or a system role, read-only or read/write
+model SharingRule {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  name           String        @db.VarChar(100)
+  /// 对象（线索、客户、商机；联系人随客户）/ entity (leads, accounts, deals; contacts follow accounts)
+  entity         CustomEntity
+  /// 来源：某用户及其下属（与 sourceRole 二选一）/ source: a user and their reports (exclusive with sourceRole)
+  sourceUserId   String?       @map("source_user_id") @db.Uuid
+  sourceRole     UserRole?     @map("source_role")
+  /// 目标：某用户（与 targetRole 二选一）/ target: a user (exclusive with targetRole)
+  targetUserId   String?       @map("target_user_id") @db.Uuid
+  targetRole     UserRole?     @map("target_role")
+  access         SharingAccess @default(READ)
+  isActive       Boolean       @default(true) @map("is_active")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceUser     User?         @relation("SharingSourceUser", fields: [organizationId, sourceUserId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  targetUser     User?         @relation("SharingTargetUser", fields: [organizationId, targetUserId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([organizationId, targetUserId])
+  @@index([organizationId, targetRole])
+  @@map("sharing_rules")
 }

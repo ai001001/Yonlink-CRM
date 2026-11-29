@@ -95,7 +95,7 @@ export async function listItems(ctx: AuthContext, dealId: string) {
  */
 export async function addItem(ctx: AuthContext, dealId: string, input: z.infer<typeof itemCreateSchema>) {
   const deal = await requireDeal(ctx, dealId);
-  assertCanUpdate(ctx, deal);
+  assertCanUpdate(ctx, deal, 'DEAL');
   const product = await prisma.product.findFirst({ where: { id: input.productId, organizationId: ctx.organizationId } });
   if (!product) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid product', { productId: ['not_found'] });
   if (!product.isActive) throw new ApiError(400, 'VALIDATION_ERROR', 'Product is inactive', { productId: ['inactive'] });
@@ -150,7 +150,7 @@ export async function previewPrice(ctx: AuthContext, dealId: string, query: z.in
  */
 async function requireItem(ctx: AuthContext, id: string) {
   const item = await prisma.dealLineItem.findFirst({
-    where: { id, organizationId: ctx.organizationId, deal: visible(ctx) },
+    where: { id, organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') },
     include: { deal: { select: { id: true, ownerId: true, amount: true } } },
   });
   if (!item) throw notFound();
@@ -163,7 +163,7 @@ async function requireItem(ctx: AuthContext, id: string) {
  */
 export async function updateItem(ctx: AuthContext, id: string, input: z.infer<typeof itemUpdateSchema>) {
   const current = await requireItem(ctx, id);
-  assertCanUpdate(ctx, current.deal);
+  assertCanUpdate(ctx, current.deal, 'DEAL');
   const qty = input.quantity ?? current.quantity.toString();
   const price = input.unitPrice ?? current.unitPrice.toString();
   const disc = input.discountPercent ?? current.discountPercent.toString();
@@ -187,7 +187,7 @@ export async function updateItem(ctx: AuthContext, id: string, input: z.infer<ty
  */
 export async function removeItem(ctx: AuthContext, id: string) {
   const current = await requireItem(ctx, id);
-  assertCanUpdate(ctx, current.deal);
+  assertCanUpdate(ctx, current.deal, 'DEAL');
   return prisma.$transaction(async (tx) => {
     await tx.dealLineItem.delete({ where: { id } });
     await audit(tx, {

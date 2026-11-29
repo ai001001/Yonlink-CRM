@@ -245,7 +245,7 @@ export function RecordPage<R extends BaseRecord>({
 
   if (record === 'missing') return <Result status="404" title={t('record.notFound')} extra={<Link href={listPath}>{t('record.back')}</Link>} />;
   if (!record) return null;
-  const canEdit = perm.canEdit(record) && (extraEditable ? extraEditable(record) : true);
+  const canEdit = perm.canEdit(record, customEntity === 'CONTACT' ? undefined : customEntity) && (extraEditable ? extraEditable(record) : true);
 
   const save = async (body: Record<string, unknown>) => {
     try {

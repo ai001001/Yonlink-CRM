@@ -29,7 +29,7 @@ interface CreateForm {
 export function DealQuotesPanel({ deal }: Props) {
   const { message } = App.useApp();
   const perm = usePermissions();
-  const editable = perm.canEdit(deal);
+  const editable = perm.canEdit(deal, 'DEAL');
   const hasItems = (deal._count?.lineItems ?? 0) > 0;
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [creating, setCreating] = useState(false);

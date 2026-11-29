@@ -20,7 +20,7 @@ import { audit, by } from '../audit';
 import type { AuthContext } from '../auth';
 import { toCsv } from '../csv';
 import { prisma } from '../db';
-import { requirePermission, visible } from '../permissions';
+import { requirePermission, teamOwners } from '../permissions';
 import { CURRENCIES } from './deals';
 import { EXPORT_MAX, parseLang, type ExportResult } from './import-export';
 import { BASE_CURRENCY, ratesOn, sumInBase } from './exchange-rates';
@@ -74,8 +74,9 @@ const fmtBuckets = (b: Record<Bucket, Prisma.Decimal>) => Object.fromEntries(BUC
  */
 export async function receivablesReport(ctx: AuthContext, query: z.infer<typeof receivablesQuerySchema>, now = new Date(), limit = INVOICE_LIMIT) {
   const today = todayUtc(now);
-  // 可见范围强制的负责人（销售代表）与筛选的负责人同时生效 / forced owner (sales reps) AND the requested owner
-  const forced = visible(ctx).ownerId ?? null;
+  // 可见范围强制的团队（自己及下属）与筛选的负责人同时生效 / the forced team (self and reports) AND the requested owner
+  const team = teamOwners(ctx);
+  const forced = team ? { in: team } : null;
   const deal: Prisma.DealWhereInput = { AND: [forced ? { ownerId: forced } : {}, query.ownerId ? { ownerId: query.ownerId } : {}] };
   const open: Prisma.InvoiceWhereInput = { organizationId: ctx.organizationId, deal, status: { in: [InvoiceStatus.UNPAID, InvoiceStatus.PARTIALLY_PAID] } };
 

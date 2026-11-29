@@ -228,7 +228,7 @@ const APPROVER_ROLES = (Object.keys(ROLE_PERMISSIONS) as UserRole[]).filter((r) 
  */
 async function loadQuote(ctx: AuthContext, id: string, client: Prisma.TransactionClient = prisma) {
   const quote = await client.quote.findFirst({
-    where: { id, organizationId: ctx.organizationId, deal: visible(ctx) },
+    where: { id, organizationId: ctx.organizationId, deal: visible(ctx, 'DEAL') },
     include: { lines: { select: { discountPercent: true } }, deal: { select: { id: true, ownerId: true } } },
   });
   if (!quote) throw notFound();
@@ -250,7 +250,7 @@ const changed = () => new ApiError(409, 'CONFLICT', 'Quote approval was changed 
  */
 export async function submitApproval(ctx: AuthContext, id: string, input: z.infer<typeof approvalSubmitSchema>) {
   const quote = await loadQuote(ctx, id);
-  assertCanUpdate(ctx, quote.deal);
+  assertCanUpdate(ctx, quote.deal, 'DEAL');
   if (quote.status !== QuoteStatus.DRAFT) throw new ApiError(409, 'CONFLICT', 'Only drafts can be submitted', { status: ['not_draft'] });
   if (quote.approvalStatus === ApprovalStatus.PENDING) throw new ApiError(409, 'CONFLICT', 'Already pending approval', { approvalStatus: ['pending'] });
   if (quote.approvalStatus === ApprovalStatus.APPROVED) throw new ApiError(409, 'CONFLICT', 'Already approved', { approvalStatus: ['approved'] });
@@ -384,9 +384,9 @@ export async function listApprovals(ctx: AuthContext, query: z.infer<typeof appr
   let where: Prisma.QuoteWhereInput;
   if (query.scope === 'pending') {
     requirePermission(ctx, 'quote.approve');
-    where = { organizationId: ctx.organizationId, approvalStatus: ApprovalStatus.PENDING, deal: visible(ctx) };
+    where = { organizationId: ctx.organizationId, approvalStatus: ApprovalStatus.PENDING, deal: visible(ctx, 'DEAL') };
   } else {
-    where = { organizationId: ctx.organizationId, approvals: { some: { action: ApprovalAction.SUBMIT, actorId: ctx.userId } }, deal: visible(ctx) };
+    where = { organizationId: ctx.organizationId, approvals: { some: { action: ApprovalAction.SUBMIT, actorId: ctx.userId } }, deal: visible(ctx, 'DEAL') };
   }
   const [rows, total] = await prisma.$transaction([
     prisma.quote.findMany({ where, select: listSelect, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], skip: (query.page - 1) * query.pageSize, take: query.pageSize }),

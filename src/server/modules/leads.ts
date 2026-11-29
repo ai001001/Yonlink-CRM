@@ -78,7 +78,7 @@ const include = {
  */
 export function leadWhere(ctx: AuthContext, query: Omit<z.infer<typeof leadListSchema>, 'page' | 'pageSize'>, score?: Prisma.IntFilter): Prisma.LeadWhereInput {
   // 可见范围与筛选条件同时满足 / visibility AND filters
-  const where: Prisma.LeadWhereInput = { AND: [visible(ctx), { status: query.status, source: query.source, ownerId: query.ownerId, campaignId: query.campaignId, score }, tagFilter(query.tagId)] };
+  const where: Prisma.LeadWhereInput = { AND: [visible(ctx, 'LEAD'), { status: query.status, source: query.source, ownerId: query.ownerId, campaignId: query.campaignId, score }, tagFilter(query.tagId)] };
   if (query.q) {
     const contains = containsText(query.q);
     // 隐藏的字段不参与搜索 / hidden fields are not searched
@@ -111,7 +111,7 @@ export async function listLeads(ctx: AuthContext, query: z.infer<typeof leadList
  * Get a lead; cross-organization access yields 404.
  */
 export async function getLead(ctx: AuthContext, id: string) {
-  const lead = await prisma.lead.findFirst({ where: { id, ...visible(ctx) }, include: { ...include, webForm: { select: { id: true, name: true } } } });
+  const lead = await prisma.lead.findFirst({ where: { id, ...visible(ctx, 'LEAD') }, include: { ...include, webForm: { select: { id: true, name: true } } } });
   if (!lead) throw notFound();
   return lead;
 }
@@ -154,10 +154,10 @@ export async function createLead(ctx: AuthContext, input: z.infer<typeof leadCre
  */
 export async function updateLead(ctx: AuthContext, id: string, input: z.infer<typeof leadUpdateSchema>, opts: { expectedStatus?: LeadStatus } = {}) {
   const current = await getLead(ctx, id);
-  assertCanUpdate(ctx, current);
+  assertCanUpdate(ctx, current, 'LEAD');
   const { ownerId, custom, ...data } = input;
   assertFieldWrites(ctx, 'LEAD', data, current);
-  assertOwnerAssignable(ctx, ownerId);
+  assertOwnerAssignable(ctx, ownerId, current.ownerId);
   await assertCampaign(ctx.organizationId, data.campaignId);
   if (current.convertedAt && data.status !== undefined) {
     throw new ApiError(409, 'CONFLICT', 'Lead already converted', { status: ['Converted leads keep their status'] });
@@ -243,7 +243,7 @@ export async function convertLead(ctx: AuthContext, id: string, input: z.infer<t
   const org = ctx.organizationId;
   const lead = await getLead(ctx, id);
   // 转化会修改线索并新建记录 / conversion edits the lead and creates records
-  assertCanUpdate(ctx, lead);
+  assertCanUpdate(ctx, lead, 'LEAD');
   requirePermission(ctx, 'record.create');
   if (lead.convertedAt) throw new ApiError(409, 'CONFLICT', 'Lead already converted', { lead: ['Already converted'] });
   // 同时创建的商机：阶段须为启用的选项 / the deal created alongside must use an active stage
@@ -255,7 +255,7 @@ export async function convertLead(ctx: AuthContext, id: string, input: z.infer<t
     let account: { id: string; name: string };
     let isNewAccount = false;
     if (input.account.mode === 'existing') {
-      const found = await tx.account.findFirst({ where: { id: input.account.accountId, ...visible(ctx) }, select: { id: true, name: true } });
+      const found = await tx.account.findFirst({ where: { id: input.account.accountId, ...visible(ctx, 'ACCOUNT') }, select: { id: true, name: true } });
       if (!found) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid account', { 'account.accountId': ['Account not found'] });
       account = found;
     } else {

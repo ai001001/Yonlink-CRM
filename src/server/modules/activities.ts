@@ -211,7 +211,7 @@ export async function updateActivity(ctx: AuthContext, id: string, input: z.infe
   assertCanUpdate(ctx, current);
   await assertOption(ctx.organizationId, 'ACTIVITY_TYPE', input.type, current.type, 'type');
   const { ownerId, ...data } = input;
-  assertOwnerAssignable(ctx, ownerId);
+  assertOwnerAssignable(ctx, ownerId, current.ownerId);
   await assertRelated(ctx, data);
   let completedAt = current.completedAt;
   if (data.completed === true && !current.completed) completedAt = new Date();

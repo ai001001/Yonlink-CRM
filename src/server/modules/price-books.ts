@@ -148,7 +148,7 @@ export async function getPriceBook(ctx: AuthContext, id: string) {
         include: { product: { select: { id: true, sku: true, name: true, unit: true, unitPrice: true, currency: true, isActive: true } } },
         orderBy: { product: { sku: 'asc' } },
       },
-      accounts: { where: visible(ctx), select: { id: true, name: true }, orderBy: { name: 'asc' } },
+      accounts: { where: visible(ctx, 'ACCOUNT'), select: { id: true, name: true }, orderBy: { name: 'asc' } },
     },
   });
   if (!book) throw notFound();
@@ -304,7 +304,7 @@ export async function removeEntry(ctx: AuthContext, id: string, productId: strin
 export async function assignAccount(ctx: AuthContext, id: string, accountId: string) {
   const book = await requireBook(ctx, id);
   if (!book.isActive) invalid('priceBookId', 'inactive');
-  const account = await prisma.account.findFirst({ where: { id: accountId, ...visible(ctx) }, include: { priceBook: { select: { id: true, name: true } } } });
+  const account = await prisma.account.findFirst({ where: { id: accountId, ...visible(ctx, 'ACCOUNT') }, include: { priceBook: { select: { id: true, name: true } } } });
   if (!account) invalid('accountId', 'not_found');
   if (account.priceBookId === id) return { id: account.id, name: account.name };
   await prisma.$transaction(async (tx) => {
@@ -326,7 +326,7 @@ export async function assignAccount(ctx: AuthContext, id: string, accountId: str
  */
 export async function unassignAccount(ctx: AuthContext, id: string, accountId: string): Promise<void> {
   await requireBook(ctx, id);
-  const account = await prisma.account.findFirst({ where: { id: accountId, ...visible(ctx), priceBookId: id } });
+  const account = await prisma.account.findFirst({ where: { id: accountId, ...visible(ctx, 'ACCOUNT'), priceBookId: id } });
   if (!account) throw notFound();
   await prisma.$transaction(async (tx) => {
     await tx.account.update({ where: { id: account.id }, data: { priceBookId: null } });
