@@ -63,6 +63,8 @@ export const ticketListSchema = listQuery.extend({
   priority: z.enum(TicketPriority).optional(),
   ownerId: z.uuid().optional(),
   accountId: z.uuid().optional(),
+  /** 联系人（联系人整页使用）/ contact (used by the contact full page) */
+  contactId: z.uuid().optional(),
   overdue: z.enum(['true']).optional(),
   /** 只看已升级（未解决）/ escalated and unresolved only */
   escalated: z.enum(['true']).optional(),
@@ -133,6 +135,7 @@ export function ticketWhere(ctx: AuthContext, query: z.infer<typeof ticketListSc
   if (query.priority) and.push({ priority: query.priority });
   if (query.ownerId) and.push({ ownerId: query.ownerId });
   if (query.accountId) and.push({ accountId: query.accountId });
+  if (query.contactId) and.push({ contactId: query.contactId });
   if (query.overdue) and.push({ status: { in: OPEN_STATUSES }, dueAt: { lt: new Date() } });
   if (query.escalated) and.push({ status: { in: OPEN_STATUSES }, escalatedAt: { not: null } });
   if (query.q) {

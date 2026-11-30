@@ -234,7 +234,7 @@ export async function dashboardData(ctx: AuthContext, id: string) {
       data.push({ id: c.id, ok: false, error: 'report_unavailable' });
       continue;
     }
-    const definition = definitionSchema.parse({ entity: report.entity, columns: report.columns, filters: report.filters, groupBy: report.groupBy, measures: report.measures, chart: report.chart, sort: report.sort });
+    const definition = definitionSchema.parse({ entity: report.entity, moduleId: report.moduleId, columns: report.columns, filters: report.filters, groupBy: report.groupBy, measures: report.measures, chart: report.chart, sort: report.sort });
     try {
       const result = await runDefinition(ctx, definition, { page: 1, pageSize: DETAIL_ROWS });
       const info = { id: report.id, name: report.name, definition };
@@ -251,7 +251,9 @@ export async function dashboardData(ctx: AuthContext, id: string) {
     } catch (err) {
       const hidden = err instanceof ApiError && err.status === 403;
       if (!hidden && !(err instanceof ApiError)) console.error('[dashboard] component failed', err instanceof Error ? err.message : 'unknown');
-      data.push({ id: c.id, ok: false, error: hidden ? 'field_hidden' : 'failed' });
+      // 自定义模块已停用时报表不可用 / the report is unavailable once its custom module is inactive
+      const gone = err instanceof ApiError && err.status === 404;
+      data.push({ id: c.id, ok: false, error: hidden ? 'field_hidden' : gone ? 'report_unavailable' : 'failed' });
     }
   }
   return { dashboard: d, components: data };

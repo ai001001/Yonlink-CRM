@@ -1,8 +1,8 @@
 /**
  * 记录整页详情（对标 Zoho 的记录详情页）：顶部摘要、左侧字段（有编辑权限时点字段直接修改）、右侧页签
- * （时间线与各相关列表）。线索、客户、商机共用；各页面传入字段与页签配置。
+ * （时间线与各相关列表）。线索、客户、商机、联系人共用；各页面传入字段与页签配置。
  * Full-page record detail (cf. the Zoho record page): a summary header, fields on the left (click to edit in place
- * with edit rights) and tabs on the right (timeline and related lists). Shared by leads, accounts and deals, each
+ * with edit rights) and tabs on the right (timeline and related lists). Shared by leads, accounts, deals and contacts, each
  * page passing its fields and tabs.
  */
 'use client';
@@ -55,8 +55,9 @@ export interface TabConfig {
 export interface BaseRecord {
   id: string;
   name: string;
-  ownerId: string | null;
-  updatedAt: string;
+  /** 负责人（联系人没有，跟随所属客户）/ owner (contacts have none: they follow the account) */
+  ownerId?: string | null;
+  updatedAt?: string;
   custom?: Record<string, unknown> | null;
 }
 
@@ -127,6 +128,9 @@ function InlineField({ label, display, editor, initial, options, required, canEd
 /** 自定义字段的编辑器类型 / editor kind of a custom field */
 const customEditor = (d: CustomFieldDef): EditorKind => (d.type === 'TEXTAREA' ? 'textarea' : d.type === 'PICKLIST' || d.type === 'CHECKBOX' ? 'select' : d.type === 'DATE' ? 'date' : 'text');
 
+/** 时间线所属对象 / timeline entity */
+export type TimelineEntity = 'lead' | 'account' | 'deal' | 'contact';
+
 /** 时间线条目 / timeline item */
 type Item =
   | { kind: 'activity'; id: string; at: string; activity: { type: string; subject: string; dueAt: string | null; completed: boolean; owner: { name: string } | null } }
@@ -137,7 +141,7 @@ type Item =
  * 时间线：跟进、备注与修改记录合并，最新在前，可加载更多。
  * Timeline: activities, notes and changes merged, newest first, with "load more".
  */
-export function RecordTimeline({ entity, id, version }: { entity: 'lead' | 'account' | 'deal'; id: string; version: string }) {
+export function RecordTimeline({ entity, id, version }: { entity: TimelineEntity; id: string; version: string }) {
   const { message } = App.useApp();
   const owners = useOwners();
   const users = new Map(owners.map((u) => [u.id, u.name]));
@@ -212,6 +216,8 @@ export function RecordPage<R extends BaseRecord>({
   fields,
   tabs,
   extraEditable,
+  canEditRecord,
+  timeline,
 }: {
   id: string;
   /** 记录接口，如 /api/leads / record API */
@@ -227,6 +233,10 @@ export function RecordPage<R extends BaseRecord>({
   tabs: (r: R, reload: () => void, version: string) => TabConfig[];
   /** 除负责人规则外的可编辑条件（如已转化的线索）/ extra edit condition (e.g. converted leads) */
   extraEditable?: (r: R) => boolean;
+  /** 替代负责人规则的编辑判断（联系人按所属客户）/ replaces the owner rule (contacts follow the account) */
+  canEditRecord?: (r: R) => boolean;
+  /** 时间线对象（默认按接口推断）/ timeline entity (inferred from the API path by default) */
+  timeline?: TimelineEntity;
 }) {
   const { message } = App.useApp();
   const perm = usePermissions();
@@ -245,7 +255,7 @@ export function RecordPage<R extends BaseRecord>({
 
   if (record === 'missing') return <Result status="404" title={t('record.notFound')} extra={<Link href={listPath}>{t('record.back')}</Link>} />;
   if (!record) return null;
-  const canEdit = perm.canEdit(record, customEntity === 'CONTACT' ? undefined : customEntity) && (extraEditable ? extraEditable(record) : true);
+  const canEdit = (canEditRecord ? canEditRecord(record) : perm.canEdit({ ownerId: record.ownerId ?? null }, customEntity === 'CONTACT' ? undefined : customEntity)) && (extraEditable ? extraEditable(record) : true);
 
   const save = async (body: Record<string, unknown>) => {
     try {
@@ -258,8 +268,8 @@ export function RecordPage<R extends BaseRecord>({
       return false;
     }
   };
-  const tag = `${record.updatedAt}:${version}`;
-  const timelineEntity = path.endsWith('leads') ? 'lead' : path.endsWith('accounts') ? 'account' : 'deal';
+  const tag = `${record.updatedAt ?? ''}:${version}`;
+  const timelineEntity: TimelineEntity = timeline ?? (path.endsWith('leads') ? 'lead' : path.endsWith('accounts') ? 'account' : 'deal');
   return (
     <div data-testid="record-page">
       <Card style={{ marginBottom: 16 }}>

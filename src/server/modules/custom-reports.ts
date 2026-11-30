@@ -44,6 +44,8 @@ export type ReportFieldType = 'text' | 'enum' | 'number' | 'amount' | 'date' | '
 export interface ReportField {
   type: ReportFieldType;
   label: MessageKey;
+  /** 直接显示的名称（自定义模块字段，优先于 label）/ a plain label (custom module fields; takes precedence over label) */
+  text?: string;
   /** 枚举的 i18n 前缀 / i18n prefix of enum values */
   prefix?: string;
   /** 枚举的内置值（自定义下拉选项另按代码格式接受）/ built-in enum values (custom pick-list codes also accepted) */
@@ -53,7 +55,9 @@ export interface ReportField {
 }
 
 /** 各对象可用的字段（键为数据库模型字段）/ fields per entity (keys are model fields) */
-export const REPORT_FIELDS: Record<ReportEntity, Record<string, ReportField>> = {
+/** 内置对象（字段固定）/ built-in entities (fixed fields) */
+export type BuiltinEntity = Exclude<ReportEntity, 'CUSTOM'>;
+export const REPORT_FIELDS: Record<BuiltinEntity, Record<string, ReportField>> = {
   LEAD: {
     name: { type: 'text', label: 'leads.name' },
     company: { type: 'text', label: 'leads.company' },
@@ -124,6 +128,8 @@ const SORTABLE = new Set<ReportFieldType>(['text', 'enum', 'number', 'amount', '
 const filterSchema = z.strictObject({ field: z.string().max(30), op: z.string().max(20), value: z.string().trim().max(200).nullish() });
 const definitionFields = {
   entity: z.enum(ReportEntity),
+  /** 自定义模块（对象为 CUSTOM 时）/ the custom module (when the entity is CUSTOM) */
+  moduleId: z.uuid().nullish(),
   columns: z.array(z.string().max(30)).max(15).default([]),
   filters: z.array(filterSchema).max(10).default([]),
   groupBy: z.strictObject({ field: z.string().max(30), unit: z.enum(['month', 'quarter', 'year']).nullish() }).nullish(),
@@ -147,8 +153,21 @@ export const runQuerySchema = z.strictObject({ page: z.coerce.number().int().min
  * grouping, amounts need a single currency.
  */
 function checkDefinition(v: z.infer<z.ZodObject<typeof definitionFields>>, ctx: z.RefinementCtx): void {
-  const fields = REPORT_FIELDS[v.entity];
   const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
+  // 自定义模块的字段在运行与保存时按模块定义校验（见 fieldsFor）/ custom module fields are checked against the module when running and saving (see fieldsFor)
+  if (v.entity === ReportEntity.CUSTOM) {
+    if (!v.moduleId) issue(['moduleId'], 'required');
+    return;
+  }
+  if (v.moduleId) issue(['moduleId'], 'not_allowed');
+  checkFields(v, REPORT_FIELDS[v.entity], issue);
+}
+
+/**
+ * 按字段目录校验定义（内置对象与自定义模块共用）。
+ * Check a definition against a field catalogue (shared by built-in entities and custom modules).
+ */
+function checkFields(v: Omit<z.infer<z.ZodObject<typeof definitionFields>>, 'entity' | 'moduleId'>, fields: Record<string, ReportField>, issue: (path: (string | number)[], message: string) => void): void {
   v.columns.forEach((c, i) => fields[c] || issue(['columns', i], 'invalid_field'));
   if (new Set(v.columns).size !== v.columns.length) issue(['columns'], 'duplicate');
   if (!v.groupBy && !v.columns.length) issue(['columns'], 'required');
@@ -248,8 +267,7 @@ function filterWhere(ctx: AuthContext, def: ReportField, field: string, op: stri
  * 查询条件：查看者的可见范围 + 全部筛选。
  * The query condition: the viewer's visibility plus every filter.
  */
-async function reportWhere(ctx: AuthContext, d: ReportDefinition, now: Date): Promise<Record<string, unknown>> {
-  const fields = REPORT_FIELDS[d.entity];
+async function reportWhere(ctx: AuthContext, d: ReportDefinition, now: Date, fields: Record<string, ReportField>): Promise<Record<string, unknown>> {
   const scope =
     d.entity === ReportEntity.ACCOUNT
       ? readableAccounts(ctx, await territoryReadScope(ctx))
@@ -260,7 +278,7 @@ async function reportWhere(ctx: AuthContext, d: ReportDefinition, now: Date): Pr
 }
 
 /** 对象的 Prisma 委托（字段与条件已按白名单校验）/ the Prisma delegate of an entity (fields and conditions are whitelisted) */
-function delegate(entity: ReportEntity) {
+function delegate(entity: BuiltinEntity) {
   const map = { LEAD: prisma.lead, ACCOUNT: prisma.account, DEAL: prisma.deal, ACTIVITY: prisma.activity } as const;
   return map[entity] as unknown as {
     findMany(args: object): Promise<Record<string, unknown>[]>;
@@ -295,16 +313,22 @@ export type ReportResult =
  * 汇总：读取分组字段与指标字段，在内存中按组统计（最多 SUMMARY_MAX 条）。
  * Summary: read the group and measure fields and aggregate in memory (at most SUMMARY_MAX records).
  */
-async function runSummary(ctx: AuthContext, d: ReportDefinition, where: object): Promise<ReportResult> {
-  const fields = REPORT_FIELDS[d.entity];
+async function runSummary(ctx: AuthContext, d: ReportDefinition, where: object, fields: Record<string, ReportField>): Promise<ReportResult> {
   const g = d.groupBy!;
-  const gdef = fields[g.field]!;
   const select: Record<string, boolean> = { [g.field]: true };
   for (const m of d.measures) select[m.field] = true;
   if (d.entity === ReportEntity.DEAL) select.currency = true;
-  const rows = await delegate(d.entity).findMany({ where, select, take: SUMMARY_MAX + 1 });
-  const truncated = rows.length > SUMMARY_MAX;
-  const used = rows.slice(0, SUMMARY_MAX);
+  const rows = await delegate(d.entity as BuiltinEntity).findMany({ where, select, take: SUMMARY_MAX + 1 });
+  return summarize(ctx, d, fields, rows.slice(0, SUMMARY_MAX), rows.length > SUMMARY_MAX);
+}
+
+/**
+ * 在内存中按组统计（内置对象与自定义模块共用）。
+ * Aggregate rows in memory by group (shared by built-in entities and custom modules).
+ */
+async function summarize(ctx: AuthContext, d: ReportDefinition, fields: Record<string, ReportField>, used: Record<string, unknown>[], truncated: boolean): Promise<ReportResult> {
+  const g = d.groupBy!;
+  const gdef = fields[g.field]!;
   const keyOf = (r: Record<string, unknown>): string | null => {
     const v = r[g.field];
     if (v === null || v === undefined) return null;
@@ -372,8 +396,7 @@ const RELATION: Partial<Record<ReportFieldType, (field: string) => Record<string
  * 明细：选定列、排序与分页。
  * Details: the chosen columns, sort and paging.
  */
-async function runDetail(d: ReportDefinition, where: object, page: number, pageSize: number): Promise<ReportResult> {
-  const fields = REPORT_FIELDS[d.entity];
+async function runDetail(d: ReportDefinition, where: object, page: number, pageSize: number, fields: Record<string, ReportField>): Promise<ReportResult> {
   const select: Record<string, unknown> = { id: true };
   for (const c of d.columns) {
     const rel = RELATION[fields[c]!.type];
@@ -381,7 +404,7 @@ async function runDetail(d: ReportDefinition, where: object, page: number, pageS
     if (fields[c]!.type === 'amount') select.currency = true;
   }
   const orderBy = [d.sort ? { [d.sort.field]: d.sort.dir } : { createdAt: 'desc' }, { id: 'asc' }];
-  const del = delegate(d.entity);
+  const del = delegate(d.entity as BuiltinEntity);
   const [rows, total] = await Promise.all([del.findMany({ where, select, orderBy, skip: (page - 1) * pageSize, take: pageSize }), del.count({ where })]);
   return {
     kind: 'detail',
@@ -406,9 +429,167 @@ async function runDetail(d: ReportDefinition, where: object, page: number, pageS
  * Run a report definition (a preview or a saved report).
  */
 export async function runDefinition(ctx: AuthContext, d: ReportDefinition, query: z.infer<typeof runQuerySchema>, now = new Date()): Promise<ReportResult> {
+  const fields = await fieldsFor(ctx, d);
+  if (d.entity === ReportEntity.CUSTOM) {
+    const { rows, truncated } = await customRows(ctx, d, fields, now);
+    return d.groupBy ? summarize(ctx, d, fields, rows, truncated) : customDetail(d, fields, rows, query.page, query.pageSize);
+  }
   assertReportFields(ctx, d);
-  const where = await reportWhere(ctx, d, now);
-  return d.groupBy ? runSummary(ctx, d, where) : runDetail(d, where, query.page, query.pageSize);
+  const where = await reportWhere(ctx, d, now, fields);
+  return d.groupBy ? runSummary(ctx, d, where, fields) : runDetail(d, where, query.page, query.pageSize, fields);
+}
+
+/** 自定义字段在报表中的前缀 / prefix of custom module fields in reports */
+const CUSTOM_PREFIX = 'custom.';
+
+/**
+ * 报表的字段目录：内置对象为固定目录；自定义模块为基础字段加模块中启用的字段，并按目录复核定义（不合法时 400）。
+ * The report's field catalogue: fixed for built-in entities; for custom modules the base fields plus the module's
+ * active fields, with the definition re-checked against them (400 when invalid).
+ * @throws ApiError 404 模块不存在或已停用 / unknown or inactive module
+ */
+export async function fieldsFor(ctx: AuthContext, d: Pick<ReportDefinition, 'entity' | 'moduleId' | 'columns' | 'filters' | 'groupBy' | 'measures' | 'chart' | 'sort'>): Promise<Record<string, ReportField>> {
+  if (d.entity !== ReportEntity.CUSTOM) return REPORT_FIELDS[d.entity];
+  const fields = await moduleReportFields(ctx.organizationId, d.moduleId!);
+  if (!fields) throw new ApiError(404, 'NOT_FOUND', 'Unknown or inactive module', { moduleId: ['not_found'] });
+  const errors: Record<string, string[]> = {};
+  checkFields(d, fields, (path, message) => ((errors[path.join('.')] ??= []).push(message), undefined));
+  if (Object.keys(errors).length) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid report definition', errors);
+  return fields;
+}
+
+/**
+ * 自定义模块的报表字段：名称、负责人、关联客户、创建与修改时间，加上启用的模块字段（按类型映射）；模块不存在或停用时为 null。
+ * Report fields of a custom module: name, owner, account, created and updated times, plus its active fields (mapped
+ * by type); null for an unknown or inactive module.
+ */
+export async function moduleReportFields(organizationId: string, moduleId: string): Promise<Record<string, ReportField> | null> {
+  const mod = await prisma.customModule.findFirst({ where: { id: moduleId, organizationId, isActive: true }, select: { fields: { where: { isActive: true }, orderBy: { position: 'asc' }, select: { key: true, label: true, type: true, options: true } } } });
+  if (!mod) return null;
+  const out: Record<string, ReportField> = {
+    name: { type: 'text', label: 'modules.recordName' },
+    ownerId: { type: 'owner', label: 'common.owner' },
+    accountId: { type: 'account', label: 'modules.account' },
+    createdAt: { type: 'date', label: 'common.createdAt' },
+    updatedAt: { type: 'date', label: 'common.updatedAt' },
+  };
+  for (const f of mod.fields) {
+    const base = { label: 'customReports.customField' as MessageKey, text: f.label };
+    out[CUSTOM_PREFIX + f.key] =
+      f.type === 'NUMBER'
+        ? { ...base, type: 'number' }
+        : f.type === 'DATE'
+          ? { ...base, type: 'date' }
+          : f.type === 'CHECKBOX'
+            ? { ...base, type: 'boolean' }
+            : f.type === 'PICKLIST'
+              ? { ...base, type: 'enum', values: f.options as string[] }
+              : { ...base, type: 'text' };
+  }
+  return out;
+}
+
+/** 自定义模块记录展开后的一行（字段键 → 值；负责人与客户另带名称）/ a flattened custom record (field key → value; owner and account carry names) */
+type FlatRow = Record<string, unknown> & { id: string };
+
+/**
+ * 读取查看者可见的模块记录（最多 SUMMARY_MAX 条，最新在前），展开为字段键并按筛选过滤。
+ * Read the module records visible to the viewer (up to SUMMARY_MAX, newest first), flatten them by field key and apply
+ * the filters.
+ */
+async function customRows(ctx: AuthContext, d: ReportDefinition, fields: Record<string, ReportField>, now: Date): Promise<{ rows: FlatRow[]; truncated: boolean }> {
+  const records = await prisma.customRecord.findMany({
+    where: { AND: [{ organizationId: ctx.organizationId, moduleId: d.moduleId! }, visible(ctx)] },
+    select: { id: true, name: true, ownerId: true, accountId: true, createdAt: true, updatedAt: true, values: true, owner: { select: { id: true, name: true } }, account: { select: { id: true, name: true } } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    take: SUMMARY_MAX + 1,
+  });
+  const truncated = records.length > SUMMARY_MAX;
+  const rows = records.slice(0, SUMMARY_MAX).map((r) => {
+    const values = (r.values ?? {}) as Record<string, unknown>;
+    const row: FlatRow = { id: r.id, name: r.name, ownerId: r.ownerId, accountId: r.accountId, createdAt: r.createdAt, updatedAt: r.updatedAt, owner: r.owner, account: r.account };
+    for (const [key, def] of Object.entries(fields)) {
+      if (!key.startsWith(CUSTOM_PREFIX)) continue;
+      const v = values[key.slice(CUSTOM_PREFIX.length)];
+      const value = v === undefined || v === null || v === '' ? null : def.type === 'number' ? Number(v) : def.type === 'date' ? new Date(`${String(v).slice(0, 10)}T00:00:00Z`) : v;
+      // 不合法的旧值视为空 / malformed legacy values count as empty
+      row[key] = typeof value === 'number' && !Number.isFinite(value) ? null : value instanceof Date && Number.isNaN(value.getTime()) ? null : value;
+    }
+    return row;
+  });
+  return { rows: rows.filter((r) => d.filters.every((f) => matches(ctx, fields[f.field]!, r[f.field], f.op, f.value ?? '', now))), truncated };
+}
+
+/**
+ * 内存中的筛选（与数据库筛选语义一致：日期按 UTC，“不等于”包含空值）。
+ * In-memory filtering (same semantics as the database filters: UTC dates, "not equal" includes empty values).
+ */
+function matches(ctx: AuthContext, def: ReportField, v: unknown, op: string, value: string, now: Date): boolean {
+  const empty = v === null || v === undefined || (def.type === 'text' && v === '');
+  const day = (s: string) => new Date(`${s}T00:00:00Z`).getTime();
+  const time = v instanceof Date ? v.getTime() : NaN;
+  switch (op) {
+    case 'EMPTY':
+      return empty;
+    case 'NOT_EMPTY':
+      return !empty;
+    case 'CONTAINS':
+      return !empty && String(v).toLowerCase().includes(value.toLowerCase());
+    case 'TRUE':
+      return v === true;
+    case 'FALSE':
+      // 未填写的复选框视为未勾选 / an unset checkbox counts as unchecked
+      return v !== true;
+    case 'NOT_EQUALS':
+      return empty || String(v) !== value;
+    case 'EQUALS':
+      if (empty) return false;
+      if (def.type === 'text') return String(v).toLowerCase() === value.toLowerCase();
+      if (def.type === 'number') return Number(v) === Number(value);
+      if (def.type === 'owner') return v === (value === 'ME' ? ctx.userId : value);
+      return String(v) === value;
+    case 'GTE':
+      if (empty) return false;
+      return def.type === 'date' ? time >= day(value) : Number(v) >= Number(value);
+    case 'LTE':
+      if (empty) return false;
+      return def.type === 'date' ? time < day(value) + DAY : Number(v) <= Number(value);
+    case 'LAST_DAYS':
+      return !empty && time >= now.getTime() - Number(value) * DAY && time <= now.getTime();
+    case 'THIS_MONTH':
+      return !empty && time >= Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) && time < Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+    case 'THIS_YEAR':
+      return !empty && time >= Date.UTC(now.getUTCFullYear(), 0, 1) && time < Date.UTC(now.getUTCFullYear() + 1, 0, 1);
+    default:
+      return false;
+  }
+}
+
+/**
+ * 自定义模块的明细：排序（空值最后；文本与数据库的 en_US 排序一致）与分页在内存中完成。
+ * Custom module details: sorting (empty last; text matches the database's en_US collation) and paging in memory.
+ */
+function customDetail(d: ReportDefinition, fields: Record<string, ReportField>, rows: FlatRow[], page: number, pageSize: number): ReportResult {
+  const sort = d.sort ?? { field: 'createdAt', dir: 'desc' as const };
+  const cmp = (a: unknown, b: unknown) => (a instanceof Date && b instanceof Date ? a.getTime() - b.getTime() : typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'en-US'));
+  const sorted = [...rows].sort((x, y) => {
+    const a = x[sort.field];
+    const b = y[sort.field];
+    if (a === null || a === undefined) return b === null || b === undefined ? x.id.localeCompare(y.id) : 1;
+    if (b === null || b === undefined) return -1;
+    return (sort.dir === 'asc' ? cmp(a, b) : cmp(b, a)) || x.id.localeCompare(y.id);
+  });
+  return {
+    kind: 'detail',
+    columns: d.columns,
+    rows: sorted.slice((page - 1) * pageSize, page * pageSize).map((r) => ({
+      id: r.id,
+      values: Object.fromEntries(d.columns.map((c) => [c, fields[c]!.type === 'owner' ? r.owner : fields[c]!.type === 'account' ? r.account : r[c]])),
+    })),
+    total: rows.length,
+    page,
+    pageSize,
+  };
 }
 
 /**
@@ -417,7 +598,8 @@ export async function runDefinition(ctx: AuthContext, d: ReportDefinition, query
  * @throws ApiError 403 字段级错误 field_hidden / field errors field_hidden
  */
 function assertReportFields(ctx: AuthContext, d: Pick<ReportDefinition, 'entity' | 'columns' | 'filters' | 'groupBy' | 'measures' | 'sort'>): void {
-  const entity = d.entity === 'ACTIVITY' ? null : d.entity;
+  // 跟进与自定义模块没有字段权限 / activities and custom modules have no field-level security
+  const entity = d.entity === 'ACTIVITY' || d.entity === 'CUSTOM' ? null : d.entity;
   if (!entity) return;
   const hidden = hiddenFields(ctx, entity);
   const used = new Set([...d.columns, ...d.filters.map((f) => f.field), d.groupBy?.field, ...d.measures.map((m) => m.field), d.sort?.field].filter((f): f is string => !!f));
@@ -430,6 +612,8 @@ const select = {
   name: true,
   description: true,
   entity: true,
+  moduleId: true,
+  module: { select: { id: true, name: true } },
   columns: true,
   filters: true,
   groupBy: true,
@@ -445,7 +629,7 @@ const select = {
 type Saved = Prisma.CustomReportGetPayload<{ select: typeof select }>;
 
 /** 已保存的定义 / the stored definition */
-const definitionOf = (r: Saved): ReportDefinition => definitionSchema.parse({ entity: r.entity, columns: r.columns, filters: r.filters, groupBy: r.groupBy, measures: r.measures, chart: r.chart, sort: r.sort });
+const definitionOf = (r: Saved): ReportDefinition => definitionSchema.parse({ entity: r.entity, moduleId: r.moduleId, columns: r.columns, filters: r.filters, groupBy: r.groupBy, measures: r.measures, chart: r.chart, sort: r.sort });
 
 /** 名称重复 / duplicate name */
 function nameTaken(err: unknown): never {
@@ -454,9 +638,10 @@ function nameTaken(err: unknown): never {
 }
 
 /** 审计快照 / audit snapshot */
-const snap = (r: { name: string; entity: string; shared: boolean; columns: unknown; filters: unknown; groupBy: unknown; measures: unknown; chart: string }) => ({
+const snap = (r: { name: string; entity: string; moduleId: string | null; shared: boolean; columns: unknown; filters: unknown; groupBy: unknown; measures: unknown; chart: string }) => ({
   name: r.name,
   entity: r.entity,
+  moduleId: r.moduleId,
   shared: r.shared,
   columns: r.columns,
   filters: r.filters,
@@ -496,6 +681,7 @@ export async function getReport(ctx: AuthContext, id: string): Promise<Saved> {
 export async function createReport(ctx: AuthContext, input: z.infer<typeof reportCreateSchema>) {
   if (input.shared) requirePermission(ctx, 'view.share');
   assertReportFields(ctx, input);
+  await fieldsFor(ctx, input);
   try {
     return await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtextextended(${`report:${ctx.organizationId}:${ctx.userId}`}, 0))`;
@@ -527,9 +713,10 @@ export async function createReport(ctx: AuthContext, input: z.infer<typeof repor
 export async function updateReport(ctx: AuthContext, id: string, input: z.infer<typeof reportUpdateSchema>) {
   const current = await getReport(ctx, id);
   if (current.ownerId !== ctx.userId) throw new ApiError(403, 'FORBIDDEN', 'Only the creator can edit this report', { report: ['creator_only'] });
-  if (input.entity !== current.entity) throw new ApiError(400, 'VALIDATION_ERROR', 'Entity cannot change', { entity: ['immutable'] });
+  if (input.entity !== current.entity || (input.moduleId ?? null) !== current.moduleId) throw new ApiError(400, 'VALIDATION_ERROR', 'Entity cannot change', { entity: ['immutable'] });
   if (input.shared && !current.shared) requirePermission(ctx, 'view.share');
   assertReportFields(ctx, input);
+  await fieldsFor(ctx, input);
   try {
     return await prisma.$transaction(async (tx) => {
       const r = await tx.customReport.update({
@@ -586,14 +773,15 @@ export async function exportReport(ctx: AuthContext, id: string, query: z.infer<
   const locale: Locale = query.lang ?? DEFAULT_LOCALE;
   const t = (key: MessageKey) => translate(locale, key);
   const tEnum = await withOptionLabels(ctx.organizationId, (prefix, value) => tEnumIn(locale, prefix, value));
-  const fields = REPORT_FIELDS[d.entity];
+  const fields = await fieldsFor(ctx, d);
+  const label = (def: ReportField) => def.text ?? t(def.label);
   const empty = translate(locale, 'customReports.empty');
   const fmt = (field: string, v: unknown): Cell => {
     const def = fields[field]!;
     if (v === null || v === undefined || v === '') return '';
     if (def.type === 'enum') return def.prefix ? tEnum(def.prefix, String(v)) : String(v);
     if (def.type === 'boolean') return translate(locale, v ? 'common.yes' : 'common.no');
-    if (def.type === 'date') return (v as Date).toISOString().slice(0, field === 'dueAt' || field === 'createdAt' ? 16 : 10).replace('T', ' ');
+    if (def.type === 'date') return (v as Date).toISOString().slice(0, field === 'dueAt' || field === 'createdAt' || field === 'updatedAt' ? 16 : 10).replace('T', ' ');
     if (def.type === 'owner' || def.type === 'account' || def.type === 'territory' || def.type === 'pipeline') return (v as { name: string }).name;
     if (def.type === 'amount') return { value: Number(v), format: 'money' };
     if (def.type === 'number') return { value: Number(v), format: 'int' };
@@ -606,18 +794,17 @@ export async function exportReport(ctx: AuthContext, id: string, query: z.infer<
   if (d.groupBy) {
     const s = (await runDefinition(ctx, d, { page: 1, pageSize: 1 })) as Extract<ReportResult, { kind: 'summary' }>;
     const g = fields[d.groupBy.field]!;
-    const label = (x: SummaryGroup) => (x.key === null ? empty : g.type === 'enum' && g.prefix ? tEnum(g.prefix, x.key) : (x.name ?? x.key));
-    const mLabel = (m: { fn: string; field: string }) => `${translate(locale, `customReports.fn.${m.fn}` as MessageKey)} · ${t(fields[m.field]!.label)}`;
-    header = [t(g.label), t('customReports.count'), ...d.measures.map(mLabel)];
-    rows = [...s.groups.map((x) => [label(x), x.count, ...x.measures.map((v) => (v === null ? '' : Number(v)))]), [t('customReports.total'), s.totals.count, ...s.totals.measures.map((v) => (v === null ? '' : Number(v)))]];
+    const gLabel = (x: SummaryGroup) => (x.key === null ? empty : g.type === 'enum' && g.prefix ? tEnum(g.prefix, x.key) : (x.name ?? x.key));
+    const mLabel = (m: { fn: string; field: string }) => `${translate(locale, `customReports.fn.${m.fn}` as MessageKey)} · ${label(fields[m.field]!)}`;
+    header = [label(g), t('customReports.count'), ...d.measures.map(mLabel)];
+    rows = [...s.groups.map((x) => [gLabel(x), x.count, ...x.measures.map((v) => (v === null ? '' : Number(v)))]), [t('customReports.total'), s.totals.count, ...s.totals.measures.map((v) => (v === null ? '' : Number(v)))]];
     count = s.groups.length;
     truncated = s.truncated;
   } else {
-    const where = await reportWhere(ctx, d, new Date());
-    const detail = (await runDetail(d, where, 1, REPORT_EXPORT_MAX + 1)) as Extract<ReportResult, { kind: 'detail' }>;
+    const detail = (await runDefinition(ctx, d, { page: 1, pageSize: REPORT_EXPORT_MAX + 1 })) as Extract<ReportResult, { kind: 'detail' }>;
     truncated = detail.rows.length > REPORT_EXPORT_MAX;
     const data = detail.rows.slice(0, REPORT_EXPORT_MAX);
-    header = d.columns.map((c) => t(fields[c]!.label));
+    header = d.columns.map((c) => label(fields[c]!));
     if (d.columns.some((c) => fields[c]!.type === 'amount')) header.push(t('deals.currency'));
     rows = data.map((x) => {
       const cells = d.columns.map((c) => fmt(c, x.values[c]));
@@ -637,12 +824,15 @@ export async function exportReport(ctx: AuthContext, id: string, query: z.infer<
  * 字段目录（前端构建器使用；不含对当前用户隐藏的字段）。
  * The field catalogue used by the builder (without fields hidden from the current user).
  */
-export function reportCatalog(ctx: AuthContext) {
+export async function reportCatalog(ctx: AuthContext) {
   const fields = Object.fromEntries(
-    (Object.entries(REPORT_FIELDS) as [ReportEntity, Record<string, ReportField>][]).map(([e, list]) => {
+    (Object.entries(REPORT_FIELDS) as [BuiltinEntity, Record<string, ReportField>][]).map(([e, list]) => {
       const hidden = e === 'ACTIVITY' ? [] : hiddenFields(ctx, e);
       return [e, Object.fromEntries(Object.entries(list).filter(([f]) => !hidden.includes(f)))];
     }),
   ) as typeof REPORT_FIELDS;
-  return { fields, ops: REPORT_OPS, groupable: [...GROUPABLE], measurable: [...MEASURABLE], sortable: [...SORTABLE], limits: { summary: SUMMARY_MAX, export: REPORT_EXPORT_MAX, reports: MAX_REPORTS } };
+  // 启用的自定义模块及其字段 / active custom modules and their fields
+  const mods = await prisma.customModule.findMany({ where: { organizationId: ctx.organizationId, isActive: true }, select: { id: true, name: true }, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
+  const modules = await Promise.all(mods.map(async (m) => ({ ...m, fields: (await moduleReportFields(ctx.organizationId, m.id)) ?? {} })));
+  return { fields, modules, ops: REPORT_OPS, groupable: [...GROUPABLE], measurable: [...MEASURABLE], sortable: [...SORTABLE], limits: { summary: SUMMARY_MAX, export: REPORT_EXPORT_MAX, reports: MAX_REPORTS } };
 }

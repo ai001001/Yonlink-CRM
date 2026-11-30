@@ -14,7 +14,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { App, Button, Card, Checkbox, Divider, Form, Input, Popconfirm, Result as AntResult, Select, Space, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { usePermissions } from '@/components/AuthProvider';
-import { FilterValue, measureLabel, NO_VALUE, ReportResultView, useCatalog, type Catalog, type Definition, type Entity, type Filter, type Measure, type Result } from '@/components/CustomReport';
+import { fieldLabel, FilterValue, measureLabel, NO_VALUE, ReportResultView, reportFields, useCatalog, type Catalog, type Definition, type Entity, type Filter, type Measure, type Result } from '@/components/CustomReport';
 import { ExportButton } from '@/components/ExportButton';
 import { t, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
@@ -31,11 +31,15 @@ interface Saved extends Definition {
   ownerId: string;
   updatedAt: string;
   owner: { id: string; name: string };
+  module: { id: string; name: string } | null;
 }
 
 /** 新报表的默认定义 / default definition of a new report */
-const DEFAULT_COLUMNS: Record<Entity, string[]> = { LEAD: ['name', 'company', 'status', 'source'], ACCOUNT: ['name', 'industry', 'ownerId'], DEAL: ['name', 'accountId', 'amount', 'stage'], ACTIVITY: ['subject', 'type', 'dueAt'] };
-const blank = (entity: Entity): Definition => ({ entity, columns: DEFAULT_COLUMNS[entity], filters: [], groupBy: null, measures: [], chart: 'NONE', sort: null });
+const DEFAULT_COLUMNS: Record<Entity, string[]> = { LEAD: ['name', 'company', 'status', 'source'], ACCOUNT: ['name', 'industry', 'ownerId'], DEAL: ['name', 'accountId', 'amount', 'stage'], ACTIVITY: ['subject', 'type', 'dueAt'], CUSTOM: ['name', 'ownerId', 'createdAt'] };
+const blank = (entity: Entity, moduleId: string | null = null): Definition => ({ entity, moduleId, columns: DEFAULT_COLUMNS[entity], filters: [], groupBy: null, measures: [], chart: 'NONE', sort: null });
+
+/** 对象选择框的值：自定义模块为 CUSTOM:<模块 ID> / entity select value: CUSTOM:<module id> for custom modules */
+const entityValue = (d: Pick<Definition, 'entity' | 'moduleId'>) => (d.entity === 'CUSTOM' ? `CUSTOM:${d.moduleId}` : d.entity);
 
 /** 服务端定义错误转为提示 / server definition errors as a message */
 function definitionError(err: unknown): string {
@@ -99,7 +103,7 @@ function ReportList() {
               </Space>
             ),
           },
-          { title: t('customReports.entity'), render: (_, r) => t(`customReports.entity.${r.entity}` as MessageKey) },
+          { title: t('customReports.entity'), render: (_, r) => (r.entity === 'CUSTOM' ? (r.module?.name ?? '—') : t(`customReports.entity.${r.entity}` as MessageKey)) },
           { title: t('customReports.owner'), render: (_, r) => r.owner.name },
           { title: t('customReports.updatedAt'), render: (_, r) => fmtDateTime(r.updatedAt) },
           {
@@ -183,14 +187,14 @@ function ReportBuilder({ id, catalog }: { id: string | null; catalog: Catalog })
     if (!id) return;
     api<Saved>(`/api/custom-reports/${id}`)
       .then((r) => {
-        setDef({ entity: r.entity, columns: r.columns, filters: r.filters, groupBy: r.groupBy, measures: r.measures, chart: r.chart, sort: r.sort });
+        setDef({ entity: r.entity, moduleId: r.moduleId ?? null, columns: r.columns, filters: r.filters, groupBy: r.groupBy, measures: r.measures, chart: r.chart, sort: r.sort });
         setMeta({ name: r.name, description: r.description ?? '', shared: r.shared });
       })
       .catch((err: Error) => message.error(err.message));
   }, [id, message]);
 
-  const fields = catalog.fields[def.entity];
-  const fieldOptions = (types?: string[]) => Object.entries(fields).filter(([, f]) => !types || types.includes(f.type)).map(([k, f]) => ({ value: k, label: t(f.label) }));
+  const fields = reportFields(catalog, def);
+  const fieldOptions = (types?: string[]) => Object.entries(fields).filter(([, f]) => !types || types.includes(f.type)).map(([k, f]) => ({ value: k, label: fieldLabel(f) }));
   const set = (patch: Partial<Definition>) => {
     setDef((d) => ({ ...d, ...patch }));
     setResult(null);
@@ -250,12 +254,12 @@ function ReportBuilder({ id, catalog }: { id: string | null; catalog: Catalog })
             <Select
               disabled={!!id}
               aria-label={t('customReports.entity')}
-              value={def.entity}
-              onChange={(e: Entity) => {
-                setDef(blank(e));
+              value={entityValue(def)}
+              onChange={(v: string) => {
+                setDef(v.startsWith('CUSTOM:') ? blank('CUSTOM', v.slice('CUSTOM:'.length)) : blank(v as Entity));
                 setResult(null);
               }}
-              options={ENTITIES.map((e) => ({ value: e, label: t(`customReports.entity.${e}` as MessageKey) }))}
+              options={[...ENTITIES.map((e) => ({ value: e, label: t(`customReports.entity.${e}` as MessageKey) })), ...catalog.modules.map((m) => ({ value: `CUSTOM:${m.id}`, label: m.name }))]}
             />
           </Form.Item>
           <Form.Item label={t('customReports.groupBy')}>

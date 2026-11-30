@@ -5,7 +5,7 @@
  * Custom reports round 3: end-to-end regression on the demo data; the created report is deleted at the end.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO_REPORTS } from '../prisma/demo-data';
+import { DEMO_MODULE_REPORT, DEMO_REPORTS } from '../prisma/demo-data';
 import { nav } from './helpers';
 
 /** 演示账号登录 / demo sign-in */
@@ -88,7 +88,9 @@ test('只读用户：只能运行共享报表 / read-only users only run shared 
   await demoSignIn(page, '周会计');
   await nav(page, '自定义报表');
   const shared = DEMO_REPORTS.filter((r) => r.shared);
-  await expect(page.locator('tr.ant-table-row')).toHaveCount(shared.length);
+  // 另有 1 个共享的自定义模块报表 / plus one shared custom module report
+  await expect(page.locator('tr.ant-table-row')).toHaveCount(shared.length + 1);
+  await expect(page.getByRole('link', { name: DEMO_MODULE_REPORT.name })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: '编辑' })).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button', { name: /删\s*除/ })).toHaveCount(0);
   await page.getByRole('link', { name: shared[0]!.name }).click();

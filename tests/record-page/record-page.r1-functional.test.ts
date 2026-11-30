@@ -89,7 +89,7 @@ describe('record page R1 timeline', () => {
     // 其他组织 404；参数校验 / other organizations 404; validation
     const b = await createTenant('B');
     expect((await page('deal', deal.id, b.token)).status).toBe(404);
-    expect((await page('contact', deal.id)).status).toBe(400);
+    expect((await page('ticket', deal.id)).status).toBe(400);
     expect((await page('deal', 'x')).status).toBe(400);
     expect((await page('deal', deal.id, a.token, { before: 'yesterday' })).status).toBe(400);
   });

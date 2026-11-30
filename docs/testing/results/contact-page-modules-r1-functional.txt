@@ -1,0 +1,26 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+78 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+(node:3493739) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/contact-page-modules/contact-page-modules.r1-functional.test.ts > custom module reports R1 > 字段目录与定义校验 / catalogue and validation 978ms
+ ✓ tests/contact-page-modules/contact-page-modules.r1-functional.test.ts > custom module reports R1 > 明细：列、筛选、排序、分页 / details 490ms
+ ✓ tests/contact-page-modules/contact-page-modules.r1-functional.test.ts > custom module reports R1 > 汇总：分组、指标、按可见范围 / summaries and visibility 421ms
+ ✓ tests/contact-page-modules/contact-page-modules.r1-functional.test.ts > custom module reports R1 > 保存、模块不可改、停用模块、导出、审计 / save, immutable module, inactive module, export, audit 405ms
+ ✓ tests/contact-page-modules/contact-page-modules.r1-functional.test.ts > contact full page R1 > 时间线、参与的商机、工单 / timeline, deals, tickets 534ms
+ ✓ tests/contact-page-modules/contact-page-modules.r1-functional.test.ts > contact full page R1 > 不可见的联系人 404 / invisible contacts are 404 343ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  13:40:06
+   Duration  5.70s (tests 84%, import 11%, transform 4%)
+

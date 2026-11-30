@@ -17,17 +17,23 @@ import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format';
 import { useOwners } from '@/lib/hooks';
 import { pickOptions } from '@/lib/picklists';
 
-export type Entity = 'LEAD' | 'ACCOUNT' | 'DEAL' | 'ACTIVITY';
+export type Entity = 'LEAD' | 'ACCOUNT' | 'DEAL' | 'ACTIVITY' | 'CUSTOM';
+/** 内置对象 / built-in entities */
+export type BuiltinEntity = Exclude<Entity, 'CUSTOM'>;
 export type FieldType = 'text' | 'enum' | 'number' | 'amount' | 'date' | 'owner' | 'boolean' | 'account' | 'territory' | 'pipeline';
 export interface FieldDef {
   type: FieldType;
   label: MessageKey;
+  /** 自定义模块字段的名称（用户定义，不翻译）/ custom module field name (user-defined, not translated) */
+  text?: string;
   prefix?: string;
   values?: string[];
   extensible?: boolean;
 }
 export interface Catalog {
-  fields: Record<Entity, Record<string, FieldDef>>;
+  fields: Record<BuiltinEntity, Record<string, FieldDef>>;
+  /** 启用的自定义模块 / active custom modules */
+  modules: { id: string; name: string; fields: Record<string, FieldDef> }[];
   ops: Record<FieldType, string[]>;
   groupable: FieldType[];
   measurable: FieldType[];
@@ -45,6 +51,8 @@ export interface Measure {
 }
 export interface Definition {
   entity: Entity;
+  /** 自定义模块（entity 为 CUSTOM 时）/ the custom module (when entity is CUSTOM) */
+  moduleId?: string | null;
   columns: string[];
   filters: Filter[];
   groupBy: { field: string; unit?: 'month' | 'quarter' | 'year' | null } | null;
@@ -73,8 +81,18 @@ export function useCatalog(): Catalog | null {
   return catalog;
 }
 
+/**
+ * 定义可用的字段（模块已停用时为空）。
+ * The fields available to a definition (empty when the module is inactive).
+ */
+export const reportFields = (catalog: Catalog, d: Pick<Definition, 'entity' | 'moduleId'>): Record<string, FieldDef> =>
+  d.entity === 'CUSTOM' ? (catalog.modules.find((m) => m.id === d.moduleId)?.fields ?? {}) : catalog.fields[d.entity];
+
+/** 字段名称 / field label */
+export const fieldLabel = (def: FieldDef) => def.text ?? t(def.label);
+
 /** 指标名称 / measure label */
-export const measureLabel = (def: FieldDef | undefined, m: Measure) => `${t(`customReports.fn.${m.fn}` as MessageKey)} · ${def ? t(def.label) : m.field}`;
+export const measureLabel = (def: FieldDef | undefined, m: Measure) => `${t(`customReports.fn.${m.fn}` as MessageKey)} · ${def ? fieldLabel(def) : m.field}`;
 
 /** 枚举值的选项（按组织的下拉配置；币种为代码）/ options of an enum (organization pick lists; currencies as codes) */
 export const enumOptions = (def: FieldDef) => (def.prefix ? pickOptions(def.prefix, def.values ?? []) : (def.values ?? []).map((v) => ({ value: v, label: v })));
@@ -143,7 +161,7 @@ export function FilterValue({ def, op, value, onChange, label }: { def: FieldDef
  * paged: only the returned rows and the total are shown (used by dashboards).
  */
 export function ReportResultView({ catalog, definition, result, onPage, compact }: { catalog: Catalog; definition: Definition; result: Result; onPage?: (page: number, pageSize: number) => void; compact?: boolean }) {
-  const fields = catalog.fields[definition.entity];
+  const fields = reportFields(catalog, definition);
   if (result.kind === 'detail') {
     return (
       <Table
@@ -153,7 +171,7 @@ export function ReportResultView({ catalog, definition, result, onPage, compact 
         scroll={{ x: 'max-content' }}
         pagination={compact ? false : { current: result.page, pageSize: result.pageSize, total: result.total, showTotal: (total) => t('common.total', { total }), onChange: onPage }}
         footer={compact ? () => t('common.total', { total: result.total }) : undefined}
-        columns={result.columns.map((c) => ({ key: c, title: fields[c] ? t(fields[c]!.label) : c, render: (_: unknown, r: { values: Record<string, unknown> }) => showValue(fields[c], r.values[c], r.values.currency) }))}
+        columns={result.columns.map((c) => ({ key: c, title: fields[c] ? fieldLabel(fields[c]!) : c, render: (_: unknown, r: { values: Record<string, unknown> }) => showValue(fields[c], r.values[c], r.values.currency) }))}
       />
     );
   }
@@ -175,7 +193,7 @@ export function ReportResultView({ catalog, definition, result, onPage, compact 
         pagination={false}
         scroll={{ x: 'max-content' }}
         columns={[
-          { key: 'group', title: gdef ? t(gdef.label) : '', render: (_: unknown, r: (typeof rows)[number]) => r.label },
+          { key: 'group', title: gdef ? fieldLabel(gdef) : '', render: (_: unknown, r: (typeof rows)[number]) => r.label },
           { key: 'count', title: t('customReports.count'), align: 'right' as const, render: (_: unknown, r: (typeof rows)[number]) => r.count },
           ...definition.measures.map((m, i) => ({ key: `m${i}`, title: measureLabel(fields[m.field], m), align: 'right' as const, render: (_: unknown, r: (typeof rows)[number]) => money(r.measures[i] ?? null, m) })),
         ]}

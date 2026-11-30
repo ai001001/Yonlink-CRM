@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { Alert, App, Button, Card, Col, Empty, Form, Input, Modal, Popconfirm, Row, Select, Space, Spin, Statistic, Switch, Tag, Typography } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, CopyOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { usePermissions } from '@/components/AuthProvider';
-import { measureLabel, ReportResultView, useCatalog, type Definition, type Result } from '@/components/CustomReport';
+import { measureLabel, ReportResultView, reportFields, useCatalog, type Definition, type Result } from '@/components/CustomReport';
 import { t, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { fmtMoney } from '@/lib/format';
@@ -45,6 +45,7 @@ interface ReportOption {
   groupBy: unknown;
   measures: Definition['measures'];
   entity: Definition['entity'];
+  moduleId: string | null;
 }
 
 /** 记住最近查看的仪表盘（仅本浏览器）/ remember the last viewed dashboard (this browser only) */
@@ -152,9 +153,9 @@ export default function DashboardsPage() {
     if (!cd.ok) return <Alert type="warning" showIcon title={t(`dashboards.error.${cd.error}` as MessageKey)} />;
     if (c.type === 'KPI') {
       const m = c.metric === 'COUNT' ? null : cd.report.definition.measures[Number(c.metric.slice(8))];
-      const amount = m && catalog?.fields[cd.report.definition.entity][m.field]?.type === 'amount';
+      const amount = m && (catalog ? reportFields(catalog, cd.report.definition)[m.field] : undefined)?.type === 'amount';
       const shown = cd.value === null || cd.value === undefined ? '—' : amount ? fmtMoney(String(cd.value), cd.currency ?? undefined) : String(cd.value);
-      return <Statistic title={m ? measureLabel(catalog?.fields[cd.report.definition.entity][m.field], m) : t('dashboards.metric.COUNT')} value={shown} data-testid="kpi-value" />;
+      return <Statistic title={m ? measureLabel((catalog ? reportFields(catalog, cd.report.definition)[m.field] : undefined), m) : t('dashboards.metric.COUNT')} value={shown} data-testid="kpi-value" />;
     }
     return catalog && cd.result ? <ReportResultView catalog={catalog} definition={cd.report.definition} result={cd.result} compact /> : null;
   };
@@ -286,7 +287,7 @@ export default function DashboardsPage() {
                     onChange={(v) => set(i, { metric: v })}
                     options={[
                       { value: 'COUNT', label: t('dashboards.metric.COUNT') },
-                      ...measures.map((m, k) => ({ value: `MEASURE_${k}`, label: catalog && r ? measureLabel(catalog.fields[r.entity][m.field], m) : m.field })),
+                      ...measures.map((m, k) => ({ value: `MEASURE_${k}`, label: catalog && r ? measureLabel(reportFields(catalog, r)[m.field], m) : m.field })),
                     ]}
                   />
                 )}

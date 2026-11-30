@@ -1737,6 +1737,20 @@ export const DEMO_PICKLISTS: { field: 'LEAD_SOURCE' | 'INDUSTRY'; value: string;
 ];
 
 /**
+ * 演示自定义模块报表（演示数据）：郑经理共享的“合同按类型汇总”，字段按名称引用（种子时换成随机生成的字段键）。
+ * Demo custom module report (demo data): the manager's shared contracts-by-type summary; fields are referenced by label
+ * and replaced with the generated field keys when seeding.
+ */
+export const DEMO_MODULE_REPORT = {
+  owner: 'manager' as const,
+  module: '【演示】合同',
+  name: '【演示】合同金额按类型',
+  description: '自定义模块“合同”按合同类型汇总金额（演示数据）',
+  groupBy: '合同类型',
+  sum: '合同金额',
+};
+
+/**
  * 演示自定义报表（演示数据）：郑经理共享的两个汇总报表与王芳的一个私有明细报表；名称带【演示】。
  * Demo custom reports (demo data): two shared summaries by the manager and one private detail report of 王芳.
  */

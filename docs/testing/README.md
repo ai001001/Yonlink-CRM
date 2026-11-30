@@ -100,6 +100,7 @@
 | 多条销售管道（#72） | ✅ | ✅ | ✅ | [pipelines.md](pipelines.md) |
 | 自定义仪表盘（#73） | ✅ | ✅ | ✅ | [dashboards.md](dashboards.md) |
 | 导入向导（#74） | ✅ | ✅ | ✅ | [import-wizard.md](import-wizard.md) |
+| 联系人整页 + 自定义模块报表（#75a） | ✅ | ✅ | ✅ | [contact-page-modules.md](contact-page-modules.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

@@ -19,7 +19,7 @@ import { hashToken } from '@/server/auth';
 import { parseCsv } from '@/server/csv';
 import { prisma } from '@/server/db';
 import { definitionSchema, SUMMARY_MAX } from '@/server/modules/custom-reports';
-import { DEMO_ORG_NAME, DEMO_REPORTS, DEMO_USERS } from '../../prisma/demo-data';
+import { DEMO_MODULE_REPORT, DEMO_ORG_NAME, DEMO_REPORTS, DEMO_USERS } from '../../prisma/demo-data';
 import { seedDemo } from '../../prisma/seed-demo';
 import { addUser, call, createTenant, resetDb } from '../helpers';
 
@@ -36,10 +36,11 @@ describe('custom reports R2', () => {
     await seedDemo();
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
     const rows = await prisma.customReport.findMany({ where: { organizationId: org.id } });
-    expect(rows).toHaveLength(DEMO_REPORTS.length);
+    // 另有 1 个自定义模块报表（见 contact-page-modules 测试）/ plus one custom module report (see the contact-page-modules tests)
+    expect(rows).toHaveLength(DEMO_REPORTS.length + 1);
     for (const r of rows) {
       expect(r.name).toContain('【演示】');
-      expect(definitionSchema.safeParse({ entity: r.entity, columns: r.columns, filters: r.filters, groupBy: r.groupBy, measures: r.measures, chart: r.chart, sort: r.sort }).success, r.name).toBe(true);
+      expect(definitionSchema.safeParse({ entity: r.entity, moduleId: r.moduleId, columns: r.columns, filters: r.filters, groupBy: r.groupBy, measures: r.measures, chart: r.chart, sort: r.sort }).success, r.name).toBe(true);
     }
     const users = await prisma.user.findMany({ where: { organizationId: org.id } });
     const { randomBytes } = await import('node:crypto');
@@ -52,9 +53,9 @@ describe('custom reports R2', () => {
     const viewer = await tokenOf('viewer');
     const sales1 = await tokenOf('sales1');
     const names = async (token: string) => ((await call(reports.GET, { token })).json.items as { name: string }[]).map((x) => x.name).sort();
-    const shared = DEMO_REPORTS.filter((r) => r.shared).map((r) => r.name);
+    const shared = [...DEMO_REPORTS.filter((r) => r.shared).map((r) => r.name), DEMO_MODULE_REPORT.name];
     expect(await names(viewer.token)).toEqual([...shared].sort());
-    expect(await names(sales1.token)).toEqual(DEMO_REPORTS.map((r) => r.name).sort());
+    expect(await names(sales1.token)).toEqual([...DEMO_REPORTS.map((r) => r.name), DEMO_MODULE_REPORT.name].sort());
     // 共享的美元阶段报表：只读用户看全部，与数据库直接统计一致 / the shared USD stage report matches a direct count
     const usd = rows.find((r) => r.name === DEMO_REPORTS[0]!.name)!;
     const res = (await call(runSaved.GET, { token: viewer.token, params: { id: usd.id } })).json;

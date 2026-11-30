@@ -1981,6 +1981,8 @@ export const zhCN = {
   'customReports.entity.ACCOUNT': '客户',
   'customReports.entity.DEAL': '商机',
   'customReports.entity.ACTIVITY': '跟进',
+  'customReports.entity.CUSTOM': '自定义模块',
+  'customReports.customField': '自定义字段',
   'customReports.columns': '明细列',
   'customReports.filters': '筛选条件（全部满足）',
   'customReports.addFilter': '添加条件',

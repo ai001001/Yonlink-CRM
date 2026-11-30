@@ -16,7 +16,7 @@ import { prisma } from '../db';
 import { maskRecord, maskRecords } from '../field-security';
 import { ApiError, notFound } from '../errors';
 import { assertCanUpdate, visible } from '../permissions';
-import { readableDeals, territoryReadScope } from './territory-rules';
+import { readableAccounts, readableDeals, territoryReadScope } from './territory-rules';
 
 /** 角色取值 / Role values */
 export const CONTACT_ROLES = Object.values(DealContactRoleType) as [DealContactRoleType, ...DealContactRoleType[]];
@@ -94,6 +94,22 @@ export async function listContactRoles(ctx: AuthContext, dealId: string) {
   const used = new Set(roles.map((r) => r.contactId));
   // 联系人的隐藏字段按字段权限去掉 / the contacts' hidden fields are removed per field-level security
   return { roles: roles.map((r) => withContact(ctx, r)), contacts: maskRecords(ctx, 'CONTACT', contacts.filter((c) => !used.has(c.id))) };
+}
+
+/**
+ * 联系人参与的商机（联系人整页使用）：联系人需可见（随所属客户），只返回查看者可见的商机，商机的隐藏字段按字段权限去掉。
+ * Deals a contact takes part in (contact full page): the contact must be visible (through its account); only deals
+ * visible to the viewer are returned, with the deals' hidden fields removed per field-level security.
+ */
+export async function listContactDeals(ctx: AuthContext, contactId: string) {
+  const scope = await territoryReadScope(ctx);
+  if (!(await prisma.contact.count({ where: { id: contactId, organizationId: ctx.organizationId, account: readableAccounts(ctx, scope) } }))) throw notFound();
+  const roles = await prisma.dealContactRole.findMany({
+    where: { organizationId: ctx.organizationId, contactId, deal: readableDeals(ctx, scope) },
+    select: { id: true, role: true, isPrimary: true, deal: { select: { id: true, name: true, stage: true, amount: true, currency: true, expectedCloseDate: true, owner: { select: { id: true, name: true } } } } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+  });
+  return { items: roles.map((r) => ({ ...r, deal: maskRecord(ctx, 'DEAL', r.deal) })) };
 }
 
 /**

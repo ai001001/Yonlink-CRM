@@ -193,7 +193,19 @@ export default function ContactsPage() {
         ]}
       />
 
-      <Drawer title={detail ? `${t('contacts.detail')} · ${detail.name}` : t('contacts.detail')} size={560} open={detail !== null} onClose={() => setDetail(null)}>
+      <Drawer
+        title={
+          // 整页入口放在标题中，避免遮挡关闭按钮 / the full-page link sits in the title so nothing covers the close button
+          <Space size={12}>
+            {detail ? `${t('contacts.detail')} · ${detail.name}` : t('contacts.detail')}
+            {detail && (
+              <Link href={`/contacts/view?id=${detail.id}`} data-testid="open-full-page" style={{ fontSize: 14, fontWeight: 400 }}>
+                {t('record.fullPage')}
+              </Link>
+            )}
+          </Space>
+        }
+        size={560} open={detail !== null} onClose={() => setDetail(null)}>
         {detail && (
           <div data-testid="contact-detail">
             {canEdit(detail) && (

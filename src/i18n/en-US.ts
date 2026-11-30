@@ -1988,6 +1988,8 @@ export const enUS: Record<MessageKey, string> = {
   'customReports.entity.ACCOUNT': 'Accounts',
   'customReports.entity.DEAL': 'Deals',
   'customReports.entity.ACTIVITY': 'Activities',
+  'customReports.entity.CUSTOM': 'Custom module',
+  'customReports.customField': 'Custom field',
   'customReports.columns': 'Detail columns',
   'customReports.filters': 'Filters (all must hold)',
   'customReports.addFilter': 'Add filter',

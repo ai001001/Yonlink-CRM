@@ -2489,6 +2489,7 @@ model CustomModule {
   createdBy      User?               @relation("CustomModuleCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
   fields         CustomModuleField[]
   records        CustomRecord[]
+  reports        CustomReport[]
 
   @@unique([organizationId, id])
   @@index([organizationId, position])
@@ -2583,6 +2584,8 @@ enum ReportEntity {
   ACCOUNT
   DEAL
   ACTIVITY
+  /// 自定义模块的记录（报表另记模块）/ custom module records (the report records the module)
+  CUSTOM
 
   @@map("report_entity")
 }
@@ -2595,6 +2598,9 @@ model CustomReport {
   name           String       @db.VarChar(100)
   description    String?      @db.VarChar(500)
   entity         ReportEntity
+  /// 自定义模块（对象为 CUSTOM 时必填；模块删除时报表一并删除）/ custom module (required for CUSTOM; reports go with a deleted module)
+  moduleId       String?       @map("module_id") @db.Uuid
+  module         CustomModule? @relation(fields: [organizationId, moduleId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
   /// 明细列（字段键数组）/ detail columns (field keys)
   columns        Json         @default("[]")
   /// 筛选条件（全部满足）/ filters (all must hold)

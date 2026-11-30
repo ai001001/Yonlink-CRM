@@ -23,7 +23,7 @@ export const TIMELINE_PAGE = 30;
 
 /** 查询参数 / query */
 export const timelineQuerySchema = z.strictObject({
-  entity: z.enum(['lead', 'account', 'deal']),
+  entity: z.enum(['lead', 'account', 'deal', 'contact']),
   id: z.uuid(),
   before: z
     .string()
@@ -57,22 +57,25 @@ export async function getTimeline(ctx: AuthContext, query: z.infer<typeof timeli
       ? await prisma.lead.count({ where: { id: query.id, ...visible(ctx, 'LEAD') } })
       : query.entity === 'account'
         ? await prisma.account.count({ where: { AND: [{ id: query.id }, readableAccounts(ctx, scope)] } })
-        : await prisma.deal.count({ where: { AND: [{ id: query.id }, readableDeals(ctx, scope)] } });
+        : query.entity === 'deal'
+          ? await prisma.deal.count({ where: { AND: [{ id: query.id }, readableDeals(ctx, scope)] } })
+          : await prisma.contact.count({ where: { id: query.id, organizationId: org, account: readableAccounts(ctx, scope) } });
   if (!found) throw notFound();
 
-  const fk = FK[query.entity];
+  // 联系人没有直接关联的跟进与备注，只有修改记录 / contacts have no direct activities or notes, only changes
+  const fk = query.entity === 'contact' ? null : FK[query.entity];
   const time = query.before ? { lte: new Date(query.before) } : undefined;
   const notIn = query.exclude.length ? { notIn: query.exclude } : undefined;
   const take = TIMELINE_PAGE + query.exclude.length + 1;
   const orderBy = [{ createdAt: 'desc' as const }, { id: 'asc' as const }];
   const [activities, notes, audits] = await Promise.all([
-    prisma.activity.findMany({
+    !fk ? [] : prisma.activity.findMany({
       where: { AND: [visible(ctx), { [fk]: query.id, createdAt: time, id: notIn }] },
       select: { id: true, type: true, subject: true, dueAt: true, completed: true, createdAt: true, owner: { select: { id: true, name: true } } },
       orderBy,
       take,
     }),
-    prisma.note.findMany({
+    !fk ? [] : prisma.note.findMany({
       where: { organizationId: org, [fk]: query.id, createdAt: time, id: notIn },
       select: { id: true, content: true, createdAt: true, updatedAt: true, author: { select: { id: true, name: true } } },
       orderBy,
