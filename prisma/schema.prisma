@@ -94,6 +94,7 @@ model Organization {
   fieldPermissions     FieldPermission[]
   sharingRules         SharingRule[]
   pipelines            Pipeline[]
+  dashboards           Dashboard[]
   productStocks        ProductStock[]
   cadenceEnrollments   CadenceEnrollment[]
   territoryMembers     TerritoryMember[]
@@ -139,6 +140,7 @@ model User {
   mfaLastStep          BigInt?                 @map("mfa_last_step")
   mfaRecoveryCodes     MfaRecoveryCode[]
   loginChallenges      LoginChallenge[]
+  dashboards           Dashboard[]           @relation("DashboardOwner")
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
   isDemo               Boolean                 @default(false) @map("is_demo")
@@ -2745,4 +2747,25 @@ model Pipeline {
 
   @@unique([organizationId, id])
   @@map("pipelines")
+}
+
+/// 自定义仪表盘：由引用已保存自定义报表的组件组成（报表图表或明细、关键指标），可共享给全组织
+/// Custom dashboard: components referencing saved custom reports (chart or details, key figures), shareable organization-wide
+model Dashboard {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  ownerId        String       @map("owner_id") @db.Uuid
+  name           String       @db.VarChar(100)
+  description    String?      @db.VarChar(500)
+  shared         Boolean      @default(false)
+  /// 组件（服务端按白名单校验）/ components (validated server-side)
+  components     Json         @default("[]")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner          User         @relation("DashboardOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([organizationId, ownerId])
+  @@index([organizationId, shared])
+  @@map("dashboards")
 }

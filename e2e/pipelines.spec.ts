@@ -43,7 +43,8 @@ test('管理员新建管道，商机按管道选择阶段、筛选与看板 / pi
   const options = page.locator('.ant-select-dropdown:visible');
   await expect(options.getByTitle('商务谈判', { exact: true })).toBeVisible();
   await expect(options.getByTitle('方案报价', { exact: true })).toHaveCount(0);
-  await options.getByTitle('商务谈判', { exact: true }).click();
+  // 用按结果重试的选择函数（负载高时展开动画期间的点击可能被忽略）/ select via the retrying helper (clicks during the opening animation can be ignored under load)
+  await selectOption(page, form, '销售阶段', '商务谈判');
   await form.getByRole('button', { name: SAVE }).click();
   await expect(form).toBeHidden();
 
@@ -53,6 +54,7 @@ test('管理员新建管道，商机按管道选择阶段、筛选与看板 / pi
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('E2E 管道商机');
   await expect(rows.first()).toContainText('E2E 续约管道');
+  await expect(rows.first()).toContainText('商务谈判');
 
   // 看板：该管道只有 4 列 / board: four columns for this pipeline
   await page.getByText('看板', { exact: true }).click();

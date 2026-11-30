@@ -1,0 +1,18 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+75 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+
+ Test Files  30 passed (30)
+      Tests  226 passed (226)
+   Start at  22:26:42
+   Duration  218.63s (tests 94%, import 6%, transform 1%)
+

@@ -1824,3 +1824,19 @@ export const DEMO_SHARING = { name: '【演示】陈静的客户共享给王芳�
 export const DEMO_PIPELINES = [{ name: '【演示】续约管道', stages: ['QUALIFICATION', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] as const }];
 /** 是否归入演示续约管道 / whether a deal joins the demo renewal pipeline */
 export const inDemoRenewal = (index: number, stage: string): boolean => index % 4 === 3 && (DEMO_PIPELINES[0]!.stages as readonly string[]).includes(stage);
+
+/**
+ * 【演示】共享仪表盘（郑经理）：组件引用共享的演示报表（按名称对应）。
+ * [Demo] shared dashboard (the manager): components reference shared demo reports (matched by name).
+ */
+export const DEMO_DASHBOARD = {
+  owner: 'manager' as const,
+  name: '【演示】销售概览',
+  description: '美元商机与线索来源的概览（演示数据）',
+  components: [
+    { type: 'KPI' as const, report: '【演示】各阶段商机金额（美元）', metric: 'COUNT' as const, width: 1 as const, title: '美元商机数' },
+    { type: 'KPI' as const, report: '【演示】各阶段商机金额（美元）', metric: 'MEASURE_0' as const, width: 1 as const, title: '美元商机总额' },
+    { type: 'REPORT' as const, report: '【演示】各阶段商机金额（美元）', metric: 'COUNT' as const, width: 2 as const, title: null },
+    { type: 'REPORT' as const, report: '【演示】线索来源分布', metric: 'COUNT' as const, width: 1 as const, title: null },
+  ],
+};

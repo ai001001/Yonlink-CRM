@@ -138,10 +138,11 @@ export function FilterValue({ def, op, value, onChange, label }: { def: FieldDef
 }
 
 /**
- * 运行结果：明细表格（分页），或汇总（图表 + 分组表格 + 合计）。
- * Run results: a paged detail table, or a summary (chart, group table and total).
+ * 运行结果：明细表格（分页），或汇总（图表 + 分组表格 + 合计）。compact 时明细不分页，只显示返回的行与总数（仪表盘使用）。
+ * Run results: a paged detail table, or a summary (chart, group table and total). In compact mode details are not
+ * paged: only the returned rows and the total are shown (used by dashboards).
  */
-export function ReportResultView({ catalog, definition, result, onPage }: { catalog: Catalog; definition: Definition; result: Result; onPage?: (page: number, pageSize: number) => void }) {
+export function ReportResultView({ catalog, definition, result, onPage, compact }: { catalog: Catalog; definition: Definition; result: Result; onPage?: (page: number, pageSize: number) => void; compact?: boolean }) {
   const fields = catalog.fields[definition.entity];
   if (result.kind === 'detail') {
     return (
@@ -150,7 +151,8 @@ export function ReportResultView({ catalog, definition, result, onPage }: { cata
         data-testid="report-result"
         dataSource={result.rows}
         scroll={{ x: 'max-content' }}
-        pagination={{ current: result.page, pageSize: result.pageSize, total: result.total, showTotal: (total) => t('common.total', { total }), onChange: onPage }}
+        pagination={compact ? false : { current: result.page, pageSize: result.pageSize, total: result.total, showTotal: (total) => t('common.total', { total }), onChange: onPage }}
+        footer={compact ? () => t('common.total', { total: result.total }) : undefined}
         columns={result.columns.map((c) => ({ key: c, title: fields[c] ? t(fields[c]!.label) : c, render: (_: unknown, r: { values: Record<string, unknown> }) => showValue(fields[c], r.values[c], r.values.currency) }))}
       />
     );

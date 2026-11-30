@@ -1,0 +1,21 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+75 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ tests/dashboards/dashboards.r1-functional.test.ts > dashboards R1 maintenance > 组件校验、共享、同名、上限、审计 / components, sharing, names, cap, audit 2028ms
+ ✓ tests/dashboards/dashboards.r1-functional.test.ts > dashboards R1 maintenance > 访问、修改、删除、复制 / access, edit, delete, copy 689ms
+ ✓ tests/dashboards/dashboards.r1-functional.test.ts > dashboards R1 data > 报表与关键指标、按查看者计算、报表删除或变私有 / reports and figures, per-viewer results, deleted or private reports 618ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  22:25:45
+   Duration  5.99s (tests 85%, import 11%, transform 4%)
+
