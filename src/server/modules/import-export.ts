@@ -13,14 +13,15 @@ import { z } from 'zod';
 import type { Prisma } from '@/generated/prisma/client';
 import type { CustomEntity } from '@/generated/prisma/enums';
 import { allTranslations, DEFAULT_LOCALE, enumCodes, isLocale, LOCALES, tEnumIn, translate, type Locale, type MessageKey } from '@/i18n';
-import { audit, by, snapshot } from '../audit';
+import { audit, by, diff, snapshot } from '../audit';
 import type { AuthContext } from '../auth';
 import { parseCsv, toCsv, uncsvCell } from '../csv';
+import { excelSerialToDate, readXlsx } from '../xlsx-read';
 import type { PicklistField } from '@/generated/prisma/enums';
 import { prisma } from '../db';
 import { hiddenCustomKeys, hiddenFields, lockedCustomKeys, lockedFields, type FieldEntity } from '../field-security';
 import { ApiError } from '../errors';
-import { can, requirePermission } from '../permissions';
+import { assertCanUpdate, can, requirePermission } from '../permissions';
 import { toXlsx, type Cell, type NumberFormat } from '../xlsx';
 import { getPicklist, lockCustomOption, withOptionLabels, type PicklistOption } from './picklists';
 import { accountCreateSchema, accountListSchema, accountWhere, contactCreateSchema, contactListSchema, contactWhere } from './accounts';
@@ -39,6 +40,8 @@ export const EXPORT_MAX = 10_000;
 export const IMPORT_MAX_ROWS = 2_000;
 /** 导入文本长度上限（与 HTTPS 入口 1MB 请求体上限一致）/ Import text cap (matches the 1 MB request limit) */
 export const IMPORT_MAX_CHARS = 1_000_000;
+/** Excel 文件（Base64）字符上限：约 700KB 的文件，使请求体低于反向代理的 1MB 限制 / max Base64 characters of an Excel file: about 700 KB, keeping requests under the reverse proxy's 1 MB limit */
+export const IMPORT_MAX_XLSX_BASE64 = 950_000;
 
 /** 北京时间 YYYY-MM-DD HH:mm / Beijing time YYYY-MM-DD HH:mm */
 const timeFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -386,19 +389,33 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
 export type ImportEntity = 'leads' | 'accounts';
 
 /** 行错误原因（前端用 i18n 显示）/ Row error reasons (displayed via i18n) */
-export type ImportReason = 'required' | 'too_long' | 'invalid_email' | 'invalid_value' | 'owner_not_found' | 'owner_forbidden' | 'inactive_option' | 'not_editable' | 'invalid';
+export type ImportReason = 'required' | 'too_long' | 'invalid_email' | 'invalid_value' | 'owner_not_found' | 'owner_forbidden' | 'inactive_option' | 'not_editable' | 'record_not_editable' | 'invalid';
 
 /** 导入请求 / Import request */
-export const importSchema = z.strictObject({
-  csv: z.string().min(1).max(IMPORT_MAX_CHARS),
+export const importSchema = z
+  .strictObject({
+  /** CSV 文本（与 xlsx 二选一）/ CSV text (exclusive with xlsx) */
+  csv: z.string().min(1).max(IMPORT_MAX_CHARS).optional(),
+  /** Excel（.xlsx）文件内容，Base64（与 csv 二选一）/ Excel (.xlsx) content in Base64 (exclusive with csv) */
+  xlsx: z.string().min(1).max(IMPORT_MAX_XLSX_BASE64).optional(),
+  /** 原文件名（导入记录中显示）/ original file name (shown in the import history) */
+  fileName: z.string().trim().max(200).optional(),
+  /** 手工对应：列序号 → 字段（null 为不导入）；不填时按表头自动对应 / manual mapping: column index → field (null skips); omitted = by header */
+  mapping: z.record(z.string().regex(/^\d{1,3}$/), z.string().max(40).nullable()).optional(),
   dryRun: z.boolean().default(true),
-  /** 重复记录：跳过（默认）或照常创建 / duplicates: skip (default) or create anyway */
-  duplicates: z.enum(['skip', 'create']).default('skip'),
+  /** 重复记录：跳过（默认）、照常创建或更新已有记录 / duplicates: skip (default), create anyway or update the existing record */
+  duplicates: z.enum(['skip', 'create', 'update']).default('skip'),
   /** 提示信息（如缺失的列名）使用的语言 / locale for messages such as missing column names */
   lang: z.enum(LOCALES).optional(),
   /** 未指定负责人的行：归导入人（默认）或按分配规则（仅线索）/ rows without an owner: the importer (default) or the assignment rules (leads only) */
   owner: z.enum(['self', 'rules']).default('self'),
-});
+  })
+  .refine((v) => !v.csv !== !v.xlsx, { message: 'one_file', path: ['csv'] });
+
+/** 读取文件（分析与导入共用）/ file input (shared by analysis and import) */
+export const importFileSchema = z
+  .strictObject({ csv: z.string().min(1).max(IMPORT_MAX_CHARS).optional(), xlsx: z.string().min(1).max(IMPORT_MAX_XLSX_BASE64).optional(), lang: z.enum(LOCALES).optional() })
+  .refine((v) => !v.csv !== !v.xlsx, { message: 'one_file', path: ['csv'] });
 
 /** 导入报告 / Import report */
 export interface ImportReport {
@@ -406,6 +423,10 @@ export interface ImportReport {
   total: number;
   valid: number;
   created: number;
+  /** 更新的已有记录数（重复处理为“更新”时）/ existing records updated (duplicate policy "update") */
+  updated: number;
+  /** 正式导入后的导入记录 ID / the import batch id after a committed import */
+  batchId?: string;
   /** 按分配规则分配的行数 / rows assigned by the assignment rules */
   assignedByRule: number;
   duplicates: { row: number; value: string }[];
@@ -498,6 +519,104 @@ function reasonOf(issue: z.core.$ZodIssue): ImportReason {
 }
 
 /**
+ * 读取导入文件为表格（CSV 或 Excel 的第一个工作表）。
+ * Read the import file as a table (CSV, or the first worksheet of an Excel file).
+ */
+function readTable(input: { csv?: string; xlsx?: string }): { table: string[][]; excel: boolean } {
+  if (input.xlsx) return { table: readXlsx(Buffer.from(input.xlsx, 'base64')), excel: true };
+  try {
+    return { table: parseCsv(input.csv!), excel: false };
+  } catch {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid CSV', { csv: ['unterminated_quote'] });
+  }
+}
+
+/** 当前用户能否编辑该负责人的记录（汇报关系与读写共享）/ whether the user may edit a record with this owner (reports and read/write sharing) */
+function canEditRecord(ctx: AuthContext, ownerId: string | null, entity: 'LEAD' | 'ACCOUNT'): boolean {
+  try {
+    assertCanUpdate(ctx, { ownerId }, entity);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 自定义字段在对应关系中的前缀 / prefix of custom fields in mappings */
+const CUSTOM = 'custom.';
+
+/**
+ * 按表头自动对应：标准字段按任一语言的名称或字段名，自定义字段按名称；同一字段只对应第一列。
+ * Map by header: standard fields by their name in any locale or the field key, custom fields by label; a field maps
+ * to its first column only.
+ */
+function autoMapping(header: string[], defs: ColumnDef[], customDefs: { key: string; label: string }[]): Record<string, string | null> {
+  const used = new Set<string>();
+  const out: Record<string, string | null> = {};
+  header.forEach((h, i) => {
+    const def = defs.find((d) => [...allTranslations(d.label), d.field].some((x) => x.toLowerCase() === h.toLowerCase()));
+    const cdef = def ? undefined : customDefs.find((d) => d.label.toLowerCase() === h.toLowerCase());
+    const key = def ? def.field : cdef ? CUSTOM + cdef.key : null;
+    out[String(i)] = key && !used.has(key) ? key : null;
+    if (key) used.add(key);
+  });
+  return out;
+}
+
+/**
+ * 列对应 → 字段所在列、自定义字段列与未导入的列；手工对应时校验字段（未知或重复的字段 400）。
+ * Mapping → field columns, custom field columns and unmapped columns; a manual mapping is validated (unknown or
+ * duplicate fields are 400).
+ */
+function mapColumns<D extends { key: string; label: string }>(header: string[], defs: ColumnDef[], customDefs: D[], mapping?: Record<string, string | null>) {
+  const map = mapping ?? autoMapping(header, defs, customDefs);
+  const errors: Record<string, string[]> = {};
+  const indexOf: Record<string, number> = {};
+  const customCols: { def: D; index: number }[] = [];
+  const seen = new Set<string>();
+  for (const [col, field] of Object.entries(map)) {
+    const index = Number(col);
+    if (index >= header.length) errors[`mapping.${col}`] = ['no_column'];
+    if (!field) continue;
+    if (seen.has(field)) errors[`mapping.${col}`] = ['duplicate'];
+    seen.add(field);
+    const cdef = field.startsWith(CUSTOM) ? customDefs.find((d) => CUSTOM + d.key === field) : undefined;
+    if (cdef) customCols.push({ def: cdef, index });
+    else if (defs.some((d) => d.field === field)) indexOf[field] = index;
+    else errors[`mapping.${col}`] = ['unknown_field'];
+  }
+  if (Object.keys(errors).length) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid mapping', errors);
+  const unknownColumns = header.filter((h, i) => h && !map[String(i)]);
+  return { indexOf, customCols, unknownColumns };
+}
+
+/**
+ * 分析导入文件：表头、前 5 行样例、数据行数、建议的列对应与可选字段（含自定义字段）。
+ * Analyse an import file: headers, the first five rows, the row count, the suggested mapping and the available fields
+ * (custom ones included).
+ */
+export async function analyzeImport(ctx: AuthContext, entity: ImportEntity, input: z.infer<typeof importFileSchema>) {
+  requirePermission(ctx, 'record.create');
+  const { table } = readTable(input);
+  if (!table.length) throw new ApiError(400, 'VALIDATION_ERROR', 'No data rows', { csv: ['no_rows'] });
+  const header = table[0]!.map((h) => h.trim());
+  const defs = COLUMNS[entity];
+  const fieldEntity: FieldEntity = entity === 'leads' ? 'LEAD' : 'ACCOUNT';
+  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive);
+  const locale = input.lang ?? DEFAULT_LOCALE;
+  return {
+    headers: header,
+    sample: table.slice(1, 6).map((r) => header.map((_, i) => uncsvCell(r[i] ?? ''))),
+    rows: table.length - 1,
+    maxRows: IMPORT_MAX_ROWS,
+    mapping: autoMapping(header, defs, customDefs),
+    fields: [
+      ...defs.map((d) => ({ key: d.field, label: translate(locale, d.label), required: !!d.required })),
+      ...customDefs.map((d) => ({ key: CUSTOM + d.key, label: d.label, required: d.required })),
+    ],
+  };
+}
+
+/**
  * 导入线索或客户。dryRun 时只校验不写入。
  * Import leads or accounts; a dry run validates without writing.
  */
@@ -507,34 +626,18 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
     if (entity !== 'leads') throw new ApiError(400, 'VALIDATION_ERROR', 'Assignment rules apply to leads only', { owner: ['leads_only'] });
     requirePermission(ctx, 'owner.assign');
   }
-  let table: string[][];
-  try {
-    table = parseCsv(input.csv);
-  } catch {
-    throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid CSV', { csv: ['unterminated_quote'] });
-  }
+  const { table, excel } = readTable(input);
   if (table.length < 2) throw new ApiError(400, 'VALIDATION_ERROR', 'No data rows', { csv: ['no_rows'] });
   if (table.length - 1 > IMPORT_MAX_ROWS) throw new ApiError(400, 'VALIDATION_ERROR', 'Too many rows', { csv: ['too_many_rows'] });
 
-  // 表头映射 / header mapping
+  // 列对应：手工指定或按表头自动对应；表头与启用的自定义字段名称相同的列作为自定义字段导入
+  // column mapping: manual or by header; columns named like active custom fields import into them
   const header = table[0]!.map((h) => h.trim());
   const defs = COLUMNS[entity];
-  const indexOf: Record<string, number> = {};
-  const unknownColumns: string[] = [];
-  // 表头与启用的自定义字段名称相同的列作为自定义字段导入 / columns named like active custom fields import into them
   const fieldEntity: FieldEntity = entity === 'leads' ? 'LEAD' : 'ACCOUNT';
   const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive);
   const lockedKeys = lockedCustomKeys(ctx, fieldEntity);
-  const customCols: { def: (typeof customDefs)[number]; index: number }[] = [];
-  header.forEach((h, i) => {
-    const def = defs.find((d) => [...allTranslations(d.label), d.field].some((x) => x.toLowerCase() === h.toLowerCase()));
-    if (def) indexOf[def.field] ??= i;
-    else {
-      const cdef = customDefs.find((d) => d.label.toLowerCase() === h.toLowerCase());
-      if (cdef && !customCols.some((c) => c.def.id === cdef.id)) customCols.push({ def: cdef, index: i });
-      else if (h) unknownColumns.push(h);
-    }
-  });
+  const { indexOf, customCols, unknownColumns } = mapColumns(header, defs, customDefs, input.mapping);
   const missing = defs.filter((d) => d.required && indexOf[d.field] === undefined);
   if (missing.length) throw new ApiError(400, 'VALIDATION_ERROR', 'Missing required column', { csv: missing.map((d) => `missing_column:${translate(input.lang ?? DEFAULT_LOCALE, d.label)}`) });
 
@@ -543,11 +646,16 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
   const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u.id]));
 
   // 已有记录用于查重（整个组织范围）/ existing keys for duplicate detection (organization wide)
-  const existing = new Set<string>(
+  // 键 → 已有记录（ID 与负责人，“更新”时使用；同键多条时取最早的一条）/ key → existing record (id and owner, for updates; the oldest when several)
+  const existingRecords = new Map<string, { id: string; ownerId: string | null }>();
+  const rowsForKeys =
     entity === 'leads'
-      ? (await prisma.lead.findMany({ where: { organizationId: ctx.organizationId, email: { not: null } }, select: { email: true } })).map((l) => l.email!.toLowerCase())
-      : (await prisma.account.findMany({ where: { organizationId: ctx.organizationId }, select: { name: true } })).map((a) => a.name.trim().toLowerCase()),
-  );
+      ? (await prisma.lead.findMany({ where: { organizationId: ctx.organizationId, email: { not: null } }, select: { id: true, email: true, ownerId: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map((l) => ({ key: l.email!.toLowerCase(), id: l.id, ownerId: l.ownerId }))
+      : (await prisma.account.findMany({ where: { organizationId: ctx.organizationId }, select: { id: true, name: true, ownerId: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map((a) => ({ key: a.name.trim().toLowerCase(), id: a.id, ownerId: a.ownerId }));
+  for (const r of rowsForKeys) if (!existingRecords.has(r.key)) existingRecords.set(r.key, { id: r.id, ownerId: r.ownerId });
+  const existing = new Set<string>(existingRecords.keys());
+  // 文件中已更新过的记录（同一记录在文件中出现多次时只更新第一次）/ records already updated by this file (only the first occurrence updates)
+  const updatedKeys = new Set<string>();
 
   // 下拉字段按组织配置识别：先匹配自定义名称，再匹配内置的中英文名称或代码；停用的选项不能导入
   // picklists follow the organization's setup: custom labels first, then built-in labels or codes; inactive options are refused
@@ -559,8 +667,10 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
     return hit ? hit.value : enumValue(prefix, v);
   };
 
-  const report: ImportReport = { dryRun: input.dryRun, total: table.length - 1, valid: 0, created: 0, assignedByRule: 0, duplicates: [], errors: [], unknownColumns };
+  const report: ImportReport = { dryRun: input.dryRun, total: table.length - 1, valid: 0, created: 0, updated: 0, assignedByRule: 0, duplicates: [], errors: [], unknownColumns };
   const toCreate: { data: Record<string, unknown>; contact?: Record<string, unknown> }[] = [];
+  /** 要更新的已有记录：只写入文件中有值的字段 / existing records to update: only fields with values in the file */
+  const toUpdate: { id: string; data: Record<string, unknown>; custom: Record<string, unknown> }[] = [];
 
   table.slice(1).forEach((cells, i) => {
     const rowNo = i + 2; // 文件中的行号（含表头）/ line number in the file, header included
@@ -623,6 +733,8 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
     const custom: Record<string, unknown> = {};
     for (const { def, index } of customCols) {
       let raw: unknown = uncsvCell(cells[index] ?? '').trim();
+      // Excel 中的日期为序列号 / Excel stores dates as serial numbers
+      if (excel && def.type === 'DATE' && typeof raw === 'string') raw = excelSerialToDate(raw) ?? raw;
       if (def.type === 'CHECKBOX' && raw !== '') {
         const v = String(raw).toLowerCase();
         raw = ['是', 'yes', 'true', '1'].includes(v) ? true : ['否', 'no', 'false', '0'].includes(v) ? false : raw;
@@ -635,28 +747,57 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
         errors.push({ row: rowNo, field: def.label, reason: 'invalid_value' });
       }
     }
-    // 不可编辑的必填字段不要求有值 / required fields the importer cannot edit are not required
-    for (const d of customDefs) if (d.required && !lockedKeys.has(d.key) && custom[d.key] === undefined && !errors.some((e) => e.field === d.label)) errors.push({ row: rowNo, field: d.label, reason: 'required' });
+    // 重复处理为“更新”且匹配到已有记录：更新该记录（必填的自定义字段不要求，已有值保留）
+    // duplicate policy "update" with a matching existing record: update it (required custom fields are not required; existing values stay)
+    const rowKey = entity === 'leads' ? raw.email?.trim().toLowerCase() || undefined : raw.name?.trim().toLowerCase() || undefined;
+    const target = input.duplicates === 'update' && rowKey && !updatedKeys.has(rowKey) ? existingRecords.get(rowKey) : undefined;
 
+    // 不可编辑的必填字段不要求有值 / required fields the importer cannot edit are not required
+    if (!target) for (const d of customDefs) if (d.required && !lockedKeys.has(d.key) && custom[d.key] === undefined && !errors.some((e) => e.field === d.label)) errors.push({ row: rowNo, field: d.label, reason: 'required' });
+
+    if (target) {
+      // 只能更新自己可编辑的记录；没有指派权限时不能改负责人 / only records the importer may edit; no owner change without owner.assign
+      const field = entity === 'leads' ? 'email' : 'name';
+      if (!canEditRecord(ctx, target.ownerId, fieldEntity as 'LEAD' | 'ACCOUNT')) errors.push({ row: rowNo, field, reason: 'record_not_editable' });
+      if (ownerId && ownerId !== target.ownerId && !can(ctx, 'owner.assign')) {
+        const i = errors.findIndex((e) => e.field === 'ownerEmail' && e.reason === 'owner_forbidden');
+        if (i < 0) errors.push({ row: rowNo, field: 'ownerEmail', reason: 'owner_forbidden' });
+      } else {
+        // 新建时“只能指派给自己”的限制不适用于负责人不变的更新 / the create-time self-only rule does not apply when the owner is unchanged
+        const i = errors.findIndex((e) => e.field === 'ownerEmail' && e.reason === 'owner_forbidden');
+        if (i >= 0 && ownerId === target.ownerId) errors.splice(i, 1);
+      }
+    }
     if (errors.length || !parsed.success) {
       report.errors.push(...errors);
       return;
     }
     const data: Record<string, unknown> = { ...(parsed.data as Record<string, unknown>), custom };
+    if (target) {
+      // 只写入文件中有值的列（空单元格不清空已有值）/ only cells with values are written (empty cells never clear values)
+      const changes = Object.fromEntries(Object.entries(parsed.data as Record<string, unknown>).filter(([k, v]) => k !== 'custom' && v !== null && v !== undefined && (k === 'ownerId' ? !!ownerId : raw[k] !== undefined && raw[k] !== '')));
+      report.duplicates.push({ row: rowNo, value: rowKey! });
+      updatedKeys.add(rowKey!);
+      report.valid += 1;
+      toUpdate.push({ id: target.id, data: changes, custom });
+      return;
+    }
     const key = entity === 'leads' ? (data.email as string | null)?.toLowerCase() : String(data.name).trim().toLowerCase();
     if (key && existing.has(key)) {
       report.duplicates.push({ row: rowNo, value: entity === 'leads' ? String(data.email) : String(data.name) });
-      if (input.duplicates === 'skip') return;
+      if (input.duplicates !== 'create') return;
     }
     if (key) existing.add(key); // 文件内重复也算重复 / duplicates within the file count too
     report.valid += 1;
     toCreate.push({ data, contact });
   });
 
-  if (input.dryRun || toCreate.length === 0) return report;
+  if (input.dryRun || (toCreate.length === 0 && toUpdate.length === 0)) return report;
 
   await prisma.$transaction(
     async (tx) => {
+      const createdIds: string[] = [];
+      const updatedIds: string[] = [];
       const territoryOf = entity === 'accounts' ? await territoryMatcher(ctx.organizationId, tx) : null;
       // 导入用到的自定义选项：与删除选项互斥并在事务内复核 / custom options used by the import: exclusive with removal, re-checked
       const optionField = entity === 'leads' ? 'source' : 'industry';
@@ -670,6 +811,7 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
         const owner = ownerId ?? assigned?.ownerId ?? ctx.userId;
         if (entity === 'leads') {
           const lead = await tx.lead.create({ data: { ...(data as Omit<Prisma.LeadUncheckedCreateInput, 'organizationId'>), organizationId: ctx.organizationId, ownerId: owner } });
+          createdIds.push(lead.id);
           await audit(tx, {
             ...by(ctx),
             action: 'lead.create',
@@ -682,6 +824,7 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
           const account = await tx.account.create({
             data: { ...(data as Omit<Prisma.AccountUncheckedCreateInput, 'organizationId'>), ...territoryOf!({ ...data, ownerId: owner }), organizationId: ctx.organizationId, ownerId: owner },
           });
+          createdIds.push(account.id);
           await audit(tx, { ...by(ctx), action: 'account.create', entityType: 'account', entityId: account.id, changes: { after: snapshot('account', account), via: 'account.import' } });
           if (item.contact) {
             const c = await tx.contact.create({
@@ -692,6 +835,38 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
         }
         report.created += 1;
       }
+      // 更新已有记录：只写有值的字段，自定义字段合并；写审计（注明来自导入）
+      // update existing records: only fields with values, custom values merged; audited as coming from the import
+      for (const item of toUpdate) {
+        const auditEntity = entity === 'leads' ? 'lead' : 'account';
+        const before = entity === 'leads' ? await tx.lead.findUniqueOrThrow({ where: { id: item.id } }) : await tx.account.findUniqueOrThrow({ where: { id: item.id } });
+        const custom = Object.keys(item.custom).length ? { custom: { ...((before.custom ?? {}) as Record<string, unknown>), ...item.custom } as Prisma.InputJsonValue } : {};
+        const after =
+          entity === 'leads'
+            ? await tx.lead.update({ where: { id: item.id }, data: { ...(item.data as Prisma.LeadUncheckedUpdateInput), ...custom } })
+            : await tx.account.update({ where: { id: item.id }, data: { ...(item.data as Prisma.AccountUncheckedUpdateInput), ...custom } });
+        const fields = diff(auditEntity, before as unknown as Record<string, unknown>, after as unknown as Record<string, unknown>);
+        await audit(tx, { ...by(ctx), action: `${auditEntity}.update`, entityType: auditEntity, entityId: item.id, changes: { fields, ...(Object.keys(item.custom).length ? { customKeys: Object.keys(item.custom) } : {}), via: `${auditEntity}.import` } });
+        updatedIds.push(item.id);
+        report.updated += 1;
+      }
+      // 导入记录：可在 7 天内撤销新建的记录 / the import batch: created records can be undone within 7 days
+      const batch = await tx.importBatch.create({
+        data: {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          entity,
+          fileName: input.fileName ?? null,
+          duplicatePolicy: input.duplicates,
+          total: report.total,
+          created: report.created,
+          updated: report.updated,
+          skipped: report.duplicates.length - report.updated - (input.duplicates === 'create' ? report.duplicates.length : 0),
+          failed: new Set(report.errors.map((e) => e.row)).size,
+          records: { create: [...createdIds.map((recordId) => ({ recordId, action: 'CREATED' })), ...updatedIds.map((recordId) => ({ recordId, action: 'UPDATED' }))] },
+        },
+      });
+      report.batchId = batch.id;
       const entityType = entity === 'leads' ? 'lead' : 'account';
       await audit(tx, {
         ...by(ctx),
@@ -703,6 +878,8 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
           duplicates: report.duplicates.length,
           errors: report.errors.length,
           duplicatePolicy: input.duplicates,
+          updated: report.updated,
+          batchId: batch.id,
           ...(input.owner === 'rules' ? { assignedByRule: report.assignedByRule } : {}),
         },
       });

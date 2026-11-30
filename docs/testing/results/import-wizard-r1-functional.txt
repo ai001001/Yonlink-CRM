@@ -1,0 +1,23 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+76 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ tests/import-wizard/import-wizard.r1-functional.test.ts > import wizard R1 Excel reading > 本系统导出的文件、手工文件、日期、损坏与超大 / own exports, hand-made files, dates, corrupt and oversized files 602ms
+ ✓ tests/import-wizard/import-wizard.r1-functional.test.ts > import wizard R1 analysis and mapping > 分析、手工对应、校验 / analysis, manual mapping, validation 469ms
+ ✓ tests/import-wizard/import-wizard.r1-functional.test.ts > import wizard R1 analysis and mapping > Excel 导入与“导出再导入” / Excel imports and export → import round trips 467ms
+ ✓ tests/import-wizard/import-wizard.r1-functional.test.ts > import wizard R1 updates > 更新已有记录 / updating existing records 418ms
+ ✓ tests/import-wizard/import-wizard.r1-functional.test.ts > import wizard R1 history and undo > 导入记录、撤销、重复撤销、超期、权限、有商机的客户 / history, undo, repeat, expiry, permission, accounts with deals 558ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  11:45:18
+   Duration  5.38s (tests 80%, import 15%, transform 5%)
+

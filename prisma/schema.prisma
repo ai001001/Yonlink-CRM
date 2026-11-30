@@ -95,6 +95,7 @@ model Organization {
   sharingRules         SharingRule[]
   pipelines            Pipeline[]
   dashboards           Dashboard[]
+  importBatches        ImportBatch[]
   productStocks        ProductStock[]
   cadenceEnrollments   CadenceEnrollment[]
   territoryMembers     TerritoryMember[]
@@ -141,6 +142,7 @@ model User {
   mfaRecoveryCodes     MfaRecoveryCode[]
   loginChallenges      LoginChallenge[]
   dashboards           Dashboard[]           @relation("DashboardOwner")
+  importBatches        ImportBatch[]         @relation("ImportBatchUser")
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
   isDemo               Boolean                 @default(false) @map("is_demo")
@@ -2768,4 +2770,43 @@ model Dashboard {
   @@index([organizationId, ownerId])
   @@index([organizationId, shared])
   @@map("dashboards")
+}
+
+/// 导入记录：每次正式导入一批（对象、文件名、各项数量、重复处理方式），可在 7 天内撤销新建的记录（放入回收站）
+/// Import batch: one per committed import (entity, file name, counts, duplicate policy); created records can be undone within 7 days (into the recycle bin)
+model ImportBatch {
+  id              String              @id @default(uuid()) @db.Uuid
+  organizationId  String              @map("organization_id") @db.Uuid
+  userId          String              @map("user_id") @db.Uuid
+  /// leads 或 accounts / leads or accounts
+  entity          String              @db.VarChar(20)
+  fileName        String?             @map("file_name") @db.VarChar(200)
+  duplicatePolicy String              @map("duplicate_policy") @db.VarChar(10)
+  total           Int
+  created         Int
+  updated         Int
+  skipped         Int
+  failed          Int
+  undoneAt        DateTime?           @map("undone_at") @db.Timestamptz(6)
+  undoneCount     Int?                @map("undone_count")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user            User                @relation("ImportBatchUser", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  records         ImportBatchRecord[]
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("import_batches")
+}
+
+/// 导入批次中新建或更新的记录 / records created or updated by an import batch
+model ImportBatchRecord {
+  id       String      @id @default(uuid()) @db.Uuid
+  batchId  String      @map("batch_id") @db.Uuid
+  recordId String      @map("record_id") @db.Uuid
+  /// CREATED 或 UPDATED / CREATED or UPDATED
+  action   String      @db.VarChar(10)
+  batch    ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId])
+  @@map("import_batch_records")
 }

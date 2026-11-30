@@ -174,7 +174,8 @@ describe('import/export R2 security & limits', () => {
   it('导入审计只记数量，不含文件原文 / import audit stores counts only', async () => {
     await imp(leadImport.POST, admin, { csv: '姓名,邮箱,备注\n秘密客户,secret.person@example.com,私密备注内容', dryRun: false });
     const summary = await prisma.auditLog.findFirstOrThrow({ where: { action: 'lead.import' } });
-    expect(summary.changes).toEqual({ total: 1, created: 1, duplicates: 0, errors: 0, duplicatePolicy: 'skip' });
+    // 导入向导（#74）起另记更新数与导入记录 ID / since the import wizard (#74) the update count and the batch id are recorded too
+    expect(summary.changes).toEqual({ total: 1, created: 1, duplicates: 0, errors: 0, duplicatePolicy: 'skip', updated: 0, batchId: expect.any(String) });
     const dump = JSON.stringify(await prisma.auditLog.findMany());
     expect(dump).not.toContain('secret.person@example.com');
     expect(dump).not.toContain('私密备注内容');
