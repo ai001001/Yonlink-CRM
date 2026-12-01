@@ -87,7 +87,8 @@ describe('account and ticket workflows R2', () => {
   it('演示规则：客户新建建拜访任务；工单升为紧急通知经理 / demo rules', async () => {
     await seedDemo({ reset: true });
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
-    expect((await prisma.workflowRule.findMany({ where: { organizationId: org.id } })).map((r) => r.name).sort()).toEqual(DEMO_WORKFLOWS.map((w) => w.name).sort());
+    // 自定义模块的演示规则见 module-workflows 测试 / the custom module demo rule is covered by the module-workflows tests
+    expect((await prisma.workflowRule.findMany({ where: { organizationId: org.id, entity: { not: 'CUSTOM' } } })).map((r) => r.name).sort()).toEqual(DEMO_WORKFLOWS.map((w) => w.name).sort());
     const admin = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@demo.yonlink.test' } });
     const manager = await prisma.user.findUniqueOrThrow({ where: { email: 'manager@demo.yonlink.test' } });
     const token = randomBytes(32).toString('base64url');

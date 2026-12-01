@@ -916,6 +916,8 @@ model Notification {
   ticketId       String?          @map("ticket_id") @db.Uuid
   /// 低库存提醒的产品 / product of a low-stock alert
   productId      String?          @map("product_id") @db.Uuid
+  /// 自定义模块记录（工作流通知）/ custom module record (workflow notifications)
+  customRecordId String?          @map("custom_record_id") @db.Uuid
   title          String           @db.VarChar(200)
   dueAt          DateTime?        @map("due_at") @db.Timestamptz(6)
   dedupKey       String?          @map("dedup_key") @db.VarChar(100)
@@ -930,6 +932,7 @@ model Notification {
   activity       Activity?        @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade)
   ticket         Ticket?          @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Cascade)
   product        Product?         @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Cascade)
+  customRecord   CustomRecord?    @relation(fields: [organizationId, customRecordId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([userId, dedupKey])
   @@index([organizationId, userId, createdAt(sort: Desc)])
@@ -1848,6 +1851,8 @@ enum WorkflowEntity {
   ACCOUNT
   /// 服务工单（只用于工作流规则）/ service ticket (workflow rules only)
   TICKET
+  /// 自定义模块（只用于工作流规则，规则须指定模块）/ custom module (workflow rules only; the rule names the module)
+  CUSTOM
 
   @@map("workflow_entity")
 }
@@ -1880,6 +1885,8 @@ model WorkflowRule {
   organizationId String                @map("organization_id") @db.Uuid
   name           String                @db.VarChar(100)
   entity         WorkflowEntity
+  /// 自定义模块（对象为 CUSTOM 时）/ the custom module (when the entity is CUSTOM)
+  moduleId       String?               @map("module_id") @db.Uuid
   trigger        WorkflowTrigger
   /// 字段变化触发时的字段 / the field for FIELD_CHANGE
   triggerField   String?               @map("trigger_field") @db.VarChar(30)
@@ -1897,6 +1904,7 @@ model WorkflowRule {
   updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy      User?                 @relation("WorkflowCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  module         CustomModule?         @relation(fields: [organizationId, moduleId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([organizationId, id])
   @@index([organizationId, entity, isActive])
@@ -2490,6 +2498,7 @@ model CustomModule {
   fields         CustomModuleField[]
   records        CustomRecord[]
   reports        CustomReport[]
+  workflows      WorkflowRule[]
 
   @@unique([organizationId, id])
   @@index([organizationId, position])
@@ -2538,7 +2547,9 @@ model CustomRecord {
   owner          User?        @relation("CustomRecordOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
   createdBy      User?        @relation("CustomRecordCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
   account        Account?     @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: SetNull, onUpdate: NoAction)
+  notifications  Notification[]
 
+  @@unique([organizationId, id])
   @@index([organizationId, moduleId, createdAt(sort: Desc)])
   @@index([organizationId, accountId])
   @@index([organizationId, ownerId])

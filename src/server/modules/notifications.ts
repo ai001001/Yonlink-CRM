@@ -65,6 +65,8 @@ const select = {
   activityId: true,
   ticketId: true,
   productId: true,
+  // 模块记录通知需要模块 ID 才能打开记录 / custom record notifications need the module id to open the record
+  customRecord: { select: { id: true, moduleId: true } },
   actor: { select: { id: true, name: true } },
 } satisfies Prisma.NotificationSelect;
 

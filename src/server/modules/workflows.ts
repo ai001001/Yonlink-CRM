@@ -31,6 +31,19 @@
  * Actions: field update (account industry; ticket status among open/in progress/waiting and priority), assign owner,
  * create task (a ticket's task links to its account), notify, webhook; tags for accounts only. Fired by account and
  * ticket create and edit.
+ *
+ * 自定义模块（#75b）：规则指定一个模块（之后不可改）。条件可用名称、负责人、关联客户与模块中启用的字段（文本类、数字、日期、
+ * 下拉、复选框）；字段变化可用负责人、关联客户与模块字段；相对日期可用创建日与模块的日期字段；不支持无跟进。动作：更新字段
+ * （模块的下拉与复选框字段）、指派负责人、创建任务（有关联客户时关联该客户）、通知（指向模块记录）、Webhook（不含文本类
+ * 字段）；不支持加标签。规则引用的字段停用或删除后，条件不成立或该动作跳过。模块停用后规则不再执行。触发来源为模块记录的
+ * 新建与编辑。
+ * Custom modules (#75b): a rule names one module (fixed afterwards). Conditions use the name, owner, related account
+ * and the module's active fields (text-like, number, date, picklist, checkbox); field changes use owner, account and
+ * module fields; relative dates use creation and the module's date fields; no inactivity. Actions: field update (the
+ * module's picklist and checkbox fields), assign owner, create task (linked to the related account when present),
+ * notify (pointing at the record), webhook (text-like fields excluded); no tags. A field referenced by a rule that is
+ * later deactivated or deleted makes its condition fail or its action skip. Rules stop once the module is inactive.
+ * Fired by custom record create and edit.
  */
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
@@ -105,6 +118,12 @@ export const CONDITION_FIELDS: Record<WorkflowEntity, Record<string, FieldDef>> 
     ownerId: { type: 'id' },
     accountId: { type: 'id' },
   },
+  // 自定义模块的基础字段；模块字段见 moduleCatalog / base fields of custom modules; module fields come from moduleCatalog
+  CUSTOM: {
+    name: { type: 'text' },
+    ownerId: { type: 'id' },
+    accountId: { type: 'id' },
+  },
 };
 
 /** 可作为“指定字段变化”触发的字段 / fields usable for FIELD_CHANGE */
@@ -113,10 +132,11 @@ export const TRIGGER_FIELDS: Record<WorkflowEntity, readonly string[]> = {
   DEAL: ['stage', 'amount', 'currency', 'ownerId', 'expectedCloseDate'],
   ACCOUNT: ['industry', 'ownerId', 'territoryId'],
   TICKET: ['status', 'priority', 'ownerId'],
+  CUSTOM: ['ownerId', 'accountId'],
 };
 
 /** 可作为“相对日期”触发的日期字段 / date fields usable for DATE_RELATIVE */
-export const DATE_FIELDS: Record<WorkflowEntity, readonly string[]> = { LEAD: ['createdAt'], DEAL: ['expectedCloseDate', 'createdAt'], ACCOUNT: ['createdAt'], TICKET: ['dueAt', 'createdAt'] };
+export const DATE_FIELDS: Record<WorkflowEntity, readonly string[]> = { LEAD: ['createdAt'], DEAL: ['expectedCloseDate', 'createdAt'], ACCOUNT: ['createdAt'], TICKET: ['dueAt', 'createdAt'], CUSTOM: ['createdAt'] };
 
 /** 编辑时比较的字段 / fields compared for "edit" */
 const TRACKED: Record<WorkflowEntity, readonly string[]> = {
@@ -124,6 +144,8 @@ const TRACKED: Record<WorkflowEntity, readonly string[]> = {
   DEAL: ['name', 'accountId', 'amount', 'currency', 'stage', 'expectedCloseDate', 'description', 'ownerId', 'campaignId'],
   ACCOUNT: ['name', 'industry', 'phone', 'website', 'address', 'description', 'ownerId', 'territoryId'],
   TICKET: ['subject', 'description', 'status', 'priority', 'type', 'ownerId', 'dueAt', 'accountId', 'contactId', 'resolution'],
+  // 另比较全部模块字段（见 fires）/ module fields are compared too (see fires)
+  CUSTOM: ['name', 'ownerId', 'accountId'],
 };
 
 /** 可由动作更新的字段与取值 / fields an action may update, with allowed values */
@@ -133,7 +155,69 @@ export const UPDATE_FIELDS: Record<WorkflowEntity, Record<string, readonly strin
   ACCOUNT: { industry: INDUSTRIES },
   // 已解决、已关闭需要处理结果，不能由工作流设置 / resolved and closed need a resolution, so workflows cannot set them
   TICKET: { status: [TicketStatus.OPEN, TicketStatus.IN_PROGRESS, TicketStatus.WAITING_CUSTOMER], priority: Object.values(TicketPriority) },
+  // 模块的下拉与复选框字段见 moduleCatalog / the module's picklist and checkbox fields come from moduleCatalog
+  CUSTOM: {},
 };
+
+/** 自定义模块字段在规则中的前缀 / prefix of custom module fields in rules */
+export const CUSTOM_PREFIX = 'custom.';
+/** 复选框的取值 / checkbox values */
+const CHECKBOX_VALUES = ['true', 'false'] as const;
+
+/** 规则可用的字段目录 / the field catalogue a rule may use */
+export interface WorkflowCatalog {
+  conditions: Record<string, FieldDef>;
+  triggers: readonly string[];
+  dates: readonly string[];
+  updates: Record<string, readonly string[]>;
+  /** Webhook 负载可含的模块字段（不含文本类）/ module fields allowed in webhook payloads (no text-like fields) */
+  webhook: readonly string[];
+}
+
+/** 内置对象的目录 / the catalogue of a built-in entity */
+const builtinCatalog = (entity: WorkflowEntity): WorkflowCatalog => ({ conditions: CONDITION_FIELDS[entity], triggers: TRIGGER_FIELDS[entity], dates: DATE_FIELDS[entity], updates: UPDATE_FIELDS[entity], webhook: [] });
+
+/**
+ * 自定义模块的目录：基础字段加模块中启用的字段（按类型映射）；模块不存在或已停用时为 null。
+ * A custom module's catalogue: base fields plus its active fields (mapped by type); null for an unknown or inactive
+ * module.
+ */
+export async function moduleCatalog(db: Prisma.TransactionClient | typeof prisma, organizationId: string, moduleId: string): Promise<WorkflowCatalog | null> {
+  const mod = await db.customModule.findFirst({ where: { id: moduleId, organizationId, isActive: true }, select: { fields: { where: { isActive: true }, orderBy: { position: 'asc' }, select: { key: true, type: true, options: true } } } });
+  if (!mod) return null;
+  const conditions: Record<string, FieldDef> = { ...CONDITION_FIELDS.CUSTOM };
+  const triggers: string[] = [...TRIGGER_FIELDS.CUSTOM];
+  const dates: string[] = [...DATE_FIELDS.CUSTOM];
+  const updates: Record<string, readonly string[]> = {};
+  const webhook: string[] = [];
+  for (const f of mod.fields) {
+    const key = CUSTOM_PREFIX + f.key;
+    triggers.push(key);
+    if (f.type === 'NUMBER') conditions[key] = { type: 'number' };
+    else if (f.type === 'DATE') {
+      conditions[key] = { type: 'date' };
+      dates.push(key);
+    } else if (f.type === 'PICKLIST') {
+      const values = (f.options as string[]) ?? [];
+      conditions[key] = { type: 'enum', values };
+      updates[key] = values;
+    } else if (f.type === 'CHECKBOX') {
+      conditions[key] = { type: 'enum', values: CHECKBOX_VALUES };
+      updates[key] = CHECKBOX_VALUES;
+    } else conditions[key] = { type: 'text' };
+    if (f.type === 'NUMBER' || f.type === 'DATE' || f.type === 'PICKLIST' || f.type === 'CHECKBOX') webhook.push(key);
+  }
+  return { conditions, triggers, dates, updates, webhook };
+}
+
+/**
+ * 把模块记录的字段值展开为 custom.<键>（工作流事件与条件使用）。
+ * Flatten a custom record's values into custom.<key> entries (for workflow events and conditions).
+ */
+export function flattenCustomRecord<R extends { values: Prisma.JsonValue }>(r: R): R & Record<string, unknown> {
+  const values = (r.values ?? {}) as Record<string, unknown>;
+  return { ...r, ...Object.fromEntries(Object.entries(values).map(([k, v]) => [CUSTOM_PREFIX + k, v])) };
+}
 
 /** 可设为自定义选项的更新字段 / update fields that accept custom options */
 const EXTENSIBLE_UPDATES = new Set(['source', 'industry']);
@@ -166,14 +250,17 @@ const TARGET: Record<WorkflowEntity, (r: Record<string, unknown> & { id: string 
   DEAL: (r) => ({ dealId: r.id }),
   ACCOUNT: (r) => ({ accountId: r.id }),
   TICKET: (r) => ({ ticketId: r.id }),
+  CUSTOM: (r) => ({ customRecordId: r.id }),
 };
 /** 任务关联的记录（跟进没有工单字段，工单的任务关联其客户）/ what a task links to (activities have no ticket link, so a ticket's task links to its account) */
 const TASK_TARGET: Record<WorkflowEntity, (r: Record<string, unknown> & { id: string }) => Record<string, string>> = {
   ...TARGET,
   TICKET: (r) => ({ accountId: String(r.accountId) }),
+  // 跟进没有模块记录字段：有关联客户时关联客户 / activities have no custom record link: link the related account when present
+  CUSTOM: (r): Record<string, string> => (r.accountId ? { accountId: String(r.accountId) } : {}),
 };
 /** 审计对象类型 / audit entity type */
-const AUDIT_ENTITY = { LEAD: 'lead', DEAL: 'deal', ACCOUNT: 'account', TICKET: 'ticket' } as const satisfies Record<WorkflowEntity, string>;
+const AUDIT_ENTITY = { LEAD: 'lead', DEAL: 'deal', ACCOUNT: 'account', TICKET: 'ticket', CUSTOM: 'customrecord' } as const satisfies Record<WorkflowEntity, string>;
 
 /** 更新触发记录的字段（工单改回未完成状态时清除解决时间）/ update the record (a ticket back to an open status clears its resolved time) */
 function updateRecord(tx: Prisma.TransactionClient, entity: WorkflowEntity, id: string, data: Record<string, unknown>) {
@@ -186,6 +273,19 @@ function updateRecord(tx: Prisma.TransactionClient, entity: WorkflowEntity, id: 
       return tx.account.update({ where: { id }, data });
     case WorkflowEntity.TICKET:
       return tx.ticket.update({ where: { id }, data: 'status' in data ? { ...data, resolvedAt: null } : data });
+    case WorkflowEntity.CUSTOM: {
+      // 模块字段写入 values（复选框存为布尔），其余为普通列；原子合并，不覆盖其他字段 / module fields merge into values atomically
+      const plain = Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith(CUSTOM_PREFIX)));
+      const custom = Object.fromEntries(
+        Object.entries(data)
+          .filter(([k]) => k.startsWith(CUSTOM_PREFIX))
+          .map(([k, v]) => [k.slice(CUSTOM_PREFIX.length), v === 'true' ? true : v === 'false' ? false : v]),
+      );
+      return (async () => {
+        if (Object.keys(custom).length) await tx.$executeRaw`UPDATE custom_records SET "values" = "values" || ${JSON.stringify(custom)}::jsonb, updated_at = now() WHERE id = ${id}::uuid`;
+        if (Object.keys(plain).length) await tx.customRecord.update({ where: { id }, data: plain });
+      })();
+    }
   }
 }
 
@@ -214,6 +314,8 @@ export type Action = z.infer<typeof actionSchema>;
 const ruleFields = {
   name: requiredText(100),
   entity: z.enum(WorkflowEntity),
+  /** 自定义模块（对象为 CUSTOM 时必填）/ the custom module (required for CUSTOM) */
+  moduleId: z.uuid().nullish().transform((v) => v ?? null),
   trigger: z.enum(WorkflowTrigger),
   triggerField: z.string().max(30).nullish().transform((v) => v ?? null),
   triggerDays: z.number().int().min(-365).max(365).nullish().transform((v) => v ?? null),
@@ -247,12 +349,49 @@ export function checkCondition(fields: Record<string, FieldDef>, c: Condition, r
  * 按对象校验触发字段、条件与动作（字段、比较方式与取值必须属于该对象的固定集合）。
  * Validate trigger field, conditions and actions per entity (fields, operators and values from fixed sets).
  */
-function checkRule(v: { entity: WorkflowEntity; trigger: WorkflowTrigger; triggerField: string | null; triggerDays: number | null; conditions: Condition[]; actions: Action[] }, ctx: z.RefinementCtx) {
+type RuleShape = { entity: WorkflowEntity; moduleId: string | null; trigger: WorkflowTrigger; triggerField: string | null; triggerDays: number | null; conditions: Condition[]; actions: Action[] };
+
+function checkRule(v: RuleShape, ctx: z.RefinementCtx) {
   const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
+  if (v.entity === WorkflowEntity.CUSTOM) {
+    // 模块字段在服务中按模块复核（见 assertModuleRule）/ module fields are re-checked per module in the service (see assertModuleRule)
+    if (!v.moduleId) issue(['moduleId'], 'required');
+    checkStatic(v, issue);
+    return;
+  }
+  if (v.moduleId) issue(['moduleId'], 'not_allowed');
+  checkRuleWith(v, builtinCatalog(v.entity), issue);
+}
+
+/**
+ * 与字段无关的规则限制：天数；工单与自定义模块不能用无跟进；工单与自定义模块没有标签。
+ * Field-independent limits: days; no inactivity for tickets and custom modules; no tags for tickets and custom modules.
+ */
+function checkStatic(v: RuleShape, issue: (path: (string | number)[], message: string) => void): void {
+  if ((v.trigger === WorkflowTrigger.FIELD_CHANGE || v.trigger === WorkflowTrigger.DATE_RELATIVE) && !v.triggerField) issue(['triggerField'], 'invalid_field');
+  if (v.trigger !== WorkflowTrigger.FIELD_CHANGE && v.trigger !== WorkflowTrigger.DATE_RELATIVE && v.triggerField) issue(['triggerField'], 'not_allowed');
+  if (v.trigger === WorkflowTrigger.DATE_RELATIVE) {
+    if (v.triggerDays === null) issue(['triggerDays'], 'required');
+  } else if (v.trigger === WorkflowTrigger.INACTIVITY) {
+    if (v.triggerDays === null || v.triggerDays < 1) issue(['triggerDays'], 'invalid_days');
+  } else if (v.triggerDays !== null) issue(['triggerDays'], 'not_allowed');
+  const noActivities = v.entity === WorkflowEntity.TICKET || v.entity === WorkflowEntity.CUSTOM;
+  if (noActivities && v.trigger === WorkflowTrigger.INACTIVITY) issue(['trigger'], 'not_allowed');
+  v.actions.forEach((a, i) => {
+    if (a.type === 'ADD_TAG' && noActivities) issue(['actions', i, 'type'], 'not_allowed');
+  });
+}
+
+/**
+ * 按字段目录校验触发字段、条件与更新动作（内置对象在请求校验时，自定义模块在服务中按模块执行）。
+ * Validate trigger field, conditions and update actions against a catalogue (built-ins during request validation,
+ * custom modules in the service per module).
+ */
+function checkRuleWith(v: RuleShape, cat: WorkflowCatalog, issue: (path: (string | number)[], message: string) => void): void {
   if (v.trigger === WorkflowTrigger.FIELD_CHANGE) {
-    if (!v.triggerField || !TRIGGER_FIELDS[v.entity].includes(v.triggerField)) issue(['triggerField'], 'invalid_field');
+    if (!v.triggerField || !cat.triggers.includes(v.triggerField)) issue(['triggerField'], 'invalid_field');
   } else if (v.trigger === WorkflowTrigger.DATE_RELATIVE) {
-    if (!v.triggerField || !DATE_FIELDS[v.entity].includes(v.triggerField)) issue(['triggerField'], 'invalid_field');
+    if (!v.triggerField || !cat.dates.includes(v.triggerField)) issue(['triggerField'], 'invalid_field');
   } else if (v.triggerField) issue(['triggerField'], 'not_allowed');
   // 天数：相对日期必填（−365–365），无跟进必填（1–365），其他不能填 / days: required for relative dates and inactivity only
   if (v.trigger === WorkflowTrigger.DATE_RELATIVE) {
@@ -262,14 +401,28 @@ function checkRule(v: { entity: WorkflowEntity; trigger: WorkflowTrigger; trigge
   } else if (v.triggerDays !== null) issue(['triggerDays'], 'not_allowed');
   // 服务工单没有跟进记录：不能用“无跟进”；工单没有标签 / tickets have no activities (no inactivity) and no tags
   if (v.entity === WorkflowEntity.TICKET && v.trigger === WorkflowTrigger.INACTIVITY) issue(['trigger'], 'not_allowed');
-  v.conditions.forEach((c, i) => checkCondition(CONDITION_FIELDS[v.entity], c, (field, message) => issue(['conditions', i, field], message)));
+  v.conditions.forEach((c, i) => checkCondition(cat.conditions, c, (field, message) => issue(['conditions', i, field], message)));
   v.actions.forEach((a, i) => {
     if (a.type === 'UPDATE_FIELD') {
-      if (!UPDATE_FIELDS[v.entity][a.field]) issue(['actions', i, 'field'], 'invalid_field');
-      else if (!allowedUpdateValue(v.entity, a.field, a.value)) issue(['actions', i, 'value'], 'invalid_value');
+      if (!cat.updates[a.field]) issue(['actions', i, 'field'], 'invalid_field');
+      else if (v.entity === WorkflowEntity.CUSTOM ? !cat.updates[a.field]!.includes(a.value) : !allowedUpdateValue(v.entity, a.field, a.value)) issue(['actions', i, 'value'], 'invalid_value');
     }
     if (a.type === 'ADD_TAG' && v.entity === WorkflowEntity.TICKET) issue(['actions', i, 'type'], 'not_allowed');
   });
+}
+
+/**
+ * 自定义模块规则：模块须为本组织启用的模块，并按模块字段复核触发字段、条件与更新动作。
+ * Custom module rules: the module must be an active module of the organization; trigger field, conditions and update
+ * actions are re-checked against its fields.
+ * @throws ApiError 404 模块不存在或已停用 / unknown or inactive module；400 字段错误 / field errors
+ */
+async function assertModuleRule(ctx: AuthContext, v: RuleShape): Promise<void> {
+  const cat = await moduleCatalog(prisma, ctx.organizationId, v.moduleId!);
+  if (!cat) throw new ApiError(404, 'NOT_FOUND', 'Unknown or inactive module', { moduleId: ['not_found'] });
+  const errors: Record<string, string[]> = {};
+  checkRuleWith(v, cat, (path, message) => void (errors[path.join('.')] ??= []).push(message));
+  if (Object.keys(errors).length) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid workflow rule', errors);
 }
 
 /** 新建规则 / create a rule */
@@ -279,6 +432,7 @@ export const workflowUpdateSchema = z
   .strictObject({
     name: requiredText(100),
     entity: z.enum(WorkflowEntity),
+    moduleId: z.uuid().nullable(),
     trigger: z.enum(WorkflowTrigger),
     triggerField: z.string().max(30).nullable(),
     triggerDays: z.number().int().min(-365).max(365).nullable(),
@@ -293,11 +447,12 @@ export const workflowUpdateSchema = z
       ctx.addIssue({ code: 'custom', path: ['entity'], message: 'entity_trigger_actions_required' });
       return;
     }
-    checkRule({ entity: v.entity, trigger: v.trigger, triggerField: v.triggerField ?? null, triggerDays: v.triggerDays ?? null, conditions: v.conditions ?? [], actions: v.actions }, ctx);
+    checkRule({ entity: v.entity, moduleId: v.moduleId ?? null, trigger: v.trigger, triggerField: v.triggerField ?? null, triggerDays: v.triggerDays ?? null, conditions: v.conditions ?? [], actions: v.actions }, ctx);
   });
 /** 列表查询 / list query */
 export const workflowListSchema = z.strictObject({
   entity: z.enum(WorkflowEntity).optional(),
+  moduleId: z.uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -306,6 +461,8 @@ const select = {
   id: true,
   name: true,
   entity: true,
+  moduleId: true,
+  module: { select: { id: true, name: true } },
   trigger: true,
   triggerField: true,
   triggerDays: true,
@@ -320,9 +477,10 @@ const select = {
 } satisfies Prisma.WorkflowRuleSelect;
 
 /** 审计快照 / audit snapshot */
-const snap = (r: { name: string; entity: string; trigger: string; triggerField: string | null; triggerDays: number | null; conditions: unknown; actions: unknown; isActive: boolean }) => ({
+const snap = (r: { name: string; entity: string; moduleId: string | null; trigger: string; triggerField: string | null; triggerDays: number | null; conditions: unknown; actions: unknown; isActive: boolean }) => ({
   name: r.name,
   entity: r.entity,
+  moduleId: r.moduleId,
   trigger: r.trigger,
   triggerField: r.triggerField,
   triggerDays: r.triggerDays,
@@ -369,7 +527,7 @@ async function checkRefs(ctx: AuthContext, actions: Action[]): Promise<void> {
  * List rules (optionally by entity, newest first).
  */
 export async function listWorkflows(ctx: AuthContext, query: z.infer<typeof workflowListSchema>): Promise<Page<unknown>> {
-  const where: Prisma.WorkflowRuleWhereInput = { organizationId: ctx.organizationId, entity: query.entity };
+  const where: Prisma.WorkflowRuleWhereInput = { organizationId: ctx.organizationId, entity: query.entity, moduleId: query.moduleId };
   const [items, total] = await prisma.$transaction([
     prisma.workflowRule.findMany({ where, select, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
     prisma.workflowRule.count({ where }),
@@ -383,6 +541,7 @@ export async function listWorkflows(ctx: AuthContext, query: z.infer<typeof work
  */
 export async function createWorkflow(ctx: AuthContext, input: z.infer<typeof workflowCreateSchema>) {
   requirePermission(ctx, 'workflow.manage');
+  if (input.entity === WorkflowEntity.CUSTOM) await assertModuleRule(ctx, input);
   await checkRefs(ctx, input.actions);
   await assertKnownOptions(ctx.organizationId, optionRefs(input.conditions, input.actions));
   try {
@@ -409,11 +568,15 @@ export async function updateWorkflow(ctx: AuthContext, id: string, input: z.infe
   requirePermission(ctx, 'workflow.manage');
   const current = await prisma.workflowRule.findFirst({ where: { id, organizationId: ctx.organizationId }, select });
   if (!current) throw notFound();
-  if (input.entity && input.entity !== current.entity) throw new ApiError(400, 'VALIDATION_ERROR', 'Entity cannot change', { entity: ['immutable'] });
+  if (input.entity && (input.entity !== current.entity || (input.moduleId ?? null) !== current.moduleId)) throw new ApiError(400, 'VALIDATION_ERROR', 'Entity cannot change', { entity: ['immutable'] });
+  if (input.entity === WorkflowEntity.CUSTOM && input.trigger && input.actions) {
+    await assertModuleRule(ctx, { entity: input.entity, moduleId: current.moduleId, trigger: input.trigger, triggerField: input.triggerField ?? null, triggerDays: input.triggerDays ?? null, conditions: input.conditions ?? [], actions: input.actions });
+  }
   if (input.actions) await checkRefs(ctx, input.actions);
   await assertKnownOptions(ctx.organizationId, optionRefs(input.conditions, input.actions));
-  const { entity: _entity, ...data } = input;
+  const { entity: _entity, moduleId: _moduleId, ...data } = input;
   void _entity;
+  void _moduleId;
   try {
     return await prisma.$transaction(async (tx) => {
       const rule = await tx.workflowRule.update({ where: { id }, data: { ...data, triggerField: input.trigger ? (input.triggerField ?? null) : undefined, triggerDays: input.trigger ? (input.triggerDays ?? null) : undefined }, select });
@@ -465,6 +628,8 @@ const WEBHOOK_FIELDS = {
   DEAL: ['stage', 'amount', 'currency', 'expectedCloseDate', 'ownerId', 'accountId', 'campaignId', 'score'],
   ACCOUNT: ['industry', 'ownerId', 'territoryId', 'score'],
   TICKET: ['ticketNumber', 'status', 'priority', 'type', 'channel', 'ownerId', 'accountId', 'dueAt'],
+  // 另含模块的非文本字段（见 WorkflowCatalog.webhook）/ plus the module's non-text fields (see WorkflowCatalog.webhook)
+  CUSTOM: ['moduleId', 'ownerId', 'accountId'],
 } as const satisfies Record<WorkflowEntity, readonly string[]>;
 
 /** 比较用的值（Decimal、日期转字符串）/ comparable value (Decimal and dates as strings) */
@@ -479,7 +644,7 @@ function norm(v: unknown): string | null {
  * 单个条件是否成立（按写入后的值）。
  * Whether one condition holds on the written values.
  */
-export function conditionHolds(entity: WorkflowEntity, c: Condition, record: Record<string, unknown>): boolean {
+export function conditionHolds(entity: Exclude<WorkflowEntity, 'CUSTOM'>, c: Condition, record: Record<string, unknown>): boolean {
   return evaluate(CONDITION_FIELDS[entity][c.field], c, record[c.field]);
 }
 
@@ -516,6 +681,13 @@ export function evaluate(def: FieldDef | undefined, c: Condition, raw: unknown):
   return actual === value;
 }
 
+/** 编辑时比较的字段（自定义模块另含前后出现过的全部模块字段）/ fields compared on edit (custom modules add every module field present before or after) */
+function tracked(entity: WorkflowEntity, ev: WorkflowEvent): readonly string[] {
+  if (entity !== WorkflowEntity.CUSTOM) return TRACKED[entity];
+  const keys = new Set([...Object.keys(ev.before ?? {}), ...Object.keys(ev.after)].filter((k) => k.startsWith(CUSTOM_PREFIX)));
+  return [...TRACKED.CUSTOM, ...keys];
+}
+
 /** 规则是否被本次事件触发 / whether the event fires a rule */
 function fires(rule: { entity: WorkflowEntity; trigger: WorkflowTrigger; triggerField: string | null }, ev: WorkflowEvent): boolean {
   const created = ev.before === null;
@@ -524,9 +696,9 @@ function fires(rule: { entity: WorkflowEntity; trigger: WorkflowTrigger; trigger
     case WorkflowTrigger.CREATE:
       return created;
     case WorkflowTrigger.UPDATE:
-      return TRACKED[rule.entity].some(changed);
+      return tracked(rule.entity, ev).some(changed);
     case WorkflowTrigger.CREATE_OR_UPDATE:
-      return created || TRACKED[rule.entity].some(changed);
+      return created || tracked(rule.entity, ev).some(changed);
     case WorkflowTrigger.FIELD_CHANGE:
       return !!rule.triggerField && changed(rule.triggerField);
     // 定时触发只由定时任务执行 / scheduled triggers run only from the scheduler
@@ -550,7 +722,8 @@ async function activeUser(tx: Prisma.TransactionClient, organizationId: string, 
  */
 export async function runWorkflows(tx: Prisma.TransactionClient, ev: WorkflowEvent): Promise<number> {
   const org = ev.after.organizationId;
-  const rules = await tx.workflowRule.findMany({ where: { organizationId: org, entity: ev.entity, isActive: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+  const moduleId = ev.entity === WorkflowEntity.CUSTOM ? String(ev.after.moduleId) : undefined;
+  const rules = await tx.workflowRule.findMany({ where: { organizationId: org, entity: ev.entity, moduleId, isActive: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
   if (!rules.length) return 0;
   const record: Record<string, unknown> & { id: string; name: string; ownerId: string | null } = { ...ev.after };
   let ran = 0;
@@ -568,7 +741,7 @@ export async function runWorkflows(tx: Prisma.TransactionClient, ev: WorkflowEve
  */
 export async function executeRule(
   tx: Prisma.TransactionClient,
-  rule: { id: string; name: string; conditions: Prisma.JsonValue; actions: Prisma.JsonValue },
+  rule: { id: string; name: string; moduleId?: string | null; conditions: Prisma.JsonValue; actions: Prisma.JsonValue },
   ev: WorkflowEvent,
   record: Record<string, unknown> & { id: string; name: string; ownerId: string | null },
 ): Promise<boolean> {
@@ -578,7 +751,10 @@ export async function executeRule(
   const conditions = z.array(conditionSchema).safeParse(rule.conditions);
   const actions = z.array(actionSchema).safeParse(rule.actions);
   if (!conditions.success || !actions.success) return false; // 防御：保存时已校验 / defensive; validated on save
-  if (!conditions.data.every((c) => conditionHolds(ev.entity, c, record))) return false;
+  // 自定义模块按当前启用的字段判断；模块已停用时不执行 / custom modules use their currently active fields; inactive modules do not run
+  const cat = ev.entity === WorkflowEntity.CUSTOM ? await moduleCatalog(tx, org, String(rule.moduleId ?? record.moduleId)) : builtinCatalog(ev.entity);
+  if (!cat) return false;
+  if (!conditions.data.every((c) => evaluate(cat.conditions[c.field], c, record[c.field]))) return false;
   const done: string[] = [];
   const skipped: string[] = [];
   for (const a of actions.data) {
@@ -601,13 +777,18 @@ export async function executeRule(
             break;
           }
         }
+        // 模块字段已停用或删除、或选项已移除时跳过 / skip a module field that is gone or an option that was removed
+        if (ev.entity === WorkflowEntity.CUSTOM && !cat.updates[a.field]?.includes(a.value)) {
+          skipped.push(`UPDATE_FIELD ${a.field}: field_inactive`);
+          break;
+        }
         const before = norm(record[a.field]);
         if (before === a.value) {
           done.push(`UPDATE_FIELD ${a.field}=${a.value} (unchanged)`);
           break;
         }
         await updateRecord(tx, ev.entity, record.id, { [a.field]: a.value });
-        record[a.field] = a.value;
+        record[a.field] = ev.entity === WorkflowEntity.CUSTOM && cat.updates[a.field] === CHECKBOX_VALUES ? a.value === 'true' : a.value;
         await audit(tx, { organizationId: org, actorId: ev.actorId, action: `${auditEntity}.update`, entityType: auditEntity, entityId: record.id, changes: { fields: { [a.field]: [before, a.value] }, workflow: rule.name }, meta: ev.meta });
         done.push(`UPDATE_FIELD ${a.field}=${a.value}`);
         break;
@@ -655,7 +836,7 @@ export async function executeRule(
       }
       case 'WEBHOOK': {
         // 负载只含业务状态字段，不含邮箱、电话等个人信息 / business fields only, no emails or phone numbers
-        const fields: readonly string[] = WEBHOOK_FIELDS[ev.entity];
+        const fields: readonly string[] = [...WEBHOOK_FIELDS[ev.entity], ...cat.webhook];
         const data = {
           rule: rule.name,
           entity: ev.entity,

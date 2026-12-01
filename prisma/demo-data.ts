@@ -1751,6 +1751,19 @@ export const DEMO_MODULE_REPORT = {
 };
 
 /**
+ * 演示自定义模块工作流（演示数据）：【演示】合同新建时，合同金额不低于 30 万则通知负责人安排法务审核；字段按名称引用。
+ * Demo custom module workflow (demo data): when a 【演示】合同 record is created with an amount of at least 300,000, notify
+ * its owner to arrange a legal review; fields are referenced by label.
+ */
+export const DEMO_MODULE_WORKFLOW = {
+  module: '【演示】合同',
+  name: '【演示】大额合同提醒法务审核',
+  amountField: '合同金额',
+  minAmount: '300000',
+  message: '【演示】大额合同，请安排法务审核',
+};
+
+/**
  * 演示自定义报表（演示数据）：郑经理共享的两个汇总报表与王芳的一个私有明细报表；名称带【演示】。
  * Demo custom reports (demo data): two shared summaries by the manager and one private detail report of 王芳.
  */

@@ -8,7 +8,8 @@
  * - 记录：名称（必填）、负责人、关联客户（可选，客户删除时清空）与各字段的值（请求中为 custom）。可见范围与编辑
  *   权限同内置记录：没有查看全部权限时只看自己负责的；编辑需负责人或编辑全部权限；删除需删除权限；关联的客户必须
  *   对当前用户可见。新建、修改、删除写审计（文本类字段值脱敏）。
- * - 不做：导入导出、工作流、报表、查重、回收站（删除直接生效）、自定义模块之间的关联。
+ * - 工作流（#75b）与自定义报表（#75a）见 workflows.ts、custom-reports.ts。
+ * - 不做：导入导出、查重、回收站（删除直接生效）、自定义模块之间的关联。
  * Custom modules (cf. Zoho Custom Modules): admins define record types (e.g. contracts or equipment) and their fields;
  * users create, view, edit and delete records like built-in modules. Modules: unique name per organization
  * (case-insensitive), description, active flag; at most 10. Inactive modules leave the navigation and their records
@@ -17,8 +18,9 @@
  * server-generated keys; inactive fields are hidden and read-only; deleting a field clears its values. Records: a
  * required name, owner, optional related account (cleared when the account is deleted) and field values (`custom` in
  * requests). Visibility and edit rights follow built-in records; the related account must be visible to the user.
- * Writes are audited with text-like values redacted. Not included: import/export, workflows, reports, duplicates, the
- * recycle bin (deletes are immediate) and links between custom modules.
+ * Writes are audited with text-like values redacted. Workflows (#75b) and custom reports (#75a) live in workflows.ts and
+ * custom-reports.ts. Not included: import/export, duplicates, the recycle bin (deletes are immediate) and links between
+ * custom modules.
  */
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -31,6 +33,7 @@ import { ApiError, notFound } from '../errors';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, can, requirePermission, visible } from '../permissions';
 import { containsText, listQuery, optionalText, optionalUuid, requiredText, resolveOwner, type Page } from '../validation';
 import { checkFieldDef, customDiff, customFieldUpdateSchema, customInput, fieldOptions, mergeCustom } from './custom-fields';
+import { flattenCustomRecord, runWorkflows } from './workflows';
 
 /** 每组织最多模块数 / max modules per organization */
 export const MAX_MODULES = 10;
@@ -350,6 +353,10 @@ export async function createRecord(ctx: AuthContext, input: z.infer<typeof recor
       entityId: r.id,
       changes: { module: r.module.name, after: snapshot('customrecord', r), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}) },
     });
+    // 工作流可能改动记录，执行后返回最新数据 / workflows may change the record; return the latest
+    if (await runWorkflows(tx, { entity: 'CUSTOM', before: null, after: flattenCustomRecord(r), actorId: ctx.userId, meta: ctx.meta })) {
+      return tx.customRecord.findUniqueOrThrow({ where: { id: r.id }, include: recordInclude });
+    }
     return r;
   });
 }
@@ -388,6 +395,9 @@ export async function updateRecord(ctx: AuthContext, id: string, input: z.infer<
         entityId: id,
         changes: { module: r.module.name, name: r.name, fields, ...(Object.keys(customChanges).length ? { custom: customChanges } : {}) },
       });
+    }
+    if (await runWorkflows(tx, { entity: 'CUSTOM', before: flattenCustomRecord(current), after: flattenCustomRecord(r), actorId: ctx.userId, meta: ctx.meta })) {
+      return tx.customRecord.findUniqueOrThrow({ where: { id }, include: recordInclude });
     }
     return r;
   });

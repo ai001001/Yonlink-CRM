@@ -23,6 +23,8 @@ export interface AppNotification {
   ticketId?: string | null;
   /** 低库存提醒的产品 / product of a low-stock alert */
   productId?: string | null;
+  /** 自定义模块记录（工作流通知）/ custom module record (workflow notifications) */
+  customRecord?: { id: string; moduleId: string } | null;
   actor: { id: string; name: string } | null;
 }
 
@@ -49,7 +51,8 @@ export function notifyChanged(): void {
  * 通知关联记录的列表页与记录 ID。
  * The list page and record id a notification points at.
  */
-export function notificationTarget(n: AppNotification): { path: string; id: string; entity: 'lead' | 'account' | 'deal' | 'activity' | 'ticket' | 'product' } {
+export function notificationTarget(n: AppNotification): { path: string; id: string; entity: 'lead' | 'account' | 'deal' | 'activity' | 'ticket' | 'product' | 'customrecord'; query?: string } {
+  if (n.customRecord) return { path: '/modules', id: n.customRecord.id, entity: 'customrecord', query: `m=${encodeURIComponent(n.customRecord.moduleId)}&` };
   if (n.productId) return { path: '/products', id: n.productId, entity: 'product' };
   if (n.ticketId) return { path: '/tickets', id: n.ticketId, entity: 'ticket' };
   if (n.leadId) return { path: '/leads', id: n.leadId, entity: 'lead' };
@@ -81,8 +84,8 @@ export function notificationText(n: AppNotification, now = Date.now()): string {
 
 /** 通知关联记录的地址 / link to the notification's record */
 export function notificationHref(n: AppNotification): string {
-  const { path, id } = notificationTarget(n);
-  return `${path}?id=${encodeURIComponent(id)}`;
+  const { path, id, query } = notificationTarget(n);
+  return `${path}?${query ?? ''}id=${encodeURIComponent(id)}`;
 }
 
 /**
@@ -91,7 +94,8 @@ export function notificationHref(n: AppNotification): string {
  * with ?id=.
  */
 export function openNotificationTarget(n: AppNotification, pathname: string, push: (href: string) => void): void {
-  const { path, id } = notificationTarget(n);
-  if ((pathname.replace(/\/$/, '') || '/') === path) window.dispatchEvent(new CustomEvent(OPEN_RECORD, { detail: { path, id } }));
+  const { path, id, query } = notificationTarget(n);
+  // 模块页按地址中的模块显示，模块记录总是带地址跳转 / the modules page depends on the module in the URL, so custom records always navigate
+  if (!query && (pathname.replace(/\/$/, '') || '/') === path) window.dispatchEvent(new CustomEvent(OPEN_RECORD, { detail: { path, id } }));
   else push(notificationHref(n));
 }

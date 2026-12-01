@@ -13,11 +13,16 @@
  * the record's creation) is N days old; converted leads and closed deals are skipped; once per quiet period (a new
  * activity restarts the clock). Conditions are evaluated at trigger time on current values; when they fail the key is
  * not checked again. Actions match instant workflows and run as the system. At most 500 records per rule per run.
+ *
+ * 自定义模块（#75b）：相对日期可用记录创建日或模块的日期字段（字段键作为参数传入，不拼接）；只检查该模块的记录，模块停用时跳过；
+ * 不支持无跟进。
+ * Custom modules (#75b): relative dates use the record's creation day or a module date field (the key is a bound
+ * parameter, never interpolated); only that module's records are checked and inactive modules are skipped; no inactivity.
  */
 import { Prisma } from '@/generated/prisma/client';
 import { WorkflowEntity, WorkflowTrigger } from '@/generated/prisma/enums';
 import { prisma } from '../db';
-import { executeRule } from './workflows';
+import { CUSTOM_PREFIX, executeRule, flattenCustomRecord } from './workflows';
 
 /** 每条规则每次最多处理的记录数 / max records per rule per run */
 const BATCH = 500;
@@ -31,7 +36,7 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
  * 找出某条规则此刻应触发的记录（ID 与触发键），排除已执行过的。
  * Records a rule should fire for now (id and trigger key), excluding ones already run.
  */
-async function candidates(rule: { id: string; organizationId: string; entity: WorkflowEntity; trigger: WorkflowTrigger; triggerField: string | null; triggerDays: number | null; createdAt: Date }, now: Date) {
+async function candidates(rule: { id: string; organizationId: string; entity: WorkflowEntity; moduleId: string | null; trigger: WorkflowTrigger; triggerField: string | null; triggerDays: number | null; createdAt: Date }, now: Date) {
   const org = rule.organizationId;
   const days = rule.triggerDays ?? 0;
   if (rule.trigger === WorkflowTrigger.DATE_RELATIVE) {
@@ -39,8 +44,22 @@ async function candidates(rule: { id: string; organizationId: string; entity: Wo
     const created = ymd(rule.createdAt);
     const floor = ymd(new Date(now.getTime() - CATCH_UP_DAYS * 86_400_000));
     const lower = created > floor ? created : floor;
+    if (rule.entity === WorkflowEntity.CUSTOM) {
+      // 模块日期字段存为 YYYY-MM-DD 文本；格式不符的值视为空 / module dates are stored as YYYY-MM-DD; malformed values count as empty
+      const key = rule.triggerField?.startsWith(CUSTOM_PREFIX) ? rule.triggerField.slice(CUSTOM_PREFIX.length) : null;
+      const column = key
+        ? Prisma.sql`(CASE WHEN (t."values" ->> ${key}::text) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (t."values" ->> ${key}::text)::date END)`
+        : Prisma.sql`(t.created_at AT TIME ZONE 'UTC')::date`;
+      return prisma.$queryRaw<{ id: string; key: string }[]>`
+        SELECT t.id, ${column}::text AS key FROM custom_records t
+        JOIN custom_modules m ON m.id = t.module_id AND m.organization_id = t.organization_id AND m.is_active
+        WHERE t.organization_id = ${org}::uuid AND t.module_id = ${rule.moduleId}::uuid AND ${column} IS NOT NULL
+          AND (${column} + ${days}::int) BETWEEN ${lower}::date AND ${today}::date
+          AND NOT EXISTS (SELECT 1 FROM workflow_schedule_runs r WHERE r.rule_id = ${rule.id}::uuid AND r.record_id = t.id AND r.key = ${column}::text)
+        ORDER BY t.id LIMIT ${BATCH}`;
+    }
     // 表与日期列固定，不拼接用户输入 / fixed tables and columns; no user input is interpolated
-    const table = { LEAD: Prisma.sql`leads`, DEAL: Prisma.sql`deals`, ACCOUNT: Prisma.sql`accounts`, TICKET: Prisma.sql`tickets` }[rule.entity];
+    const table = { LEAD: Prisma.sql`leads`, DEAL: Prisma.sql`deals`, ACCOUNT: Prisma.sql`accounts`, TICKET: Prisma.sql`tickets` }[rule.entity as Exclude<WorkflowEntity, 'CUSTOM'>];
     const column =
       rule.triggerField === 'expectedCloseDate'
         ? Prisma.sql`t.expected_close_date`
@@ -76,7 +95,8 @@ async function candidates(rule: { id: string; organizationId: string; entity: Wo
       WHERE touched <= ${cutoff} AND NOT EXISTS (SELECT 1 FROM workflow_schedule_runs r WHERE r.rule_id = ${rule.id}::uuid AND r.record_id = x.id AND r.key = x.key)
       ORDER BY id LIMIT ${BATCH}`;
   }
-  if (rule.entity === WorkflowEntity.TICKET) return []; // 工单没有跟进记录（保存时已拒绝）/ tickets have no activities (refused on save)
+  // 工单与自定义模块没有跟进记录（保存时已拒绝）/ tickets and custom modules have no activities (refused on save)
+  if (rule.entity === WorkflowEntity.TICKET || rule.entity === WorkflowEntity.CUSTOM) return [];
   return prisma.$queryRaw<{ id: string; key: string }[]>`
     SELECT id, key FROM (
       SELECT d.id, to_char(greatest(d.created_at, coalesce((SELECT max(a.created_at) FROM activities a WHERE a.organization_id = d.organization_id AND a.deal_id = d.id), d.created_at)) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS') AS key,
@@ -103,6 +123,10 @@ async function loadRecord(tx: Prisma.TransactionClient, entity: WorkflowEntity, 
     case WorkflowEntity.TICKET: {
       const t = await tx.ticket.findFirst({ where });
       return t && { ...t, name: `${t.ticketNumber} ${t.subject}` };
+    }
+    case WorkflowEntity.CUSTOM: {
+      const r = await tx.customRecord.findFirst({ where });
+      return r && flattenCustomRecord(r);
     }
   }
 }

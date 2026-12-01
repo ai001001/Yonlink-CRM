@@ -116,7 +116,8 @@ describe('workflows R2 demo', () => {
   it('演示规则：通过校验；商机进入商务谈判时创建合同任务并通知经理 / demo rules', async () => {
     await seedDemo({ reset: true });
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
-    const rules = await prisma.workflowRule.findMany({ where: { organizationId: org.id }, orderBy: { createdAt: 'asc' } });
+    // 自定义模块的演示规则见 module-workflows 测试 / the custom module demo rule is covered by the module-workflows tests
+    const rules = await prisma.workflowRule.findMany({ where: { organizationId: org.id, entity: { not: 'CUSTOM' } }, orderBy: { createdAt: 'asc' } });
     expect(rules.map((r) => [r.name, r.isActive])).toEqual(DEMO_WORKFLOWS.map((w) => [w.name, w.isActive]));
     for (const r of rules) expect(workflowCreateSchema.safeParse({ name: r.name, entity: r.entity, trigger: r.trigger, triggerField: r.triggerField, triggerDays: r.triggerDays, conditions: r.conditions, actions: r.actions, isActive: r.isActive }).success, r.name).toBe(true);
     const manager = await prisma.user.findFirstOrThrow({ where: { organizationId: org.id, role: 'MANAGER' } });

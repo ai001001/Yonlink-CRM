@@ -48,7 +48,9 @@ test('经理：新建工作流规则、触发执行、停用 / manager: create, 
   await expect(page.getByRole('row', { name: /进入商务谈判/ })).toContainText('阶段变化时');
   // 演示规则：线索与商机 6 条（含定时工作流的 2 条），加上客户与工单各 1 条（#60c）；只数演示规则，其他用例新建的规则不影响
   // demo rules: 6 for leads and deals (2 scheduled) plus one each for accounts and tickets (#60c); only demo rules are counted
-  await expect(page.locator('tr.ant-table-row').filter({ hasText: '【演示】' })).toHaveCount(8);
+  // 另有 1 条自定义模块规则（#75b）。只看名称列：其他用例新建的模块规则对象列显示“【演示】合同”
+  // plus one custom module rule (#75b); only the name column counts, since module rules show "【演示】合同" as their entity
+  await expect(page.locator('tr.ant-table-row').filter({ has: page.locator('td').first().filter({ hasText: /^【演示】/ }) })).toHaveCount(9);
 
   // 新建规则 / create a rule
   await page.getByRole('button', { name: '新建工作流规则' }).click();

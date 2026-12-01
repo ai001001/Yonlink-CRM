@@ -3,12 +3,16 @@
  * 所有用户可查看；有 workflow.manage（管理员、经理）时可新建、编辑、启停、删除。
  * Workflow rules page: the rule list (entity, trigger, conditions, actions, on/off, runs) and the create/edit dialog.
  * Everyone can view; users with workflow.manage (admins, managers) can create, edit, toggle and delete.
+ * 对象可选启用的自定义模块（#75b），其字段由模块定义生成，与服务端目录一致。
+ * Active custom modules can be chosen as the entity (#75b); their fields come from the module definition, matching the
+ * server catalogue.
  */
 'use client';
 
 import { useEffect, useState } from 'react';
-import { App, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import { usePermissions } from '@/components/AuthProvider';
 import { CampaignSelect } from '@/components/CampaignSelect';
 import { RecordSelect } from '@/components/RecordSelect';
@@ -20,16 +24,25 @@ import { api, ClientApiError } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useOwners, usePagedList } from '@/lib/hooks';
 
-type Entity = 'LEAD' | 'DEAL' | 'ACCOUNT' | 'TICKET';
+type BuiltinEntity = 'LEAD' | 'DEAL' | 'ACCOUNT' | 'TICKET';
+type Entity = BuiltinEntity | 'CUSTOM';
 const ENTITIES = ['LEAD', 'DEAL', 'ACCOUNT', 'TICKET'] as const;
 type Trigger = 'CREATE' | 'UPDATE' | 'CREATE_OR_UPDATE' | 'FIELD_CHANGE' | 'DATE_RELATIVE' | 'INACTIVITY';
 const TRIGGERS = ['CREATE', 'UPDATE', 'CREATE_OR_UPDATE', 'FIELD_CHANGE', 'DATE_RELATIVE', 'INACTIVITY'] as const;
 /** 相对日期的日期字段（与服务端一致）/ date fields for relative-date triggers (same as the server) */
-const DATE_FIELDS: Record<Entity, string[]> = { LEAD: ['createdAt'], DEAL: ['expectedCloseDate', 'createdAt'], ACCOUNT: ['createdAt'], TICKET: ['dueAt', 'createdAt'] };
-type FieldType = 'enum' | 'text' | 'number' | 'id';
+const DATE_FIELDS: Record<BuiltinEntity, string[]> = { LEAD: ['createdAt'], DEAL: ['expectedCloseDate', 'createdAt'], ACCOUNT: ['createdAt'], TICKET: ['dueAt', 'createdAt'] };
+type FieldType = 'enum' | 'text' | 'number' | 'id' | 'date';
+/** 字段说明（自定义模块字段带名称；复选框的取值为 true/false）/ field meta (module fields carry a label; checkboxes use true/false) */
+interface FieldMeta {
+  type: FieldType;
+  enumPrefix?: string;
+  values?: string[];
+  label?: string;
+  checkbox?: boolean;
+}
 
 /** 条件字段（与服务端一致）/ condition fields (same as the server) */
-const FIELDS: Record<Entity, Record<string, { type: FieldType; enumPrefix?: string; values?: string[] }>> = {
+const FIELDS: Record<BuiltinEntity, Record<string, FieldMeta>> = {
   LEAD: {
     status: { type: 'enum', enumPrefix: 'leadStatus', values: ['NEW', 'CONTACTED', 'QUALIFIED', 'UNQUALIFIED', 'CONVERTED'] },
     source: { type: 'enum', enumPrefix: 'leadSource', values: ['WEBSITE', 'REFERRAL', 'EXHIBITION', 'COLD_CALL', 'ADVERTISEMENT', 'SOCIAL_MEDIA', 'OTHER'] },
@@ -75,13 +88,13 @@ const FIELDS: Record<Entity, Record<string, { type: FieldType; enumPrefix?: stri
     accountId: { type: 'id' },
   },
 };
-const TRIGGER_FIELDS: Record<Entity, string[]> = {
+const TRIGGER_FIELDS: Record<BuiltinEntity, string[]> = {
   LEAD: ['status', 'source', 'ownerId', 'campaignId'],
   DEAL: ['stage', 'amount', 'currency', 'ownerId', 'expectedCloseDate'],
   ACCOUNT: ['industry', 'ownerId', 'territoryId'],
   TICKET: ['status', 'priority', 'ownerId'],
 };
-const UPDATE_FIELDS: Record<Entity, Record<string, { enumPrefix: string; values: string[] }>> = {
+const UPDATE_FIELDS: Record<BuiltinEntity, Record<string, { enumPrefix?: string; values: string[]; checkbox?: boolean }>> = {
   LEAD: {
     status: { enumPrefix: 'leadStatus', values: ['NEW', 'CONTACTED', 'QUALIFIED', 'UNQUALIFIED'] },
     source: { enumPrefix: 'leadSource', values: FIELDS.LEAD.source!.values! },
@@ -96,7 +109,55 @@ const OPS: Record<FieldType, string[]> = {
   text: ['EQUALS', 'CONTAINS', 'STARTS_WITH', 'ENDS_WITH', 'IS_EMPTY', 'NOT_EMPTY'],
   number: ['GTE', 'LTE'],
   id: ['EQUALS', 'IS_EMPTY', 'NOT_EMPTY'],
+  date: ['IS_EMPTY', 'NOT_EMPTY', 'GTE', 'LTE'],
 };
+
+/** 自定义模块定义 / a custom module definition */
+interface ModuleDef {
+  id: string;
+  name: string;
+  fields: { key: string; label: string; type: string; options: string[]; isActive: boolean }[];
+}
+/** 规则可用的字段目录（与服务端一致）/ the field catalogue of a rule (same as the server) */
+interface Catalog {
+  fields: Record<string, FieldMeta>;
+  triggers: string[];
+  dates: string[];
+  updates: Record<string, { enumPrefix?: string; values: string[]; checkbox?: boolean }>;
+}
+/** 复选框取值 / checkbox values */
+const CHECKBOX = ['true', 'false'];
+
+/**
+ * 目录：内置对象为固定字段；自定义模块为名称、负责人、关联客户与启用的模块字段。
+ * The catalogue: fixed fields for built-ins; name, owner, account and the active module fields for custom modules.
+ */
+function catalogOf(entity: Entity, moduleId: string | null | undefined, modules: ModuleDef[]): Catalog {
+  if (entity !== 'CUSTOM') return { fields: FIELDS[entity], triggers: TRIGGER_FIELDS[entity], dates: DATE_FIELDS[entity], updates: UPDATE_FIELDS[entity] };
+  const cat: Catalog = { fields: { name: { type: 'text' }, ownerId: { type: 'id' }, accountId: { type: 'id' } }, triggers: ['ownerId', 'accountId'], dates: ['createdAt'], updates: {} };
+  for (const f of modules.find((m) => m.id === moduleId)?.fields.filter((x) => x.isActive) ?? []) {
+    const key = `custom.${f.key}`;
+    cat.triggers.push(key);
+    if (f.type === 'NUMBER') cat.fields[key] = { type: 'number', label: f.label };
+    else if (f.type === 'DATE') {
+      cat.fields[key] = { type: 'date', label: f.label };
+      cat.dates.push(key);
+    } else if (f.type === 'PICKLIST') {
+      cat.fields[key] = { type: 'enum', values: f.options, label: f.label };
+      cat.updates[key] = { values: f.options };
+    } else if (f.type === 'CHECKBOX') {
+      cat.fields[key] = { type: 'enum', values: CHECKBOX, label: f.label, checkbox: true };
+      cat.updates[key] = { values: CHECKBOX, checkbox: true };
+    } else cat.fields[key] = { type: 'text', label: f.label };
+  }
+  return cat;
+}
+
+/** 枚举值的显示（下拉翻译、复选框是/否、模块选项原样）/ display an enum value */
+const enumText = (def: { enumPrefix?: string; checkbox?: boolean } | undefined, v: string) => (def?.checkbox ? t(v === 'true' ? 'common.yes' : 'common.no') : def?.enumPrefix ? tEnum(def.enumPrefix, v) : v);
+
+/** 对象选择框的值：自定义模块为 CUSTOM:<模块 ID> / entity select value: CUSTOM:<module id> for custom modules */
+const entityValue = (e: Entity, moduleId?: string | null) => (e === 'CUSTOM' ? `CUSTOM:${moduleId ?? ''}` : e);
 const NO_VALUE = new Set(['IS_EMPTY', 'NOT_EMPTY']);
 const ACTION_TYPES = ['UPDATE_FIELD', 'ASSIGN_OWNER', 'CREATE_TASK', 'NOTIFY', 'ADD_TAG', 'WEBHOOK'] as const;
 
@@ -122,6 +183,8 @@ interface Rule {
   id: string;
   name: string;
   entity: Entity;
+  moduleId: string | null;
+  module: { id: string; name: string } | null;
   trigger: Trigger;
   triggerField: string | null;
   triggerDays: number | null;
@@ -132,15 +195,23 @@ interface Rule {
   lastRunAt: string | null;
   createdBy: { id: string; name: string } | null;
 }
-type FormValues = Omit<Rule, 'id' | 'runCount' | 'lastRunAt' | 'createdBy'> & { direction?: 'before' | 'after'; offset?: number };
+type FormValues = Omit<Rule, 'id' | 'runCount' | 'lastRunAt' | 'createdBy' | 'module'> & { direction?: 'before' | 'after'; offset?: number };
 
 /** 字段名称 / field label */
 /** 与对象有关的字段名称（工单的状态、类型）/ entity-specific labels (ticket status and type) */
 const ENTITY_LABELS: Partial<Record<string, MessageKey>> = { 'TICKET.status': 'tickets.status', 'TICKET.type': 'tickets.type', 'ACCOUNT.name': 'accounts.name' };
-const fieldLabel = (f: string, e?: Entity) => t((e && ENTITY_LABELS[`${e}.${f}`]) ?? (`workflows.field.${f}` as MessageKey));
-/** 各对象可用的触发时机与动作（工单没有跟进记录与标签）/ triggers and actions per entity (tickets have no activities or tags) */
-const triggersOf = (e: Entity) => TRIGGERS.filter((x) => !(e === 'TICKET' && x === 'INACTIVITY'));
-const actionsOf = (e: Entity) => ACTION_TYPES.filter((x) => !(e === 'TICKET' && x === 'ADD_TAG'));
+const fieldLabel = (f: string, e?: Entity, cat?: Catalog) => cat?.fields[f]?.label ?? (f.startsWith('custom.') ? t('workflows.deletedField') : t((e && ENTITY_LABELS[`${e}.${f}`]) ?? (`workflows.field.${f}` as MessageKey)));
+/** 各对象可用的触发时机与动作（工单与自定义模块没有跟进记录与标签）/ triggers and actions per entity (tickets and custom modules have no activities or tags) */
+const triggersOf = (e: Entity) => TRIGGERS.filter((x) => !((e === 'TICKET' || e === 'CUSTOM') && x === 'INACTIVITY'));
+const actionsOf = (e: Entity) => ACTION_TYPES.filter((x) => !((e === 'TICKET' || e === 'CUSTOM') && x === 'ADD_TAG'));
+
+/**
+ * 日期条件的取值（表单中存为 YYYY-MM-DD）。
+ * The value of a date condition (stored as YYYY-MM-DD in the form).
+ */
+function DateValue({ value, onChange, ...rest }: { value?: string; onChange?: (v: string | undefined) => void; 'aria-label'?: string }) {
+  return <DatePicker {...rest} style={{ width: '100%' }} value={value ? dayjs(value) : null} onChange={(d) => onChange?.(d ? d.format('YYYY-MM-DD') : undefined)} />;
+}
 
 export default function WorkflowsPage() {
   const { message } = App.useApp();
@@ -155,12 +226,23 @@ export default function WorkflowsPage() {
       .then((r) => setWebhooks(r.items))
       .catch(() => setWebhooks([]));
   }, [canManage]);
+  // 启用的自定义模块与字段 / active custom modules with their fields
+  const [modules, setModules] = useState<ModuleDef[]>([]);
+  useEffect(() => {
+    api<{ items: { id: string }[] }>('/api/custom-modules?active=true')
+      .then((r) => Promise.all(r.items.map((m) => api<ModuleDef>(`/api/custom-modules/${m.id}`))))
+      .then(setModules)
+      .catch(() => setModules([]));
+  }, []);
   const [entity, setEntity] = useState<'ALL' | Entity>('ALL');
   const { data, loading, reload, pagination } = usePagedList<Rule>('/api/workflows', { entity: entity === 'ALL' ? undefined : entity });
   const [editing, setEditing] = useState<Rule | 'new' | null>(null);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm<FormValues>();
   const formEntity = (Form.useWatch('entity', form) ?? 'LEAD') as Entity;
+  const formModule = Form.useWatch('moduleId', form) as string | null | undefined;
+  const formCat = catalogOf(formEntity, formModule, modules);
+  const catOf = (r: Pick<Rule, 'entity' | 'moduleId'>) => catalogOf(r.entity, r.moduleId, modules);
   const trigger = Form.useWatch('trigger', form) as Trigger | undefined;
   const conditions = (Form.useWatch('conditions', form) ?? []) as Condition[];
   const territories = useTerritoryOptions();
@@ -168,20 +250,24 @@ export default function WorkflowsPage() {
 
   const userName = (id?: string) => owners.find((u) => u.id === id)?.name ?? t('workflows.unknownUser');
   /** 值的显示 / display a value */
-  const valueText = (e: Entity, field: string, v?: string) => {
-    const def = FIELDS[e][field];
+  const valueText = (cat: Catalog, field: string, v?: string) => {
+    const def = cat.fields[field];
     if (!v) return '';
-    if (def?.enumPrefix) return tEnum(def.enumPrefix, v);
+    if (def?.type === 'enum') return enumText(def, v);
     if (field === 'ownerId') return userName(v);
     if (field === 'territoryId') return territories.find((x) => x.id === v)?.name ?? v.slice(0, 8);
     if (def?.type === 'text') return t('assignment.quoted', { value: v });
     return v;
   };
-  const conditionText = (e: Entity, c: Condition) => `${fieldLabel(c.field, e)} ${t(`workflows.op.${c.op}` as MessageKey)}${NO_VALUE.has(c.op) ? '' : ` ${valueText(e, c.field, c.value)}`}`;
-  const actionText = (e: Entity, a: Action) => {
+  const conditionText = (r: Pick<Rule, 'entity' | 'moduleId'>, c: Condition) => {
+    const cat = catOf(r);
+    return `${fieldLabel(c.field, r.entity, cat)} ${t(`workflows.op.${c.op}` as MessageKey)}${NO_VALUE.has(c.op) ? '' : ` ${valueText(cat, c.field, c.value)}`}`;
+  };
+  const actionText = (r: Pick<Rule, 'entity' | 'moduleId'>, a: Action) => {
+    const cat = catOf(r);
     switch (a.type) {
       case 'UPDATE_FIELD':
-        return t('workflows.actionText.UPDATE_FIELD', { field: fieldLabel(a.field ?? '', e), value: tEnum(UPDATE_FIELDS[e][a.field ?? '']?.enumPrefix ?? '', a.value) });
+        return t('workflows.actionText.UPDATE_FIELD', { field: fieldLabel(a.field ?? '', r.entity, cat), value: enumText(cat.updates[a.field ?? ''], a.value ?? '') });
       case 'ASSIGN_OWNER':
         return t('workflows.actionText.ASSIGN_OWNER', { user: userName(a.userId) });
       case 'CREATE_TASK':
@@ -194,11 +280,11 @@ export default function WorkflowsPage() {
         return t('workflows.actionText.WEBHOOK', { name: webhooks.find((x) => x.id === a.webhookId)?.name ?? t('workflows.webhookHidden') });
     }
   };
-  const triggerText = (r: Pick<Rule, 'trigger' | 'triggerField' | 'triggerDays' | 'entity'>) => {
-    if (r.trigger === 'FIELD_CHANGE') return t('workflows.trigger.fieldChanged', { field: fieldLabel(r.triggerField ?? '', r.entity) });
+  const triggerText = (r: Pick<Rule, 'trigger' | 'triggerField' | 'triggerDays' | 'entity' | 'moduleId'>) => {
+    if (r.trigger === 'FIELD_CHANGE') return t('workflows.trigger.fieldChanged', { field: fieldLabel(r.triggerField ?? '', r.entity, catOf(r)) });
     if (r.trigger === 'DATE_RELATIVE') {
       const days = r.triggerDays ?? 0;
-      const field = fieldLabel(r.triggerField ?? '', r.entity);
+      const field = fieldLabel(r.triggerField ?? '', r.entity, catOf(r));
       return days === 0 ? t('workflows.trigger.onDate', { field }) : t(days < 0 ? 'workflows.trigger.beforeDate' : 'workflows.trigger.afterDate', { field, n: Math.abs(days) });
     }
     if (r.trigger === 'INACTIVITY') return t('workflows.trigger.idleDays', { n: r.triggerDays ?? 0 });
@@ -209,10 +295,11 @@ export default function WorkflowsPage() {
     form.resetFields();
     form.setFieldsValue(
       r === 'new'
-        ? { name: '', entity: 'LEAD', trigger: 'CREATE', triggerField: null, triggerDays: null, direction: 'before', offset: 3, conditions: [], actions: [{ type: 'NOTIFY', recipient: 'OWNER', message: '' }], isActive: true }
+        ? { name: '', entity: 'LEAD', moduleId: null, trigger: 'CREATE', triggerField: null, triggerDays: null, direction: 'before', offset: 3, conditions: [], actions: [{ type: 'NOTIFY', recipient: 'OWNER', message: '' }], isActive: true }
         : {
             name: r.name,
             entity: r.entity,
+            moduleId: r.moduleId,
             trigger: r.trigger,
             triggerField: r.triggerField,
             triggerDays: r.trigger === 'INACTIVITY' ? r.triggerDays : null,
@@ -312,6 +399,7 @@ export default function WorkflowsPage() {
           { value: 'DEAL', label: t('workflows.entity.DEAL') },
           { value: 'ACCOUNT', label: t('workflows.entity.ACCOUNT') },
           { value: 'TICKET', label: t('workflows.entity.TICKET') },
+          { value: 'CUSTOM', label: t('workflows.entity.CUSTOM') },
         ]}
       />
       <Table<Rule>
@@ -322,13 +410,13 @@ export default function WorkflowsPage() {
         pagination={{ ...pagination, showTotal: (total) => t('common.total', { total }) }}
         columns={[
           { title: t('workflows.name'), dataIndex: 'name' },
-          { title: t('workflows.entityLabel'), render: (_, r) => <Tag>{t(`workflows.entity.${r.entity}`)}</Tag> },
+          { title: t('workflows.entityLabel'), render: (_, r) => <Tag>{r.entity === 'CUSTOM' ? (r.module?.name ?? '—') : t(`workflows.entity.${r.entity}`)}</Tag> },
           { title: t('workflows.triggerLabel'), render: (_, r) => triggerText(r) },
           {
             title: t('workflows.conditions'),
-            render: (_, r) => (r.conditions.length ? r.conditions.map((c, i) => <div key={i}>{conditionText(r.entity, c)}</div>) : <Typography.Text type="secondary">{t('workflows.always')}</Typography.Text>),
+            render: (_, r) => (r.conditions.length ? r.conditions.map((c, i) => <div key={i}>{conditionText(r, c)}</div>) : <Typography.Text type="secondary">{t('workflows.always')}</Typography.Text>),
           },
-          { title: t('workflows.actions'), render: (_, r) => r.actions.map((a, i) => <div key={i}>{actionText(r.entity, a)}</div>) },
+          { title: t('workflows.actions'), render: (_, r) => r.actions.map((a, i) => <div key={i}>{actionText(r, a)}</div>) },
           {
             title: t('workflows.active'),
             render: (_, r) => <Switch size="small" checked={r.isActive} disabled={!canManage} aria-label={`${t('workflows.active')} ${r.name}`} onChange={(v) => void toggle(r, v)} />,
@@ -374,32 +462,53 @@ export default function WorkflowsPage() {
             <Form.Item name="name" label={t('workflows.name')} rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('workflows.name') }) }]}>
               <Input maxLength={100} style={{ width: 260 }} />
             </Form.Item>
-            <Form.Item name="entity" label={t('workflows.entityLabel')}>
+            <Form.Item name="entity" hidden>
+              <Input />
+            </Form.Item>
+            <Form.Item name="moduleId" hidden>
+              <Input />
+            </Form.Item>
+            <Form.Item label={t('workflows.entityLabel')}>
               <Select
-                style={{ width: 120 }}
+                aria-label={t('workflows.entityLabel')}
+                style={{ width: 180 }}
                 disabled={editing !== 'new'}
-                options={ENTITIES.map((e) => ({ value: e, label: t(`workflows.entity.${e}`) }))}
-                onChange={(e: 'LEAD' | 'DEAL') =>
-                  form.setFieldsValue({ triggerField: form.getFieldValue('trigger') === 'DATE_RELATIVE' ? DATE_FIELDS[e][0]! : null, conditions: [], actions: [{ type: 'NOTIFY', recipient: 'OWNER', message: '' }] })
-                }
+                value={entityValue(formEntity, formModule)}
+                options={[...ENTITIES.map((e) => ({ value: e, label: t(`workflows.entity.${e}`) })), ...modules.map((m) => ({ value: `CUSTOM:${m.id}`, label: m.name }))]}
+                onChange={(v: string) => {
+                  const custom = v.startsWith('CUSTOM:');
+                  const e: Entity = custom ? 'CUSTOM' : (v as BuiltinEntity);
+                  const moduleId = custom ? v.slice('CUSTOM:'.length) : null;
+                  const trig = form.getFieldValue('trigger') as Trigger;
+                  form.setFieldsValue({
+                    entity: e,
+                    moduleId,
+                    // 新对象不支持无跟进时改为新建时 / fall back to "on create" when inactivity is not supported
+                    trigger: triggersOf(e).includes(trig) ? trig : 'CREATE',
+                    triggerDays: triggersOf(e).includes(trig) ? form.getFieldValue('triggerDays') : null,
+                    triggerField: trig === 'DATE_RELATIVE' ? catalogOf(e, moduleId, modules).dates[0]! : null,
+                    conditions: [],
+                    actions: [{ type: 'NOTIFY', recipient: 'OWNER', message: '' }],
+                  });
+                }}
               />
             </Form.Item>
             <Form.Item name="trigger" label={t('workflows.triggerLabel')}>
               <Select
                 style={{ width: 180 }}
                 options={triggersOf(formEntity).map((x) => ({ value: x, label: t(`workflows.trigger.${x}`) }))}
-                onChange={(x: Trigger) => form.setFieldsValue({ triggerField: x === 'DATE_RELATIVE' ? DATE_FIELDS[formEntity][0]! : null, triggerDays: x === 'INACTIVITY' ? 7 : null })}
+                onChange={(x: Trigger) => form.setFieldsValue({ triggerField: x === 'DATE_RELATIVE' ? formCat.dates[0]! : null, triggerDays: x === 'INACTIVITY' ? 7 : null })}
               />
             </Form.Item>
             {trigger === 'FIELD_CHANGE' && (
               <Form.Item name="triggerField" label={t('workflows.triggerField')} rules={required('workflows.triggerField')}>
-                <Select style={{ width: 160 }} options={TRIGGER_FIELDS[formEntity].map((f) => ({ value: f, label: fieldLabel(f, formEntity) }))} />
+                <Select aria-label={t('workflows.triggerField')} style={{ width: 160 }} options={formCat.triggers.map((f) => ({ value: f, label: fieldLabel(f, formEntity, formCat) }))} />
               </Form.Item>
             )}
             {trigger === 'DATE_RELATIVE' && (
               <>
                 <Form.Item name="triggerField" label={t('workflows.dateField')} rules={required('workflows.dateField')}>
-                  <Select style={{ width: 140 }} options={DATE_FIELDS[formEntity].map((f) => ({ value: f, label: fieldLabel(f, formEntity) }))} />
+                  <Select aria-label={t('workflows.dateField')} style={{ width: 140 }} options={formCat.dates.map((f) => ({ value: f, label: fieldLabel(f, formEntity, formCat) }))} />
                 </Form.Item>
                 <Form.Item name="direction" label={t('workflows.direction')}>
                   <Select style={{ width: 100 }} options={(['before', 'after'] as const).map((d) => ({ value: d, label: t(`workflows.direction.${d}`) }))} />
@@ -426,17 +535,17 @@ export default function WorkflowsPage() {
                 {!rows.length && <Typography.Paragraph type="secondary">{t('workflows.always')}</Typography.Paragraph>}
                 {rows.map((row, i) => {
                   const c = conditions[row.name];
-                  const def = c ? FIELDS[formEntity][c.field] : undefined;
+                  const def = c ? formCat.fields[c.field] : undefined;
                   const label = `${i + 1}`;
                   return (
                     <Space key={row.key} align="start" wrap style={{ display: 'flex' }}>
                       <Form.Item name={[row.name, 'field']} style={{ width: 150 }} rules={required('workflows.field')}>
                         <Select
                           aria-label={`${t('workflows.field')} ${label}`}
-                          options={Object.keys(FIELDS[formEntity]).map((f) => ({ value: f, label: fieldLabel(f, formEntity) }))}
+                          options={Object.keys(formCat.fields).map((f) => ({ value: f, label: fieldLabel(f, formEntity, formCat) }))}
                           onChange={(f: string) => {
                             const next = [...(form.getFieldValue('conditions') as Condition[])];
-                            next[row.name] = { field: f, op: OPS[FIELDS[formEntity][f]!.type][0]!, value: undefined };
+                            next[row.name] = { field: f, op: OPS[formCat.fields[f]!.type][0]!, value: undefined };
                             form.setFieldValue('conditions', next);
                           }}
                         />
@@ -447,7 +556,9 @@ export default function WorkflowsPage() {
                       {def && !NO_VALUE.has(c!.op) && (
                         <Form.Item name={[row.name, 'value']} style={{ width: 240 }} rules={required('workflows.value')}>
                           {def.type === 'enum' ? (
-                            <Select aria-label={`${t('workflows.value')} ${label}`} options={(def.enumPrefix ? pickValues(def.enumPrefix, def.values!) : def.values!).map((v) => ({ value: v, label: def.enumPrefix ? tEnum(def.enumPrefix, v) : v }))} />
+                            <Select aria-label={`${t('workflows.value')} ${label}`} options={(def.enumPrefix ? pickValues(def.enumPrefix, def.values!) : def.values!).map((v) => ({ value: v, label: enumText(def, v) }))} />
+                          ) : def.type === 'date' ? (
+                            <DateValue aria-label={`${t('workflows.value')} ${label}`} />
                           ) : def.type === 'number' ? (
                             <Input aria-label={`${t('workflows.value')} ${label}`} inputMode="decimal" maxLength={19} />
                           ) : c!.field === 'ownerId' ? (
@@ -468,7 +579,7 @@ export default function WorkflowsPage() {
                   );
                 })}
                 {rows.length < 5 && (
-                  <Button size="small" type="dashed" icon={<PlusOutlined />} data-testid="workflow-add-condition" onClick={() => add({ field: Object.keys(FIELDS[formEntity])[0], op: 'EQUALS' })}>
+                  <Button size="small" type="dashed" icon={<PlusOutlined />} data-testid="workflow-add-condition" onClick={() => add({ field: Object.keys(formCat.fields)[0], op: OPS[Object.values(formCat.fields)[0]!.type][0] })}>
                     {t('workflows.addCondition')}
                   </Button>
                 )}
@@ -490,11 +601,14 @@ export default function WorkflowsPage() {
                       <Form.Item name={[row.name, 'type']} style={{ width: 150 }}>
                         <Select
                           aria-label={`${t('workflows.actionType')} ${label}`}
-                          options={actionsOf(formEntity).map((x) => ({ value: x, label: t(`workflows.action.${x}`) }))}
+                          // 没有可更新字段的模块不提供“更新字段” / modules without updatable fields do not offer field updates
+                          options={actionsOf(formEntity)
+                            .filter((x) => x !== 'UPDATE_FIELD' || Object.keys(formCat.updates).length > 0)
+                            .map((x) => ({ value: x, label: t(`workflows.action.${x}`) }))}
                           onChange={(type: Action['type']) => {
                             const next = [...(form.getFieldValue('actions') as Action[])];
                             next[row.name] =
-                              type === 'CREATE_TASK' ? { type, dueInDays: 1, assignTo: 'OWNER' } : type === 'NOTIFY' ? { type, recipient: 'OWNER' } : type === 'UPDATE_FIELD' ? { type, field: Object.keys(UPDATE_FIELDS[formEntity])[0] } : { type };
+                              type === 'CREATE_TASK' ? { type, dueInDays: 1, assignTo: 'OWNER' } : type === 'NOTIFY' ? { type, recipient: 'OWNER' } : type === 'UPDATE_FIELD' ? { type, field: Object.keys(formCat.updates)[0] } : { type };
                             form.setFieldValue('actions', next);
                           }}
                         />
@@ -502,12 +616,16 @@ export default function WorkflowsPage() {
                       {a?.type === 'UPDATE_FIELD' && (
                         <>
                           <Form.Item name={[row.name, 'field']} style={{ width: 130 }}>
-                            <Select aria-label={`${t('workflows.field')} ${t('workflows.action.UPDATE_FIELD')} ${label}`} options={Object.keys(UPDATE_FIELDS[formEntity]).map((f) => ({ value: f, label: fieldLabel(f, formEntity) }))} />
+                            <Select aria-label={`${t('workflows.field')} ${t('workflows.action.UPDATE_FIELD')} ${label}`} options={Object.keys(formCat.updates).map((f) => ({ value: f, label: fieldLabel(f, formEntity, formCat) }))} />
                           </Form.Item>
                           <Form.Item name={[row.name, 'value']} style={{ width: 160 }} rules={required('workflows.value')}>
                             <Select
                               aria-label={`${t('workflows.newValue')} ${label}`}
-                              options={UPDATE_FIELDS[formEntity][a.field ?? ''] ? pickOptions(UPDATE_FIELDS[formEntity][a.field ?? '']!.enumPrefix, UPDATE_FIELDS[formEntity][a.field ?? '']!.values) : []}
+                              options={(() => {
+                                const u = formCat.updates[a.field ?? ''];
+                                if (!u) return [];
+                                return u.enumPrefix ? pickOptions(u.enumPrefix, u.values) : u.values.map((v) => ({ value: v, label: enumText(u, v) }));
+                              })()}
                             />
                           </Form.Item>
                         </>
