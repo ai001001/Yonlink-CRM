@@ -1,0 +1,26 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM/.claude/worktrees/yonlink-crm-mvp-f11420
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+81 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ tests/ai/ai.r1-functional.test.ts > AI R1 configuration and settings > 配置：未配置、公共地址拒绝、地址格式 / configuration 508ms
+ ✓ tests/ai/ai.r1-functional.test.ts > AI R1 configuration and settings > 状态与设置：仅管理员、校验、审计；不返回地址与密钥 / status and settings 360ms
+(node:3770575) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/ai/ai.r1-functional.test.ts > AI R1 summaries > 未配置 503、未开启 403、不可见 404 且不计次 / unconfigured, disabled, invisible 460ms
+ ✓ tests/ai/ai.r1-functional.test.ts > AI R1 summaries > 线索摘要：发送内容、字段权限、推理段、用量与审计 / lead summary 524ms
+ ✓ tests/ai/ai.r1-functional.test.ts > AI R1 summaries > 客户、联系人、商机、工单 / accounts, contacts, deals and tickets 503ms
+ ✓ tests/ai/ai.r1-functional.test.ts > AI R1 summaries > 每日上限、模型服务失败计次 / daily cap and failures 407ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  22:14:56
+   Duration  5.20s (tests 83%, import 12%, transform 4%)
+

@@ -18,8 +18,20 @@ test('管理员：API 密钥与 Webhook / admin: API keys and webhooks', async (
   await keys.getByTestId('api-key-new').click();
   const dialog = page.getByRole('dialog', { name: '新建 API 密钥' });
   await dialog.getByLabel('名称').fill('E2E 集成');
-  await dialog.getByLabel('以该用户身份').click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').first().click();
+  // 按结果确认已选中用户（用户列表加载较慢时，第一次点击可能落空）/ confirm by outcome that a user is selected (the first click can miss while users load)
+  const userSelect = dialog.getByLabel('以该用户身份');
+  const userBox = userSelect.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
+  let chosen = '';
+  await expect(async () => {
+    if (!chosen || !(await userBox.textContent())?.includes(chosen)) {
+      await userSelect.click({ timeout: 2000 });
+      const option = page.locator('.ant-select-dropdown:visible .ant-select-item-option').first();
+      chosen = (await option.getAttribute('title', { timeout: 2000 })) ?? '';
+      await option.click({ timeout: 2000 });
+    }
+    expect(chosen).not.toBe('');
+    await expect(userBox).toContainText(chosen, { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
   await dialog.getByRole('button', { name: SAVE }).click();
   const secretBox = page.getByRole('dialog', { name: 'API 密钥已创建' });
   const key = (await secretBox.getByTestId('secret-value').innerText()).trim();

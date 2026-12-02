@@ -20,6 +20,10 @@ model Organization {
   requireMfa           Boolean                 @default(false) @map("require_mfa")
   /// 允许登录与访问的 IP 或网段（CIDR；为空表示不限制；演示账号不受限）/ allowed IPs or CIDR ranges (empty = unrestricted; demo accounts exempt)
   allowedIps           String[]                @default([]) @map("allowed_ips")
+  /// 启用 AI 功能（需服务器配置自托管模型服务；默认关闭，ADR-011）/ AI features on (needs a self-hosted model service on the server; off by default, ADR-011)
+  aiEnabled            Boolean                 @default(false) @map("ai_enabled")
+  /// 每人每日 AI 调用次数上限 / AI calls per user per day
+  aiDailyLimit         Int                     @default(20) @map("ai_daily_limit")
   createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   users                User[]
@@ -88,6 +92,7 @@ model Organization {
   customModules        CustomModule[]
   customModuleFields   CustomModuleField[]
   customRecords        CustomRecord[]
+  aiRequests           AiRequest[]
   picklistValues       PicklistValue[]
   customReports        CustomReport[]
   customRoles          CustomRole[]
@@ -143,6 +148,7 @@ model User {
   loginChallenges      LoginChallenge[]
   dashboards           Dashboard[]           @relation("DashboardOwner")
   importBatches        ImportBatch[]         @relation("ImportBatchUser")
+  aiRequests           AiRequest[]           @relation("AiRequestUser")
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
   isDemo               Boolean                 @default(false) @map("is_demo")
@@ -2826,4 +2832,34 @@ model ImportBatchRecord {
 
   @@index([batchId])
   @@map("import_batch_records")
+}
+
+/// AI 调用结果 / AI call outcome
+enum AiRequestStatus {
+  OK
+  FAILED
+
+  @@map("ai_request_status")
+}
+
+/// AI 调用记录（只记用量，不保存提示词与生成内容，ADR-011）/ an AI call (usage only; no prompts or outputs are stored, ADR-011)
+model AiRequest {
+  id               String          @id @default(uuid()) @db.Uuid
+  organizationId   String          @map("organization_id") @db.Uuid
+  userId           String          @map("user_id") @db.Uuid
+  /// 功能（目前为 summary）/ feature (currently summary)
+  feature          String          @db.VarChar(30)
+  entityType       String          @map("entity_type") @db.VarChar(30)
+  entityId         String          @map("entity_id") @db.Uuid
+  model            String          @db.VarChar(100)
+  status           AiRequestStatus
+  promptTokens     Int?            @map("prompt_tokens")
+  completionTokens Int?            @map("completion_tokens")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user             User            @relation("AiRequestUser", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([organizationId, userId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("ai_requests")
 }

@@ -3,6 +3,7 @@
  * 重新生成签名密钥、删除、投递记录与手动重试）。
  * Integrations page (Setup › Integrations, integration.manage): API keys (shown once after creation, revoke) and
  * webhooks (create, edit, toggle, test, regenerate the signing secret, delete, deliveries and manual retry).
+ * 另有 AI 助手设置（#63，只接自托管模型服务）/ plus the AI assistant settings (#63, self-hosted model services only).
  */
 'use client';
 
@@ -10,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Button, Card, DatePicker, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
+import { AiSettingsCard } from '@/components/AiAssistant';
 import { t, tEnum } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
@@ -355,6 +357,7 @@ function WebhooksCard() {
 export default function IntegrationsPage() {
   return (
     <Card title={t('integrations.title')}>
+      <AiSettingsCard />
       <ApiKeysCard />
       <WebhooksCard />
     </Card>

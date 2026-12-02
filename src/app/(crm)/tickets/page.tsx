@@ -13,6 +13,7 @@ import { PlusOutlined, SettingOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { AuditTrail } from '@/components/AuditTrail';
 import { ExportButton } from '@/components/ExportButton';
+import { AiSummaryButton } from '@/components/AiAssistant';
 import { usePermissions } from '@/components/AuthProvider';
 import { RecordSelect } from '@/components/RecordSelect';
 import { TicketArticles } from '@/components/TicketArticles';
@@ -321,6 +322,7 @@ export default function TicketsPage() {
         extra={
           detail && (
             <Space>
+              <AiSummaryButton key={detail.id} entity="ticket" id={detail.id} />
               {editable && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
               {perm.can('record.delete') && (
                 <Popconfirm title={t('common.confirmDelete')} onConfirm={() => remove(detail)}>

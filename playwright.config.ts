@@ -32,6 +32,16 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 60_000,
     // 两步验证使用测试专用的固定密钥（不是任何环境的真实密钥）/ two-step verification uses a fixed test-only key (not a real key of any environment)
-    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? '', NODE_ENV: 'production', DEMO_LOGIN_ENABLED: '1', ATTACHMENTS_DIR: process.env.ATTACHMENTS_DIR, MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64') },
+    // AI 指向本机 3199 端口：只有 e2e/ai-summary.spec.ts 在该端口启动模拟模型服务（组织默认关闭 AI，其他用例不受影响）
+    // AI points at local port 3199: only e2e/ai-summary.spec.ts starts a stand-in model service there (AI is off by default)
+    env: {
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? '',
+      NODE_ENV: 'production',
+      DEMO_LOGIN_ENABLED: '1',
+      ATTACHMENTS_DIR: process.env.ATTACHMENTS_DIR,
+      MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+      AI_BASE_URL: 'http://127.0.0.1:3199/v1',
+      AI_MODEL: 'e2e-test-model',
+    },
   },
 });

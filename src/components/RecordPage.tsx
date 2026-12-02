@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Alert, App, Button, Card, Col, DatePicker, Empty, Input, InputNumber, Result, Row, Select, Space, Tabs, Tag, Timeline, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { AiSummaryButton } from '@/components/AiAssistant';
 import { AuditChanges, actionLabel, type AuditLogEntry } from '@/components/AuditChanges';
 import { usePermissions } from '@/components/AuthProvider';
 import { useCustomFields, type CustomEntity, type CustomFieldDef } from '@/components/CustomFields';
@@ -282,6 +283,8 @@ export function RecordPage<R extends BaseRecord>({
             <Space wrap>{summary(record, reload)}</Space>
           </div>
           <Space wrap>
+            {/* AI 摘要（已配置且已开启时显示）/ AI summary (shown when configured and enabled) */}
+            <AiSummaryButton entity={timelineEntity} id={record.id} />
             <Link href={listPath}>{t('record.back')}</Link>
           </Space>
         </Space>

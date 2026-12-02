@@ -15,6 +15,8 @@ export type ErrorCode =
   | 'BLUEPRINT_CONTROLLED'
   | 'PAYLOAD_TOO_LARGE'
   | 'NOT_CONFIGURED'
+  /** 外部依赖（如自托管模型服务）失败 / an upstream dependency (e.g. the self-hosted model service) failed */
+  | 'UPSTREAM_ERROR'
   | 'INTERNAL_ERROR';
 
 /**
