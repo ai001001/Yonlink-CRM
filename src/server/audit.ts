@@ -17,7 +17,7 @@ export interface RequestMeta {
 }
 
 /** 审计对象类型 / Audited entity types */
-export type AuditEntity = 'lead' | 'account' | 'contact' | 'deal' | 'activity' | 'note' | 'product' | 'quote' | 'order' | 'invoice' | 'report' | 'rate' | 'campaign' | 'ticket' | 'sla' | 'scoring' | 'assignment' | 'workflow' | 'approval' | 'apikey' | 'webhook' | 'validation' | 'customfield' | 'territory' | 'macro' | 'blueprint' | 'cadence' | 'portal' | 'warehouse' | 'module' | 'customrecord' | 'picklist' | 'role' | 'fieldpermission' | 'sharing' | 'security' | 'pipeline' | 'dashboard' | 'article' | 'vendor' | 'purchase' | 'pricebook' | 'webform' | 'tag' | 'view' | 'attachment' | 'target' | 'user' | 'auth' | 'ai';
+export type AuditEntity = 'lead' | 'account' | 'contact' | 'deal' | 'activity' | 'note' | 'product' | 'quote' | 'order' | 'invoice' | 'report' | 'rate' | 'campaign' | 'ticket' | 'sla' | 'scoring' | 'assignment' | 'workflow' | 'approval' | 'apikey' | 'webhook' | 'validation' | 'customfield' | 'territory' | 'macro' | 'blueprint' | 'cadence' | 'portal' | 'warehouse' | 'module' | 'customrecord' | 'picklist' | 'role' | 'fieldpermission' | 'sharing' | 'security' | 'pipeline' | 'dashboard' | 'article' | 'vendor' | 'purchase' | 'pricebook' | 'webform' | 'tag' | 'view' | 'attachment' | 'target' | 'user' | 'auth' | 'ai' | 'emailtemplate';
 
 /** 字段策略 / Field policy */
 type Policy = 'plain' | 'mask' | 'redact';
@@ -60,6 +60,7 @@ export const AUDIT_FIELDS: Record<Exclude<AuditEntity, 'auth'>, Record<string, P
   security: {},
   // AI 设置与调用记录（调用不含内容）/ AI settings and calls (calls carry no content)
   ai: {},
+  emailtemplate: { name: 'plain', subject: 'plain', isActive: 'plain' },
   // 管道的变更按名称与阶段记录 / pipeline changes record names and stages
   pipeline: {},
   // 仪表盘的变更按名称、共享与组件记录 / dashboard changes record name, sharing and components

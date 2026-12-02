@@ -1,0 +1,29 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM/.claude/worktrees/yonlink-crm-mvp-f11420
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+83 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ tests/email/email.r1-functional.test.ts > email R1 configuration and crypto > SMTP 配置与密钥环解析 / SMTP config and keyring parsing 516ms
+ ✓ tests/email/email.r1-functional.test.ts > email R1 configuration and crypto > 载荷加密：往返、绑定不符、篡改、缺少密钥 / payload encryption 200ms
+ ✓ tests/email/email.r1-functional.test.ts > email R1 configuration and crypto > 状态 / status 267ms
+ ✓ tests/email/email.r1-functional.test.ts > email R1 templates > 模板：权限、校验、唯一、启停、审计 / templates 424ms
+(node:3885170) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/email/email.r1-functional.test.ts > email R1 sending > 拒绝的情况 / refusals 534ms
+ ✓ tests/email/email.r1-functional.test.ts > email R1 sending > 发送：合并字段、Outbox 无明文、元数据、审计、投递 / send, merge, no plaintext, metadata, audit, delivery 379ms
+ ✓ tests/email/email.r1-functional.test.ts > email R1 sending > 联系人、每日上限 / contacts and the daily cap 424ms
+ ✓ tests/email/email.r1-functional.test.ts > email R1 delivery > 4xx 重试、5xx 失败、截止时间 / 4xx retry, 5xx failure, deadline 380ms
+ ✓ tests/email/email.r1-functional.test.ts > email R1 delivery > 密钥不可用暂停不计次、租约过期重新领取、并发不重复、未配置不领取 / key unavailable, lease expiry, concurrency, unconfigured 625ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  11:44:55
+   Duration  6.23s (tests 87%, import 10%, transform 3%)
+

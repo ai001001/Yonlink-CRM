@@ -13,6 +13,7 @@ import { Table, Tag } from 'antd';
 import { AuditTrail } from '@/components/AuditTrail';
 import { usePermissions } from '@/components/AuthProvider';
 import { ContactPortal } from '@/components/ContactPortal';
+import { EmailPanel } from '@/components/EmailPanel';
 import { EmailLink, PhoneLink } from '@/components/PhoneLink';
 import { RecordPage, type FieldConfig } from '@/components/RecordPage';
 import { ScoreDetail, ScoreTag, useScoring } from '@/components/Scoring';
@@ -138,6 +139,7 @@ function ContactView({ id }: { id: string }) {
       tabs={(r, _reload, version) => [
         { key: 'deals', label: t('nav.deals'), children: <ContactDeals key={`deals-${version}`} contactId={r.id} /> },
         { key: 'tickets', label: t('nav.tickets'), children: <ContactTickets key={`tickets-${version}`} contactId={r.id} /> },
+        { key: 'emails', label: t('email.tab'), children: <EmailPanel key={`emails-${version}`} entity="contact" id={r.id} email={r.email} /> },
         { key: 'score', label: t('scoring.score'), children: <ScoreDetail entity="contact" id={r.id} version={version} /> },
         ...(perm.can('portal.manage') ? [{ key: 'portal', label: t('portal.settingsTitle'), children: <ContactPortal contactId={r.id} /> }] : []),
         ...(perm.can('audit.read') ? [{ key: 'audit', label: t('audit.trail'), children: <AuditTrail entityType="contact" entityId={r.id} version={version} /> }] : []),

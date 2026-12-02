@@ -34,7 +34,7 @@ interface Roles {
 const GROUPS: [string, string[]][] = [
   ['records', ['record.read.all', 'record.create', 'record.update.all', 'record.update.own', 'record.delete', 'owner.assign', 'tag.manage', 'view.share']],
   ['sales', ['forecast.manage', 'campaign.manage', 'quote.approve', 'territory.manage', 'portal.manage']],
-  ['automation', ['workflow.manage', 'scoring.manage', 'assignment.manage', 'approval.manage', 'validation.manage', 'cadence.manage', 'blueprint.manage', 'macro.manage']],
+  ['automation', ['workflow.manage', 'scoring.manage', 'assignment.manage', 'approval.manage', 'validation.manage', 'cadence.manage', 'blueprint.manage', 'macro.manage', 'emailtemplate.manage']],
   ['inventory', ['product.manage', 'purchase.read', 'purchase.manage', 'rate.manage']],
   ['service', ['sla.manage', 'kb.manage']],
 ];

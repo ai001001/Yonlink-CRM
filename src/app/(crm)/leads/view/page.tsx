@@ -6,6 +6,7 @@
  */
 'use client';
 
+import { EmailPanel } from '@/components/EmailPanel';
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Tag } from 'antd';
@@ -95,6 +96,7 @@ function LeadView({ id }: { id: string }) {
         ...(blueprint && r.convertedAt === null ? [{ key: 'blueprint', label: t('nav.blueprints'), children: <BlueprintPanel entity="LEAD" record={r as unknown as { id: string } & Record<string, unknown>} onDone={reload} /> }] : []),
         { key: 'activities', label: t('accounts.tabActivities'), children: <RelatedActivities relation={{ leadId: r.id }} /> },
         { key: 'notes', label: t('notes.title'), children: <NotesPanel key={`notes-${version}`} parent={{ leadId: r.id }} ownerId={r.ownerId} /> },
+        { key: 'emails', label: t('email.tab'), children: <EmailPanel key={`emails-${version}`} entity="lead" id={r.id} email={r.email} /> },
         { key: 'attachments', label: t('attachments.title'), children: <AttachmentsPanel parent={{ leadId: r.id }} ownerId={r.ownerId} /> },
         ...(perm.can('audit.read') ? [{ key: 'audit', label: t('audit.trail'), children: <AuditTrail entityType="lead" entityId={r.id} version={version} /> }] : []),
       ]}

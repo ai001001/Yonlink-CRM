@@ -56,6 +56,7 @@ import {
   PieChartOutlined,
   UnorderedListOutlined,
   EllipsisOutlined,
+  MailOutlined,
 } from '@ant-design/icons';
 import { t, tEnum } from '@/i18n';
 import { api } from '@/lib/api';
@@ -162,6 +163,7 @@ const NAV_GROUPS: { key: string; label: string | null; icon?: React.ReactNode; i
       { key: '/cadences', icon: <ScheduleOutlined />, label: t('nav.cadences'), permission: 'cadence.manage' },
       { key: '/portal-settings', icon: <GlobalOutlined />, label: t('nav.portal'), permission: 'portal.manage' },
       { key: '/macros', icon: <PlayCircleOutlined />, label: t('nav.macros'), permission: 'record.update.own' },
+      { key: '/email-templates', icon: <MailOutlined />, label: t('nav.emailTemplates'), permission: 'emailtemplate.manage' },
       { key: '/integrations', icon: <ApiOutlined />, label: t('nav.integrations'), permission: 'integration.manage' },
       { key: '/exchange-rates', icon: <DollarOutlined />, label: t('nav.rates') },
       { key: '/duplicates', icon: <BlockOutlined />, label: t('nav.duplicates') },

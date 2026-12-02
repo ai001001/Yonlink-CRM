@@ -12,6 +12,7 @@ import { Alert, App, Button, Card, DatePicker, Drawer, Form, Input, Modal, Popco
 import { PlusOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { AiSettingsCard } from '@/components/AiAssistant';
+import { EmailStatusCard } from '@/components/EmailPanel';
 import { t, tEnum } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
@@ -358,6 +359,7 @@ export default function IntegrationsPage() {
   return (
     <Card title={t('integrations.title')}>
       <AiSettingsCard />
+      <EmailStatusCard />
       <ApiKeysCard />
       <WebhooksCard />
     </Card>
