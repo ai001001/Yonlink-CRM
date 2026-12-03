@@ -1,0 +1,25 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM/.claude/worktrees/yonlink-crm-mvp-f11420
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+83 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+(node:4067386) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 数据不足、已结束、可能性范围、两年窗口 / insufficient, closed, range, window 1609ms
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 基础为到达当前阶段的赢单率并收缩；阶段影响可能性 / the stage base rate with shrinkage 1012ms
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 修正因素：负责人、金额、客户历史、市场活动 / factors 1086ms
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 风险：预计成交日已过、停留过久、无跟进 / risks 749ms
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 可见范围与租户隔离 / visibility and isolation 805ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  12:29:10
+   Duration  7.63s (tests 91%, import 6%, transform 2%)
+

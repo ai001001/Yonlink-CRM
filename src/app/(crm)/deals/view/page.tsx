@@ -18,6 +18,7 @@ import { BlueprintPanel, useBlueprintStatus } from '@/components/Blueprint';
 import { DealCompetitorsPanel } from '@/components/DealCompetitorsPanel';
 import { DealContactRolesPanel } from '@/components/DealContactRolesPanel';
 import { DealItemsPanel } from '@/components/DealItemsPanel';
+import { PredictionPanel, PredictionTag } from '@/components/DealPrediction';
 import { DealQuotesPanel } from '@/components/DealQuotesPanel';
 import { DealStageHistoryPanel } from '@/components/DealStageHistoryPanel';
 import { NotesPanel } from '@/components/NotesPanel';
@@ -64,6 +65,7 @@ function DealView({ id }: { id: string }) {
           <Tag color="blue">{tEnum('dealStage', r.stage)}</Tag>
           <Tag color="gold">{fmtMoney(r.amount, r.currency)}</Tag>
           <ScoreTag score={r.score} config={scoring.config} />
+          <PredictionTag dealId={r.id} version={`${r.updatedAt}`} />
           <Tag>{r.owner?.name ?? t('common.unassigned')}</Tag>
           <TagEditor path="/api/deals" record={r} onChanged={reload} />
         </>
@@ -71,6 +73,7 @@ function DealView({ id }: { id: string }) {
       tabs={(r, reload, version) => [
         ...(blueprint ? [{ key: 'blueprint', label: t('nav.blueprints'), children: <BlueprintPanel entity="DEAL" record={r as unknown as { id: string } & Record<string, unknown>} onDone={reload} /> }] : []),
         { key: 'items', label: t('items.tab'), children: <DealItemsPanel key={`items-${version}`} deal={r} onChanged={reload} /> },
+        { key: 'prediction', label: t('prediction.tab'), children: <PredictionPanel dealId={r.id} version={version} /> },
         { key: 'quotes', label: t('quotes.tab'), children: <DealQuotesPanel key={`quotes-${version}`} deal={r} /> },
         { key: 'contact-roles', label: t('contactRoles.tab'), children: <DealContactRolesPanel key={`roles-${version}`} deal={r} /> },
         { key: 'competitors', label: t('competitors.tab'), children: <DealCompetitorsPanel key={`competitors-${version}`} deal={r} /> },
