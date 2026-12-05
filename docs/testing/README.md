@@ -105,6 +105,7 @@
 | AI 智能摘要（#63 第一部分，只接自托管模型） | ✅ | ✅ | ⚠️ 两次整轮各 1 个负载偶发失败，已单独验证、负责人批准上线 | [ai-summary.md](ai-summary.md) |
 | 邮件框架（#64 第一部分：模板、加密 Outbox、投递） | ✅ | ✅ | ✅ | [email.md](email.md) |
 | 商机赢单预测（#76，统计） | ✅ | ✅ | ✅ | [deal-prediction.md](deal-prediction.md) |
+| 重复跟进（#77） | ✅ | ✅ | ✅ | [recurring-activities.md](recurring-activities.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

@@ -128,6 +128,7 @@ export const AUDIT_FIELDS: Record<Exclude<AuditEntity, 'auth'>, Record<string, P
   activity: {
     type: 'plain', subject: 'plain', content: 'redact', dueAt: 'plain', completed: 'plain',
     accountId: 'plain', leadId: 'plain', dealId: 'plain', ownerId: 'plain',
+    recurFreq: 'plain', recurInterval: 'plain', recurUntil: 'plain', recurRemaining: 'plain',
   },
 };
 

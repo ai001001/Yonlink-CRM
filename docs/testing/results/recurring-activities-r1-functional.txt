@@ -1,0 +1,25 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM/.claude/worktrees/yonlink-crm-mvp-f11420
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+84 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 下次时间计算 / next due computation 473ms
+(node:238497) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 校验 / validation 469ms
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 完成后生成下一次；不重复生成；审计与通知 / completion generates the next; never twice; audit and notification 630ms
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 结束日期、改为不重复、新建即已完成、负责人停用、批量完成 / end date, stop, created completed, inactive owner, bulk 498ms
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 权限与隔离 / permissions and isolation 324ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  12:51:10
+   Duration  4.95s (tests 82%, import 13%, transform 4%)
+

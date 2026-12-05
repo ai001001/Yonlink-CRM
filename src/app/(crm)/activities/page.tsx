@@ -9,7 +9,7 @@ import { App, Button, Card, Checkbox, Descriptions, Drawer, Input, Popconfirm, S
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { ActivityCalendar } from '@/components/ActivityCalendar';
-import { ActivityFormModal, activityTypeOptions } from '@/components/ActivityFormModal';
+import { ActivityFormModal, activityTypeOptions, recurrenceText } from '@/components/ActivityFormModal';
 import { ActivityRelationFields } from '@/components/ActivityRelationFields';
 import { usePermissions } from '@/components/AuthProvider';
 import { BulkBar } from '@/components/BulkBar';
@@ -188,9 +188,12 @@ export default function ActivitiesPage() {
                 title: t('activities.subject'),
                 dataIndex: 'subject',
                 render: (v: string, r) => (
-                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setDetail(r)}>
-                    {v}
-                  </Button>
+                  <Space size={4}>
+                    <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setDetail(r)}>
+                      {v}
+                    </Button>
+                    {r.recurFreq && <Tag color="purple" data-testid="recur-tag">{recurrenceText(r)}</Tag>}
+                  </Space>
                 ),
               },
               {
@@ -287,6 +290,7 @@ export default function ActivitiesPage() {
           <Descriptions column={1} bordered size="small">
             <Descriptions.Item label={t('activities.type')}>{tEnum('activityType', detail.type)}</Descriptions.Item>
             <Descriptions.Item label={t('activities.subject')}>{detail.subject}</Descriptions.Item>
+            <Descriptions.Item label={t('activities.recur.label')}>{recurrenceText(detail) ?? t('activities.recur.none')}</Descriptions.Item>
             <Descriptions.Item label={t('activities.content')}>
               <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{detail.content}</Typography.Paragraph>
             </Descriptions.Item>

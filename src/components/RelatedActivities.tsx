@@ -11,7 +11,7 @@ import { t, tEnum } from '@/i18n';
 import { api, qs } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import type { Activity, ActivityRelation } from '@/lib/types';
-import { ActivityFormModal } from './ActivityFormModal';
+import { ActivityFormModal, recurrenceText } from './ActivityFormModal';
 import { usePermissions } from './AuthProvider';
 
 export const ACTIVITY_TYPE_COLOR: Record<string, string> = { CALL: 'blue', MEETING: 'purple', VISIT: 'orange', TASK: 'cyan' };
@@ -104,6 +104,7 @@ export function RelatedActivities({ relation }: { relation: ActivityRelation }) 
                 <Space>
                   <Tag color={ACTIVITY_TYPE_COLOR[a.type]}>{tEnum('activityType', a.type)}</Tag>
                   <span style={a.completed ? { textDecoration: 'line-through', color: '#8c8c8c' } : undefined}>{a.subject}</span>
+                  {a.recurFreq && <Tag color="purple">{recurrenceText(a)}</Tag>}
                   {a.completed ? <Tag color="green">{t('activities.completed')}</Tag> : <Tag>{t('activities.pending')}</Tag>}
                 </Space>
               }

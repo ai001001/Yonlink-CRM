@@ -465,6 +465,16 @@ enum ActivityType {
   @@map("activity_type")
 }
 
+/// 跟进重复频率 / activity recurrence frequency
+enum ActivityRecurrence {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+
+  @@map("activity_recurrence")
+}
+
 model Activity {
   id             String         @id @default(uuid()) @db.Uuid
   organizationId String         @map("organization_id") @db.Uuid
@@ -478,6 +488,20 @@ model Activity {
   accountId      String?        @map("account_id") @db.Uuid
   leadId         String?        @map("lead_id") @db.Uuid
   dealId         String?        @map("deal_id") @db.Uuid
+  /// 重复频率（为空表示不重复；须有截止时间）/ recurrence frequency (null = none; needs a due time)
+  recurFreq      ActivityRecurrence? @map("recur_freq")
+  /// 每隔几个单位重复（1–99）/ repeat every N units (1–99)
+  recurInterval  Int?           @map("recur_interval")
+  /// 在此日期之后不再生成（UTC 日期）/ no occurrence after this date (UTC date)
+  recurUntil     DateTime?      @map("recur_until") @db.Date
+  /// 之后还要生成的次数（为空表示不限）/ occurrences still to generate (null = unlimited)
+  recurRemaining Int?           @map("recur_remaining")
+  /// 同一系列共用的 ID（首次的跟进 ID）/ the id shared by a series (the first occurrence's id)
+  seriesId       String?        @map("series_id") @db.Uuid
+  /// 已生成的下一次（防止重复生成）/ the next occurrence already generated (prevents duplicates)
+  recurNextId    String?        @unique @map("recur_next_id") @db.Uuid
+  recurNext      Activity?      @relation("ActivityRecurrence", fields: [recurNextId], references: [id], onDelete: SetNull)
+  recurPrevious  Activity?      @relation("ActivityRecurrence")
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -494,6 +518,7 @@ model Activity {
   @@index([organizationId, accountId])
   @@index([organizationId, leadId])
   @@index([organizationId, dealId])
+  @@index([organizationId, seriesId])
   @@map("activities")
 }
 

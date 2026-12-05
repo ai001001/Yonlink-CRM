@@ -27,6 +27,13 @@ export interface Activity {
   lead: Ref | null;
   deal: Ref | null;
   createdAt: string;
+  /** 重复设置（#77）/ recurrence (#77) */
+  recurFreq?: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY' | null;
+  recurInterval?: number | null;
+  recurUntil?: string | null;
+  recurRemaining?: number | null;
+  seriesId?: string | null;
+  recurNextId?: string | null;
 }
 
 /** 联系人 / Contact */

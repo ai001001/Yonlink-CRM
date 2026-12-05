@@ -1,0 +1,467 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM/.claude/worktrees/yonlink-crm-mvp-f11420
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+84 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > 不带 --reset 重复执行不会重复写入 / re-running without reset adds nothing
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > 不带 --reset 重复执行不会重复写入 / re-running without reset adds nothing
+演示组织已存在，已补齐账号（如需重建数据请加 --reset）/ demo org exists, accounts ensured: 演示涡轮增压器有限公司（演示数据）
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > 不带 --reset 重复执行不会重复写入 / re-running without reset adds nothing 5183ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > --reset 重建业务数据：数量不变、记录为新、账号保留 / reset regenerates data and keeps users
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > --reset 重建业务数据：数量不变、记录为新、账号保留 / reset regenerates data and keeps users
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > --reset 重建业务数据：数量不变、记录为新、账号保留 / reset regenerates data and keeps users 6996ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > 旧演示组织改名复用，账号与审计日志保留，旧业务数据被替换 / legacy org renamed with users and audit kept
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > 旧演示组织改名复用，账号与审计日志保留，旧业务数据被替换 / legacy org renamed with users and audit kept 3123ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > 重建只影响演示组织，其他组织数据不变 / reset touches the demo org only
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > 重建只影响演示组织，其他组织数据不变 / reset touches the demo org only
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > 重建只影响演示组织，其他组织数据不变 / reset touches the demo org only 6849ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 各角色看到的数量符合负责人分配 / counts per role follow ownership
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+(node:238613) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 各角色看到的数量符合负责人分配 / counts per role follow ownership 3132ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 看板各列合计与数据集金额一致（按币种精确）/ board totals equal dataset amounts per currency
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 看板各列合计与数据集金额一致（按币种精确）/ board totals equal dataset amounts per currency 3441ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 工作台：销售代表有待办与逾期提醒 / sales reps get to-dos and overdue items on the dashboard
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 工作台：销售代表有待办与逾期提醒 / sales reps get to-dos and overdue items on the dashboard 3222ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 不使用真实域名：网站与邮箱都是保留域名 / only reserved domains are used
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 不使用真实域名：网站与邮箱都是保留域名 / only reserved domains are used 3128ms
+(node:238679) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 3 个进程并发处理：每个参与只处理一次；同一记录并发加入只成功一个 / concurrent sweeps and enrolls 4422ms
+ ✓ tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 1200 个参与分批处理；定时任务脚本实际运行 / batches and the script 22452ms
+ ✓ tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 数据库约束；删除记录时参与级联删除；组织隔离 / constraints, cascade, isolation 533ms
+stdout | tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 演示节奏：2 个节奏，3 条线索与 2 个商机 3 天前加入，已补建到期步骤 / demo cadences
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 演示节奏：2 个节奏，3 条线索与 2 个商机 3 天前加入，已补建到期步骤 / demo cadences 3952ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 缺少姓名 / missing name → 400 598ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 空白姓名 / blank name → 400 368ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 姓名超长 / name too long → 400 297ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 邮箱非法 / bad email → 400 234ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 状态非法 / bad status → 400 265ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 来源非法 / bad source → 400 242ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 负责人非 UUID / owner not uuid → 400 237ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 类型错误 / wrong type → 400 270ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 非 JSON 请求体 → 400 / non-JSON body 280ms
+(node:238888) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 姓名恰好 100 字符可保存，首尾空白被去除 / exactly 100 chars accepted, whitespace trimmed 285ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 字段错误按字段返回 / field errors are keyed by field 275ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 非法查询参数 {"page":"0"} → 400 / bad query params 224ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 非法查询参数 {"pageSize":"101"} → 400 / bad query params 260ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 非法查询参数 {"page":"abc"} → 400 / bad query params 230ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 非法查询参数 {"status":"nope"} → 400 / bad query params 255ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 非法查询参数 {"q":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"} → 400 / bad query params 220ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 超出最后一页返回空列表但 total 正确 / page past the end is empty with correct total 352ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 搜索中的 SQL/LIKE 特殊字符按字面处理 / SQL & LIKE metacharacters are literal 352ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 非法 id 视为不存在 / malformed id is 404 311ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 invalid input & boundaries > 删除线索时关联跟进记录级联删除 / deleting a lead cascades its activities 396ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 organization isolation > 未登录不可访问 / unauthenticated requests are rejected 221ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 organization isolation > 列表与搜索只返回本组织数据 / list and search are organization scoped 320ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 organization isolation > 篡改 ID 访问其他组织线索：读/改/删均为 404 且数据不变 / IDOR read/update/delete → 404, data untouched 368ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 organization isolation > 不能把负责人设为其他组织用户 / owner from another organization is rejected 292ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 organization isolation > 请求体中的 organizationId/id 等字段被拒绝 / organizationId or id in the body is rejected 268ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 organization isolation > 数据库复合外键阻止跨组织负责人（纵深防御）/ composite FK blocks cross-org owner at DB level 322ms
+ ✓ tests/leads/leads.r2-integration.test.ts > leads R2 search literal wildcards (regression for R2 defect) > 包含 % 的真实名字仍可被搜索到 / names containing % are still found 505ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 relations > 关联不存在的 accountId → 400 598ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 relations > 关联不存在的 leadId → 400 279ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 relations > 关联不存在的 dealId → 400 321ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 relations > 多个关联同时非法时返回全部字段错误 / reports every bad relation 253ms
+(node:238923) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 relations > 删除线索只级联仅关联该线索的跟进 / lead deletion cascades lead-only activities 594ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 relations > 删除线索/商机时，同时关联其他对象的跟进保留并解除该关联 / shared activities survive deletion and are unlinked 607ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 relations > 不关联任何对象的独立任务允许保存 / standalone task without relations is allowed 322ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 relations > 数据库 CHECK 保证完成状态与完成时间一致 / DB CHECK keeps completed and completedAt consistent 311ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"subject":"x"} → 400 231ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"EMAIL","subject":"x"} → 400 259ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL"} → 400 283ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL","subject":" "} → 400 261ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL","subject":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"} → 400 329ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL","subject":"x","content":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"} → 400 249ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL","subject":"x","dueAt":"2027-01-01"} → 400 256ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL","subject":"x","dueAt":"2027-01-01T10:00:00"} → 400 245ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL","subject":"x","dueAt":"not-a-date"} → 400 260ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL","subject":"x","completed":"yes"} → 400 250ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL","subject":"x","completedAt":"2027-01-01T00:00:00Z"} → 400 224ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法输入 {"type":"CALL","subject":"x","organizationId":"00000000-0000-4000-8000-000000000000"} → 400 238ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 主题 200 字、内容 10000 字边界可保存 / length boundaries accepted 273ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 更新时不可清空类型/主题 / type and subject cannot be cleared 285ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法查询 {"type":"X"} → 400 277ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法查询 {"completed":"1"} → 400 214ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法查询 {"sort":"subject"} → 400 257ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 invalid input & boundaries > 非法查询 {"dealId":"abc"} → 400 301ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 organization isolation > 列表与筛选只含本组织 / list scoped 261ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 organization isolation > 跨组织读/改/删跟进 → 404 且数据不变 / IDOR on activities 338ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 organization isolation > 不能通过更新把跟进挂到其他组织的客户/线索/商机 / cannot relink to another org on update 410ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 organization isolation > 不能把负责人设为其他组织用户 / owner from another org rejected 269ms
+ ✓ tests/activities/activities.r2-integration.test.ts > activities R2 organization isolation > 数据库复合外键阻止跨组织关联 / composite FKs block cross-org links 321ms
+(node:238962) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 repeat & concurrency > 重复转化 → 409，不产生多余记录 / second conversion is 409 without side effects 862ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 repeat & concurrency > 并发转化同一线索只成功一次，失败方事务完整回滚 / concurrent conversions: one wins, loser fully rolls back 590ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 缺少 account / missing account → 400 且无任何写入 357ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 非法模式 / bad mode → 400 且无任何写入 330ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 已有客户缺 id / existing without id → 400 且无任何写入 268ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 已有客户 id 非 UUID / bad uuid → 400 且无任何写入 344ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 新客户名为空白 / blank name → 400 且无任何写入 249ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 新客户名超长 / name too long → 400 且无任何写入 280ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 商机缺名称 / deal without name → 400 且无任何写入 311ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 商机金额非法 / bad amount → 400 且无任何写入 252ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 商机阶段非法 / bad stage → 400 且无任何写入 274ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 商机日期非法 / bad date → 400 且无任何写入 285ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 未知字段 / unknown field → 400 且无任何写入 299ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 联系人字段注入 / contact injection → 400 且无任何写入 311ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 已有客户不存在 → 400，事务回滚 / unknown existing account → 400, rolled back 346ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 不能通过新建或编辑把状态设为“已转化” / CONVERTED cannot be set via create or update 300ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 已转化线索不能改状态（409）/ converted lead status is locked 364ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 invalid input > 非法线索 id → 404 / malformed or unknown lead id → 404 294ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 relations after conversion > 删除转化出的商机/客户后，线索仍为已转化且链接置空 / deleting results nulls the links 510ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 relations after conversion > 删除已转化线索不影响客户、联系人、商机 / deleting the lead keeps converted records 404ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 organization isolation > 未登录 401 / unauthenticated 262ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 organization isolation > 不能转化其他组织的线索（404，无写入）/ cannot convert another org lead 285ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 organization isolation > 不能把线索转化到其他组织的客户（400）/ cannot convert into another org account 322ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 organization isolation > 转化产生的记录都属于当前组织 / created records belong to the caller org 315ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 organization isolation > 数据库触发器阻止跨组织转化链接 / DB trigger blocks cross-org links 308ms
+ ✓ tests/leads/lead-conversion.r2-integration.test.ts > lead conversion R2 organization isolation > 数据库 CHECK：已转化必须有转化时间，反之亦然 / DB CHECK keeps status and convertedAt consistent 342ms
+(node:238999) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 assignment > 新建时分配给他人会通知负责人，分配给自己不通知 / create assigned to someone else notifies 752ms
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 assignment > 修改负责人才通知；负责人不变或改回自己不通知 / only an owner change notifies 478ms
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 assignment > 客户、商机、跟进分配都会通知并关联对应记录 / accounts, deals and activities notify too 350ms
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 assignment > 批量分配每条记录各通知一次 / bulk assignment notifies per record 277ms
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 reminders > 到期前 30 分钟内、逾期 24 小时内生成提醒，重复读取不重复生成 / reminder window and idempotency 332ms
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 reminders > 改期撤销未读旧提醒，新时间在窗口内会重新提醒；完成后撤销 / reschedule and completion withdraw 327ms
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 reminders > 已读的提醒不随改期删除 / read reminders survive rescheduling 249ms
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 inbox > 列表最新在前、未读筛选、分页 / newest first, unread filter, paging 365ms
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 inbox > 全部已读、删除单条、清除已读 / mark all read, delete, clear read 318ms
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 inbox > 记录删除后通知随之删除；超过 90 天的通知被清理 / removed with the record; pruned after 90 days 325ms
+stdout | tests/notifications/notifications.r1-functional.test.ts > notifications R1 demo > 演示数据：通知属于接收人负责的记录，未读/已读与定义一致 / demo notifications
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/notifications/notifications.r1-functional.test.ts > notifications R1 demo > 演示数据：通知属于接收人负责的记录，未读/已读与定义一致 / demo notifications 3956ms
+(node:239062) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 transactional consistency > 业务失败不产生审计记录（校验失败、409、404）/ failed operations leave no audit rows 1085ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 transactional consistency > 并发转化：只有一条 lead.convert，失败方的创建记录随事务回滚 / concurrent conversion audits only the winner 745ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 transactional consistency > 审计写入失败时业务写入一并回滚 / an audit failure rolls back the business write 360ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 append-only > ORM 与原生 SQL 均无法修改或删除审计记录 / UPDATE and DELETE are rejected 355ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 append-only > API 只提供查询，不提供修改/删除 / the API exposes no write methods 269ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 append-only > 删除业务记录后其审计记录仍保留可查 / logs outlive deleted records 334ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 redaction > 打码规则 / masking rules 282ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 redaction > 邮箱/电话打码，长文本不记原文，密码与令牌从不出现 / PII masked, long text redacted, secrets never stored 561ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 redaction > 不存在的邮箱登录失败不写日志（无所属组织）/ unknown-email failures are not logged 365ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 只能查询本组织审计记录 / logs are organization scoped 369ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 未登录 401 / unauthenticated 226ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"entityType":"session"} → 400 239ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"entityId":"abc"} → 400 294ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"action":"DROP TABLE"} → 400 299ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"action":"lead"} → 400 370ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"actorId":"1"} → 400 394ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"from":"yesterday"} → 400 241ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"to":"2027-01-01"} → 400 247ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"pageSize":"101"} → 400 233ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"q":"x"} → 400 240ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 非法查询 {"actor":"00000000-0000-4000-8000-000000000000"} → 400 276ms
+ ✓ tests/audit/audit.r2-integration.test.ts > audit R2 isolation & input > 数据库复合外键阻止跨组织操作人 / composite FK blocks cross-org actor 290ms
+(node:239106) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/workflows/workflows.r2-integration.test.ts > workflows R2 concurrency > 20 个并发新建：执行次数 20、通知 20 条 / concurrent creates 1351ms
+ ✓ tests/workflows/workflows.r2-integration.test.ts > workflows R2 concurrency > 上限 98 条时 5 个并发新建：只有 2 个成功 / the cap holds under concurrency 337ms
+ ✓ tests/workflows/workflows.r2-integration.test.ts > workflows R2 isolation and safety > 组织隔离：B 的规则不在 A 执行；被篡改为他组织用户的动作被跳过 / tenant isolation 485ms
+ ✓ tests/workflows/workflows.r2-integration.test.ts > workflows R2 isolation and safety > 数据库约束；损坏的规则数据被安全跳过，写入照常 / database checks and corrupted rules 254ms
+ ✓ tests/workflows/workflows.r2-integration.test.ts > workflows R2 isolation and safety > 通知中心显示工作流提醒；审计日志按对象筛选 / notification centre and audit filter 297ms
+ ✓ tests/workflows/workflows.r2-integration.test.ts > workflows R2 isolation and safety > 100 条启用规则：新建线索 3 秒内完成 / 100 active rules 519ms
+stdout | tests/workflows/workflows.r2-integration.test.ts > workflows R2 demo > 演示规则：通过校验；商机进入商务谈判时创建合同任务并通知经理 / demo rules
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/workflows/workflows.r2-integration.test.ts > workflows R2 demo > 演示规则：通过校验；商机进入商务谈判时创建合同任务并通知经理 / demo rules 3918ms
+(node:239155) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 permissions > 销售代表：可批量改自己线索的状态；他人线索返回 NOT_FOUND 且不变 / sales: own succeed, others not found 775ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 permissions > 销售代表：批量删除与指派给他人整批 403 / sales: bulk delete and assigning to others are rejected 288ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 permissions > 只读用户：批量修改返回逐条 FORBIDDEN，批量删除整批 403 / read-only: forbidden per record, delete 403 274ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 permissions > 经理：可批量改派他人记录 / managers can reassign anyone 411ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 business rules & partial success > 已转化线索不能改状态（CONFLICT），其他照常处理 / converted leads conflict, others proceed 327ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 business rules & partial success > 有商机的客户不能删除（CONFLICT），无商机的被删除 / accounts with deals are kept 395ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 business rules & partial success > 不存在与已删除的 ID 返回 NOT_FOUND；重复删除幂等 / missing ids are NOT_FOUND 255ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 business rules & partial success > 失败的记录不写审计，成功的逐条写 / only successful records are audited 291ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 其他组织的记录一律 NOT_FOUND 且不受影响 / other organizations are untouched 310ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 不能把记录指派给其他组织或停用的用户（整批 400）/ owner must be an active user of the organization 294ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 空 ids / empty ids → 400 193ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 非 UUID / bad uuid → 400 228ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 未知动作 / unknown action → 400 194ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 状态设为已转化 / CONVERTED status → 400 206ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 缺少负责人字段 / missing ownerId → 400 188ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 多余字段 / extra field → 400 214ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 线索不支持改阶段 / stage on leads → 400 197ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 上限 200 条：201 条整批 400，200 条可处理 / limit is 200 records 504ms
+ ✓ tests/bulk/bulk.r2-integration.test.ts > bulk R2 isolation & input > 未登录 401；跟进与商机接口同样校验 / unauthenticated 401 on every bulk endpoint 203ms
+stdout | tests/deal-prediction/deal-prediction.r2-integration.test.ts > deal prediction R2 > 演示数据可得到预测 / demo data yields predictions
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/deal-prediction/deal-prediction.r2-integration.test.ts > deal prediction R2 > 演示数据可得到预测 / demo data yields predictions 4650ms
+(node:239183) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/deal-prediction/deal-prediction.r2-integration.test.ts > deal prediction R2 > 区域范围、结果与查看者无关、推进阶段、性能 / territory, viewer-independent, stage change, performance 1688ms
+(node:239208) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 isolation & validation > 其他用户（同组织或跨组织）看不到、改不了、删不掉我的通知 / other users cannot touch my notifications 923ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 isolation & validation > 跨组织不能把记录分配给别的组织的用户，因而不会产生通知 / no cross-tenant assignment 369ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 isolation & validation > 参数校验 / validation 363ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 isolation & validation > 未登录 401；只读角色也能查看自己的通知 / 401 without a session; read-only users have an inbox too 399ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 reminders > 并发读取未读数只生成一条提醒 / concurrent syncs create one reminder 480ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 reminders > 只提醒自己负责的跟进 / only my own activities remind me 305ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 reminders > 跟进改负责人：撤销原负责人的未读提醒，新负责人收到分配通知和提醒 / reassignment moves the reminder 347ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 reminders > 批量完成撤销提醒；删除跟进时提醒随之删除 / bulk completion withdraws; deletion cascades 361ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 interplay > 删除进回收站后通知删除，恢复记录不恢复通知 / recycle removes, restore does not bring back 397ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 interplay > 查重合并：被合并记录的通知删除；选用另一位负责人时通知新负责人 / merge 460ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 interplay > 线索转化与导入不发通知 / conversion and import do not notify 561ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 interplay > 已读、删除等收件箱操作不写审计 / inbox actions are not audited 272ms
+ ✓ tests/notifications/notifications.r2-integration.test.ts > notifications R2 cors > 跨域预检允许 GET/POST/DELETE / preflight allows the methods used 297ms
+ ✓ tests/calendar/calendar.r1-functional.test.ts > calendar R1 range > 按截止时间 [from, to) 返回，含开始、不含结束，排除无截止时间，升序 / half-open range, ascending 656ms
+ ✓ tests/calendar/calendar.r1-functional.test.ts > calendar R1 range > 筛选：类型、完成状态、负责人 / filters 289ms
+ ✓ tests/calendar/calendar.r1-functional.test.ts > calendar R1 range > 超过 1000 条：只返回前 1000 条并标记 truncated / limit 697ms
+(node:239240) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/calendar/calendar.r1-functional.test.ts > calendar R1 reschedule & view maths > 拖动改期：PATCH dueAt 保留时间点，写审计 / reschedule keeps the time of day 239ms
+ ✓ tests/calendar/calendar.r1-functional.test.ts > calendar R1 reschedule & view maths > 周一起始；月视图 42 天覆盖整月；周视图 7 天 / Monday-based views 207ms
+stdout | tests/calendar/calendar.r1-functional.test.ts > calendar R1 reschedule & view maths > 演示数据：当前月视图范围内有跟进 / demo data has activities in the current month view
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/calendar/calendar.r1-functional.test.ts > calendar R1 reschedule & view maths > 演示数据：当前月视图范围内有跟进 / demo data has activities in the current month view 4201ms
+(node:239269) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 数据不足、已结束、可能性范围、两年窗口 / insufficient, closed, range, window 1867ms
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 基础为到达当前阶段的赢单率并收缩；阶段影响可能性 / the stage base rate with shrinkage 1044ms
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 修正因素：负责人、金额、客户历史、市场活动 / factors 1152ms
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 风险：预计成交日已过、停留过久、无跟进 / risks 855ms
+ ✓ tests/deal-prediction/deal-prediction.r1-functional.test.ts > deal prediction R1 > 可见范围与租户隔离 / visibility and isolation 894ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 permissions > 私有视图人人可建；共享仅管理员与经理 / private for all, sharing for admins and managers 739ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 permissions > 只有创建者能修改；他人私有视图不可见（404）/ only the creator edits 264ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 permissions > 删除：创建者可以；共享视图也可由管理员/经理删除；销售不能删他人共享视图 / delete rules 304ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 permissions > 默认视图只能设为自己可见的视图 / defaults must be visible 258ms
+(node:239299) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/views/views.r2-integration.test.ts > views R2 permissions > 共享视图不扩大可见范围：销售套用含他人负责人的视图仍看不到 / sharing never widens visibility 383ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 跨组织：看不到、改不了、删不了、不能设为默认 / cross-org isolation 328ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 每人每个列表最多 50 个 / limit per user and list 316ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":""} → 400 / invalid view input 272ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":"   "} → 400 / invalid view input 195ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"} → 400 / invalid view input 341ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":"ok","entity":"quotes"} → 400 / invalid view input 214ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":"ok","filters":[]} → 400 / invalid view input 203ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":"ok","filters":"status=NEW"} → 400 / invalid view input 197ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":"ok","filters":{"status":"NEW","page":"2"}} → 400 / invalid view input 249ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":"ok","shared":"yes"} → 400 / invalid view input 196ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":"ok","ownerId":"00000000-0000-4000-8000-000000000000"} → 400 / invalid view input 233ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法视图 {"name":"ok","organizationId":"00000000-0000-4000-8000-000000000000"} → 400 / invalid view input 212ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 非法查询、默认与修改参数 → 400；未登录 401 / invalid queries and auth 286ms
+ ✓ tests/views/views.r2-integration.test.ts > views R2 isolation, limits & input > 数据库约束：筛选必须是对象、名称非空、默认视图不能跨组织 / DB constraints 458ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 visibility > 销售代表只看到自己的；指定他人为负责人为空 / sales reps see their own only 871ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 visibility > 只读与管理员看到全部，可按负责人筛选 / read-only and admins see everything 364ms
+(node:239354) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 visibility > 改期权限：本人可以；他人 404；只读 403；经理可以 / reschedule rights 480ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 visibility > 跨组织：看不到，改不了 / cross-org isolation 471ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"from":""} → 400 / invalid query 209ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"from":"2026-11-01"} → 400 / invalid query 248ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"from":"2026-11-01T00:00:00"} → 400 / invalid query 207ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"to":"2026-11-01T00:00:00Z"} → 400 / invalid query 203ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"to":"2026-10-01T00:00:00Z"} → 400 / invalid query 200ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"to":"2026-12-14T00:00:01Z"} → 400 / invalid query 204ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"type":"EMAIL"} → 400 / invalid query 202ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"completed":"yes"} → 400 / invalid query 247ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"ownerId":"nobody"} → 400 / invalid query 213ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"organizationId":"00000000-0000-4000-8000-000000000000"} → 400 / invalid query 203ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 非法参数 {"page":"2"} → 400 / invalid query 211ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 43 天以内（含夏令时余量）可查询；缺少参数 400；未登录 401 / limits, missing params, auth 298ms
+ ✓ tests/calendar/calendar.r2-integration.test.ts > calendar R2 input > 改期输入：非法时间 400，不能借改期修改负责人越权 / reschedule input 215ms
+(node:239389) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 新增 CALL（电话记录）/ create each type 1423ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 新增 MEETING（会议记录）/ create each type 554ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 新增 VISIT（客户拜访记录）/ create each type 504ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 新增 TASK（任务）/ create each type 324ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 同时关联客户、线索和商机，并返回关联名称 / link account, lead and deal together 421ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 任务带截止时间（UTC 保存）/ task with due time stored as UTC 279ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 完成状态：标记完成记录时间，重新打开清空时间 / complete sets completedAt, reopen clears it 537ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 新建即完成（电话记录）/ create already completed 296ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 编辑：只改主题不影响截止时间与关联；可清除关联 / partial update keeps other fields; relations can be cleared 381ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 详情与删除 / detail and delete 341ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 按类型、完成状态筛选，按主题/内容搜索 / filter by type and status, search subject/content 347ms
+ ✓ tests/activities/activities.r1-functional.test.ts > activities R1 functional > 按截止时间排序：最早在前，无截止时间排最后 / sort by due date, nulls last 329ms
+stdout | tests/demo/demo-data.r1-functional.test.ts
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+ ✓ tests/demo/demo-data.r1-functional.test.ts > demo data R1 > 写入数量与数据集一致，且数据量充足 / counts match the dataset and are substantial 14ms
+ ✓ tests/demo/demo-data.r1-functional.test.ts > demo data R1 > 5 个演示账号角色正确且均标记为演示账号 / five demo users with correct roles 2ms
+ ✓ tests/demo/demo-data.r1-functional.test.ts > demo data R1 > 所有客户、联系人、线索、商机、跟进名称都带【演示】/ every name is labelled 【演示】 11ms
+ ✓ tests/demo/demo-data.r1-functional.test.ts > demo data R1 > 商机覆盖 6 个阶段、3 种币种、3 位负责人 / deals cover all stages, currencies and owners 6ms
+ ✓ tests/demo/demo-data.r1-functional.test.ts > demo data R1 > 日期合理：进行中商机预计成交在未来，已结束的在过去 / open deals close in the future, closed ones in the past 4ms
+ ✓ tests/demo/demo-data.r1-functional.test.ts > demo data R1 > 每个客户恰有 1 位主要联系人 / each account has exactly one primary contact 10ms
+ ✓ tests/demo/demo-data.r1-functional.test.ts > demo data R1 > 跟进含已完成、待办与已逾期，并关联到商机/客户/线索 / activities include done, pending and overdue items 14ms
+ ✓ tests/demo/demo-data.r1-functional.test.ts > demo data R1 > 线索覆盖多种来源与状态（以展会为主）/ leads cover sources and statuses, mostly trade shows 12ms
+ ✓ tests/demo/demo-data.r1-functional.test.ts > demo data R1 > 数据集生成是确定的 / the dataset is deterministic 3ms
+(node:239438) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/recycle/recycle.r1-functional.test.ts > recycle R1 leads > 删除线索进入回收站：快照摘要，原记录与附属数据不在系统中 / delete moves to the bin 1059ms
+ ✓ tests/recycle/recycle.r1-functional.test.ts > recycle R1 leads > 恢复线索：原 ID 与时间、备注、跟进、标签、共享跟进重新关联，条目移除并审计 / restore everything 438ms
+ ✓ tests/recycle/recycle.r1-functional.test.ts > recycle R1 leads > 恢复时已不存在的标签与转化商机被跳过并说明 / vanished links are skipped and reported 503ms
+ ✓ tests/recycle/recycle.r1-functional.test.ts > recycle R1 accounts & deals > 恢复客户：联系人与转化来源线索重新关联 / account restore relinks contacts and conversions 357ms
+ ✓ tests/recycle/recycle.r1-functional.test.ts > recycle R1 accounts & deals > 恢复商机：产品明细、报价单（含明细与原编号）、金额；回收期间报价单号不被复用 / deal restore with items and quotes 553ms
+ ✓ tests/recycle/recycle.r1-functional.test.ts > recycle R1 accounts & deals > 依赖缺失时拒绝恢复且条目保留：客户已删 / 产品已删 / missing parents block the restore 388ms
+ ✓ tests/recycle/recycle.r1-functional.test.ts > recycle R1 accounts & deals > 批量删除进入回收站；按类型与名称筛选 / bulk delete and filters 356ms
+ ✓ tests/recycle/recycle.r1-functional.test.ts > recycle R1 purge & expiry > 彻底删除单条与清空，均写审计 / purge and empty 348ms
+ ✓ tests/recycle/recycle.r1-functional.test.ts > recycle R1 purge & expiry > 过期条目：访问时清除并审计，不能再恢复 / expired entries are removed 246ms
+ ✓ tests/workflows/workflows.r1-functional.test.ts > workflows R1 conditions > 条件：枚举等于/不等于、文本、数字、负责人、为空 / conditions 894ms
+ ✓ tests/workflows/workflows.r1-functional.test.ts > workflows R1 maintenance > 新建、校验、同名、修改、启停、对象不可改、删除、权限、审计 / maintenance 701ms
+ ✓ tests/workflows/workflows.r1-functional.test.ts > workflows R1 maintenance > 每组织最多 100 条 / at most 100 rules 312ms
+(node:239476) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/workflows/workflows.r1-functional.test.ts > workflows R1 execution > 新建时：通知负责人、创建任务、加标签、指派；不满足条件不执行；审计与次数 / on create 399ms
+ ✓ tests/workflows/workflows.r1-functional.test.ts > workflows R1 execution > 编辑时、字段变化时、新建或编辑时；工作流改动不再触发；按创建顺序执行 / triggers and ordering 486ms
+ ✓ tests/workflows/workflows.r1-functional.test.ts > workflows R1 execution > 商机：阶段变化与金额条件、批量改阶段同样触发；改阶段动作写阶段历史 / deals 553ms
+ ✓ tests/workflows/workflows.r1-functional.test.ts > workflows R1 execution > 跳过不可用目标：停用用户、已删标签、已转化线索、无负责人通知；写入不受影响 / skipped actions 315ms
+ ✓ tests/workflows/workflows.r1-functional.test.ts > workflows R1 execution > 网页表单生成的线索触发新建时规则（操作人为空）/ web-form leads fire create rules 365ms
+(node:239499) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/bulk/bulk.r1-functional.test.ts > bulk R1 leads > 批量指派负责人 / assign owner 900ms
+ ✓ tests/bulk/bulk.r1-functional.test.ts > bulk R1 leads > 批量取消分配（ownerId 为 null）/ unassign with null 374ms
+ ✓ tests/bulk/bulk.r1-functional.test.ts > bulk R1 leads > 批量修改状态 / change status 468ms
+ ✓ tests/bulk/bulk.r1-functional.test.ts > bulk R1 leads > 批量删除 / delete 312ms
+ ✓ tests/bulk/bulk.r1-functional.test.ts > bulk R1 leads > 重复 ID 自动去重 / duplicate ids are processed once 253ms
+ ✓ tests/bulk/bulk.r1-functional.test.ts > bulk R1 leads > 每条记录写一条审计 / one audit entry per record 300ms
+ ✓ tests/bulk/bulk.r1-functional.test.ts > bulk R1 accounts, deals, activities > 客户：批量指派与删除 / accounts assign and delete 518ms
+ ✓ tests/bulk/bulk.r1-functional.test.ts > bulk R1 accounts, deals, activities > 商机：批量改阶段、指派、删除 / deals stage, assign, delete 503ms
+ ✓ tests/bulk/bulk.r1-functional.test.ts > bulk R1 accounts, deals, activities > 跟进：批量完成、重新打开、删除 / activities complete, reopen, delete 342ms
+(node:239530) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/recycle/recycle.r2-integration.test.ts > recycle R2 permissions > 销售代表与只读：不能查看、恢复、彻底删除、清空（403）/ sales and read-only are refused 876ms
+ ✓ tests/recycle/recycle.r2-integration.test.ts > recycle R2 permissions > 经理：可查看与恢复，不能彻底删除与清空 / managers restore but cannot purge 358ms
+ ✓ tests/recycle/recycle.r2-integration.test.ts > recycle R2 permissions > 恢复后保持原负责人：销售代表重新看到自己的线索 / the owner sees the restored lead again 500ms
+ ✓ tests/recycle/recycle.r2-integration.test.ts > recycle R2 isolation & robustness > 跨组织：看不到、不能恢复或彻底删除他组织的条目 / cross-org isolation 389ms
+ ✓ tests/recycle/recycle.r2-integration.test.ts > recycle R2 isolation & robustness > 快照中的组织 ID 不可信：恢复时一律写入当前组织 / the snapshot organization id is never trusted 382ms
+ ✓ tests/recycle/recycle.r2-integration.test.ts > recycle R2 isolation & robustness > 并发恢复同一条目：只成功一次 / concurrent restores succeed once 277ms
+ ✓ tests/recycle/recycle.r2-integration.test.ts > recycle R2 isolation & robustness > 恢复后再次删除：重新进入回收站 / delete again after a restore 273ms
+ ✓ tests/recycle/recycle.r2-integration.test.ts > recycle R2 isolation & robustness > 删除审计标记已放入回收站；恢复后审计记录名称 / audit details 261ms
+ ✓ tests/recycle/recycle.r2-integration.test.ts > recycle R2 isolation & robustness > 非法参数与未登录 / invalid input and authentication 291ms
+(node:239557) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/leads/leads.r1-functional.test.ts > leads R1 functional > 新增线索并持久化全部字段，负责人默认当前用户 / create persists all fields, owner defaults to me 675ms
+ ✓ tests/leads/leads.r1-functional.test.ts > leads R1 functional > 只填姓名即可创建，默认状态为新线索 / name only is enough, default status NEW 284ms
+ ✓ tests/leads/leads.r1-functional.test.ts > leads R1 functional > 查看详情 / get detail 369ms
+ ✓ tests/leads/leads.r1-functional.test.ts > leads R1 functional > 编辑线索：部分更新、清空字段、修改状态 / partial update, clearing fields, status change 296ms
+ ✓ tests/leads/leads.r1-functional.test.ts > leads R1 functional > 可将负责人改为本组织其他用户或取消分配 / reassign owner within org or unassign 315ms
+ ✓ tests/leads/leads.r1-functional.test.ts > leads R1 functional > 删除线索 / delete 286ms
+ ✓ tests/leads/leads.r1-functional.test.ts > leads R1 functional > 搜索：姓名、公司、邮箱、手机，不区分大小写 / search name, company, email, mobile case-insensitively 387ms
+ ✓ tests/leads/leads.r1-functional.test.ts > leads R1 functional > 按状态和来源筛选 / filter by status and source 253ms
+ ✓ tests/leads/leads.r1-functional.test.ts > leads R1 functional > 分页：总数、页码、最新优先 / paging: totals, pages, newest first 644ms
+(node:239579) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/leads/lead-conversion.r1-functional.test.ts > lead conversion R1 functional > 转化为新客户 + 联系人（不建商机），字段正确映射 / new account + contact, fields mapped 853ms
+ ✓ tests/leads/lead-conversion.r1-functional.test.ts > lead conversion R1 functional > 自定义新客户名称；无公司名时默认用姓名 / custom account name; falls back to lead name 415ms
+ ✓ tests/leads/lead-conversion.r1-functional.test.ts > lead conversion R1 functional > 同时创建商机：金额、阶段、日期、关联客户 / creates a deal with amount, stage, date 294ms
+ ✓ tests/leads/lead-conversion.r1-functional.test.ts > lead conversion R1 functional > 关联已有客户：已有主要联系人时新联系人不设为主要 / existing account keeps its primary contact 348ms
+ ✓ tests/leads/lead-conversion.r1-functional.test.ts > lead conversion R1 functional > 已有客户没有主要联系人时，新联系人成为主要联系人 / becomes primary when the account has none 261ms
+ ✓ tests/leads/lead-conversion.r1-functional.test.ts > lead conversion R1 functional > 线索的跟进记录关联到新客户与商机，且线索关联保留 / activities move to account and deal, lead link kept 380ms
+ ✓ tests/leads/lead-conversion.r1-functional.test.ts > lead conversion R1 functional > 线索详情返回转化结果；仍可编辑非状态字段 / detail shows result; non-status fields remain editable 282ms
+ ✓ tests/leads/lead-conversion.r1-functional.test.ts > lead conversion R1 functional > 列表可按“已转化”筛选 / list filter by CONVERTED 293ms
+(node:239606) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/audit/audit.r1-functional.test.ts > audit R1: business writes are recorded > 线索新建/修改/删除：操作人、对象、IP、UA 与变更内容 / lead create/update/delete 875ms
+ ✓ tests/audit/audit.r1-functional.test.ts > audit R1: business writes are recorded > 无实际变化的更新不写日志 / no-op updates are not logged 330ms
+ ✓ tests/audit/audit.r1-functional.test.ts > audit R1: business writes are recorded > 客户、联系人、商机、跟进的增删改都被记录 / accounts, contacts, deals, activities 665ms
+ ✓ tests/audit/audit.r1-functional.test.ts > audit R1: business writes are recorded > 线索转化：转化事件及其创建的客户/联系人/商机均有记录 / conversion and created records 356ms
+ ✓ tests/audit/audit.r1-functional.test.ts > audit R1: auth events > 登录成功、失败（密码错误）与退出均被记录，失败原因不含密码 / login, failed login and logout 406ms
+ ✓ tests/audit/audit.r1-functional.test.ts > audit R1: auth events > 停用账号登录失败原因为 inactive / inactive account reason 262ms
+ ✓ tests/audit/audit.r1-functional.test.ts > audit R1: query API > 按对象、对象 ID、操作、操作人、时间筛选并分页，最新在前 / filters and paging 349ms
+(node:239628) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/record-page/record-page.r1-functional.test.ts > record page R1 timeline > 合并跟进、备注、修改记录，最新在前 / merges activities, notes and changes, newest first 838ms
+ ✓ tests/record-page/record-page.r1-functional.test.ts > record page R1 timeline > 分页不漏不重（含同一时刻的条目）/ paging loses or repeats nothing, ties included 580ms
+ ✓ tests/record-page/record-page.r1-functional.test.ts > record page R1 timeline > 可见范围、区域只读、IP、参数校验 / visibility, territory, IPs, validation 601ms
+ ✓ tests/record-page/record-page.r1-functional.test.ts > record page R1 timeline > 单字段修改：只改提交的字段、写审计并出现在时间线 / single-field edits 367ms
+(node:239653) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/cadences/cadences.r1-functional.test.ts > cadences R1 maintenance > 校验、同名、权限、对象不可改、删除、审计、上限 / maintenance 1064ms
+ ✓ tests/cadences/cadences.r1-functional.test.ts > cadences R1 enroll and run > 加入：第 0 天立即创建；按天数执行、补建、完成；重复加入与拒绝情形 / enroll and progress 864ms
+ ✓ tests/cadences/cadences.r1-functional.test.ts > cadences R1 enroll and run > 退出：状态变化、转化、商机阶段；停用暂停；停止；改步骤重算；负责人缺失给加入人；审计 / exits, pause, stop, edits 839ms
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 下次时间计算 / next due computation 505ms
+(node:239680) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 校验 / validation 419ms
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 完成后生成下一次；不重复生成；审计与通知 / completion generates the next; never twice; audit and notification 691ms
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 结束日期、改为不重复、新建即已完成、负责人停用、批量完成 / end date, stop, created completed, inactive owner, bulk 523ms
+ ✓ tests/recurring-activities/recurring-activities.r1-functional.test.ts > recurring activities R1 > 权限与隔离 / permissions and isolation 304ms
+ ✓ tests/views/views.r1-functional.test.ts > views R1 basics > 新建：名称去空格、去掉空筛选值、默认私有 / create normalises 742ms
+ ✓ tests/views/views.r1-functional.test.ts > views R1 basics > 各列表白名单：允许的字段与取值；不属于该列表的字段或非法取值 400 / per-list whitelist 344ms
+ ✓ tests/views/views.r1-functional.test.ts > views R1 basics > 列表：自己的与共享的，私有在前、按名称排序；同名 409 / list and uniqueness 252ms
+ ✓ tests/views/views.r1-functional.test.ts > views R1 basics > 更新筛选、重命名（重名 409）、删除 / update, rename, delete 467ms
+ ✓ tests/views/views.r1-functional.test.ts > views R1 basics > 默认视图：设置、替换、取消；删除视图时默认随之清除 / default views 383ms
+ ✓ tests/views/views.r1-functional.test.ts > views R1 sharing & applying > 共享：他人可见可设为默认；取消共享后移除他人的默认；共享视图的增改删写审计 / sharing 345ms
+(node:239701) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/views/views.r1-functional.test.ts > views R1 sharing & applying > 套用视图的筛选条件与直接查询列表结果一致 / applying a view equals querying with its filters 439ms
+(node:239771) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/recurring-activities/recurring-activities.r2-integration.test.ts > recurring activities R2 > 并发完成只生成一次 / concurrent completion generates once 1185ms
+ ✓ tests/recurring-activities/recurring-activities.r2-integration.test.ts > recurring activities R2 > 日历、提醒、时间线 / calendar, reminders, timeline 800ms
+ ✓ tests/recurring-activities/recurring-activities.r2-integration.test.ts > recurring activities R2 > 租户隔离 / isolation 468ms
+(node:239804) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/record-page/record-page.r2-integration.test.ts > record page R2 > 自定义字段单项修改；蓝图控制的阶段 / single custom field edit; blueprint-controlled stage 1155ms
+ ✓ tests/record-page/record-page.r2-integration.test.ts > record page R2 > 线索转化、删除备注、跟进改派、工作流修改 / conversion, note deletion, reassignment, workflow changes 788ms
+ ✓ tests/record-page/record-page.r2-integration.test.ts > record page R2 > API 密钥按其用户 / API keys act as their user 294ms
+ ✓ tests/i18n/i18n.r2-integration.test.ts > i18n R2 source guard > 界面源码（src/app、src/components、src/lib）不含硬编码中文或全角标点 / no hardcoded CJK in UI code 76ms
+ ✓ tests/i18n/i18n.r2-integration.test.ts > i18n R2 source guard > 扫描器本身能发现问题（自检）/ the scanner itself detects violations 1ms
+ ✓ tests/i18n/i18n.r2-integration.test.ts > i18n R2 browser locale > 读取浏览器保存的英文；非法值或存储不可用时回退中文 / stored locale and fallbacks 9ms
+ ✓ tests/i18n/i18n.r2-integration.test.ts > i18n R2 server parameters > 非法语言参数：导出、模板、导入均 400 / invalid locale parameters 697ms
+(node:239833) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/i18n/i18n.r2-integration.test.ts > i18n R2 server parameters > 四类导出的英文表头不含中文；用户录入的中文数据原样保留 / English headers, user data untouched 677ms
+ ✓ tests/i18n/i18n.r2-integration.test.ts > i18n R2 server parameters > 语言参数不影响筛选，也不写入导出审计的筛选条件 / the locale is not a filter 303ms
+ ✓ tests/i18n/i18n.r1-functional.test.ts > i18n R1 dictionaries > 英文覆盖全部 key，且没有多余 key、没有空值 / English covers every key 71ms
+ ✓ tests/i18n/i18n.r1-functional.test.ts > i18n R1 dictionaries > 每个 key 的占位符在中英文中一致 / placeholders match per key 54ms
+ ✓ tests/i18n/i18n.r1-functional.test.ts > i18n R1 dictionaries > 英文文案不含中文与全角标点（语言名“中文”除外）/ no CJK in English except the language name 2ms
+ ✓ tests/i18n/i18n.r1-functional.test.ts > i18n R1 dictionaries > 翻译函数：服务端默认中文、按语言翻译、枚举、全部语言与枚举代码 / translation helpers 2ms
+(node:239854) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/i18n/i18n.r1-functional.test.ts > i18n R1 CSV > 导出：英文表头、英文枚举与时间列后缀；默认仍为中文 / English export headers and enums 878ms
+ ✓ tests/i18n/i18n.r1-functional.test.ts > i18n R1 CSV > 模板：英文表头与英文示例行；英文模板可直接预检导入 / English template imports as-is 260ms
+ ✓ tests/i18n/i18n.r1-functional.test.ts > i18n R1 CSV > 导入：中英文列名与字段名、中英文枚举标签与代码混用均可识别 / mixed headers and enum labels 259ms
+ ✓ tests/i18n/i18n.r1-functional.test.ts > i18n R1 CSV > 缺少必填列时按请求语言提示列名 / the missing column is reported in the request locale 219ms
+
+ Test Files  32 passed (32)
+      Tests  336 passed (336)
+   Start at  12:51:16
+   Duration  237.77s (tests 92%, import 7%, transform 1%)
+
