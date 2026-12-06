@@ -4,9 +4,9 @@
  * 通知链接打开模块页的该记录。结束时停用新建的规则并删除测试记录，避免影响其他用例。
  * Custom module workflows end to end; disables its rule and deletes its record afterwards.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { DEMO_MODULE_WORKFLOW } from '../prisma/demo-data';
-import { nav } from './helpers';
+import { nav, pickOption as pick } from './helpers';
 
 const SAVE = /保\s*存/;
 
@@ -25,21 +25,6 @@ async function api(page: Page, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path
   return res.status() === 204 ? null : res.json();
 }
 
-/**
- * 在弹窗内按标签选择下拉选项，按结果确认（下拉框显示该选项）。
- * Pick an option in a dialog select by label and confirm by outcome (the select shows it).
- */
-async function pick(page: Page, scope: Locator, label: string, option: string) {
-  const select = scope.getByLabel(label, { exact: true });
-  const box = select.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
-  await expect(async () => {
-    if (!(await box.textContent())?.includes(option)) {
-      await select.click({ timeout: 2000 });
-      await page.locator('.ant-select-dropdown:visible').getByTitle(option, { exact: true }).click({ timeout: 2000 });
-    }
-    await expect(box).toContainText(option, { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-}
 
 test('经理：新建自定义模块的工作流规则并触发 / manager: a custom module workflow rule fires', async ({ page }) => {
   test.setTimeout(150_000);

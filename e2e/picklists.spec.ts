@@ -4,20 +4,11 @@
  * 停用并修改赢单概率 → 商机表单不含停用阶段、筛选仍可选、销售预测说明显示新概率；审计日志记录修改；非管理员看不到入口。
  * Configurable picklists round 3: end-to-end regression in the E2E organization (demo data untouched).
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { nav, sideMenu, signIn } from './helpers';
+import { expect, test } from '@playwright/test';
+import { nav, sideMenu, signIn, readOptions as optionsOf } from './helpers';
 
 const SAVE = /保\s*存/;
 
-/** 打开下拉框并读取选项 / open a select and read its options */
-async function optionsOf(page: Page, select: Locator): Promise<string[]> {
-  await select.click();
-  const dropdown = page.locator('.ant-select-dropdown:visible');
-  await expect(dropdown).toBeVisible();
-  const items = await dropdown.locator('.ant-select-item-option').allInnerTexts();
-  await page.keyboard.press('Escape');
-  return items.map((x) => x.trim());
-}
 
 test('管理员：线索来源与商机阶段的配置在各页面生效 / admin: pick lists apply across pages', async ({ page }) => {
   test.setTimeout(150_000);
@@ -46,8 +37,16 @@ test('管理员：线索来源与商机阶段的配置在各页面生效 / admin
   expect(sources).not.toContain('电话开发');
   expect(sources).not.toContain('官网');
   await form.getByLabel('姓名').fill('E2E 直播线索');
-  await form.getByLabel('线索来源').click();
-  await page.locator('.ant-select-dropdown:visible').getByTitle('E2E 直播间', { exact: true }).click();
+  // 按结果确认选中 / confirm the pick by outcome
+  const source = form.getByLabel('线索来源');
+  const sourceBox = source.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
+  await expect(async () => {
+    if (!(await sourceBox.textContent())?.includes('E2E 直播间')) {
+      await source.click({ timeout: 2000 });
+      await page.locator('.ant-select-dropdown:visible').getByTitle('E2E 直播间', { exact: true }).click({ timeout: 2000 });
+    }
+    await expect(sourceBox).toContainText('E2E 直播间', { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
   await form.getByRole('button', { name: SAVE }).click();
   await expect(form).toBeHidden();
   await expect(page.getByRole('row', { name: /E2E 直播线索/ })).toContainText('E2E 直播间');

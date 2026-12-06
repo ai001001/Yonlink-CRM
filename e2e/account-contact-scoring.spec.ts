@@ -84,12 +84,20 @@ test('只读用户只能查看客户与联系人评分规则 / read-only users o
   await demoSignIn(page, '周会计');
   // 规则条数不固定（同一数据库中的其他用例可能新增规则），只检查有规则且只读
   // the rule count is not fixed (other tests in the same database may add rules); check they exist and are read-only
-  for (const menu of ['客户', '联系人'] as const) {
+  for (const [menu, path] of [
+    ['客户', /\/accounts\/?$/],
+    ['联系人', /\/contacts\/?$/],
+  ] as const) {
     await nav(page, menu);
+    // 等页面切换完成，避免检查与点击落在上一页 / wait for the page switch so checks and clicks do not hit the previous page
+    await expect(page).toHaveURL(path);
     await expect(page.locator('.ant-table-tbody').getByTestId('lead-score').first()).toBeVisible();
-    await page.getByRole('button', { name: '评分规则' }).click();
     const modal = page.getByRole('dialog', { name: '评分规则' });
-    await expect(modal.getByTestId('scoring-rules').getByLabel(/^分值 \d+$/).first()).toBeVisible();
+    // 按结果打开：弹窗未出现时再点击 / open by outcome: click again until the dialog shows
+    await expect(async () => {
+      if (!(await modal.isVisible())) await page.getByRole('button', { name: '评分规则' }).click({ timeout: 2000 });
+      await expect(modal.getByTestId('scoring-rules').getByLabel(/^分值 \d+$/).first()).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 20000 });
     await expect(modal.getByLabel('分值 1', { exact: true })).toBeDisabled();
     await expect(modal.getByTestId('scoring-add')).toHaveCount(0);
     await expect(modal.getByRole('button', { name: /保\s*存/ })).toHaveCount(0);

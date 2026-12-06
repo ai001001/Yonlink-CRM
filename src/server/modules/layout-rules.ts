@@ -70,7 +70,8 @@ async function catalogOf(organizationId: string, entity: CustomEntity): Promise<
   const conditions: Record<string, FieldDef> = { ...STANDARD_CONDITIONS[entity] };
   const targets = new Set(STANDARD_TARGETS[entity]);
   for (const d of await fieldsOf(organizationId, entity)) {
-    if (!d.isActive) continue;
+    // 公式字段只读且不保存值，不能作条件或目标 / formula fields are read-only and unstored: neither conditions nor targets
+    if (!d.isActive || d.type === 'FORMULA') continue;
     const key = CUSTOM + d.key;
     targets.add(key);
     conditions[key] =

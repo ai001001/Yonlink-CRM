@@ -470,7 +470,7 @@ export default function DealsPage() {
                         </Descriptions.Item>
                       )}
                     </Descriptions>
-                    <CustomFieldValues defs={customDefs} values={detail.custom} />
+                    <CustomFieldValues defs={customDefs} values={detail.custom} record={detail} />
                   </>
                 ),
               },

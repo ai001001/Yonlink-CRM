@@ -3,8 +3,8 @@
  * “无跟进” → 优先级变为紧急时通知 → 修改工单优先级后收到通知 → 停用规则）。结束时停用新建的规则，避免影响其他用例。
  * Account and ticket workflows round 3: end-to-end regression; disables its rule afterwards.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { nav } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { nav, pickOption as pick } from './helpers';
 
 const SAVE = /保\s*存/;
 
@@ -24,22 +24,6 @@ async function api(page: Page, method: 'GET' | 'POST' | 'PATCH', path: string, d
   return res.json();
 }
 
-/**
- * 在弹窗内按标签选择下拉选项，按结果确认（下拉框显示该选项）。
- * Pick an option in a dialog select by label and confirm by outcome (the select shows it).
- */
-async function pick(page: Page, scope: Locator, label: string, option: string) {
-  const select = scope.getByLabel(label, { exact: true });
-  // 该输入框所在的下拉框根元素（同名选项可能出现在多个下拉框中，只看这一个）/ the select root of this input only
-  const box = select.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
-  await expect(async () => {
-    if (!(await box.textContent())?.includes(option)) {
-      await select.click({ timeout: 2000 });
-      await page.locator('.ant-select-dropdown:visible').getByTitle(option, { exact: true }).click({ timeout: 2000 });
-    }
-    await expect(box).toContainText(option, { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-}
 
 test('经理：新建服务工单的工作流规则并触发 / manager: a ticket workflow rule fires', async ({ page }) => {
   test.setTimeout(150_000);

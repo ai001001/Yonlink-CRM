@@ -48,7 +48,13 @@ export const moduleUpdateSchema = z.strictObject({ name: requiredText(50), descr
 export const moduleListSchema = z.strictObject({ active: z.literal('true').optional() });
 /** 新建字段 / create a field */
 export const moduleFieldCreateSchema = z
-  .strictObject({ label: requiredText(50), type: z.enum(CustomFieldType), options: fieldOptions.default([]), required: z.boolean().default(false) })
+  .strictObject({
+    label: requiredText(50),
+    // 自定义模块不支持公式字段（#81）/ custom modules have no formula fields (#81)
+    type: z.enum(CustomFieldType).refine((v) => v !== CustomFieldType.FORMULA, 'not_allowed'),
+    options: fieldOptions.default([]),
+    required: z.boolean().default(false),
+  })
   .superRefine(checkFieldDef);
 /** 修改字段（类型不可改）/ update a field (the type is fixed) */
 export const moduleFieldUpdateSchema = customFieldUpdateSchema;

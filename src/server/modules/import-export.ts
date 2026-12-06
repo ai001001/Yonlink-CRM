@@ -19,6 +19,7 @@ import { parseCsv, toCsv, uncsvCell } from '../csv';
 import { excelSerialToDate, readXlsx } from '../xlsx-read';
 import type { PicklistField } from '@/generated/prisma/enums';
 import { prisma } from '../db';
+import { formulaFieldTypes, formulaValue, isCustomKey } from '@/lib/formula';
 import { hiddenCustomKeys, hiddenFields, lockedCustomKeys, lockedFields, type FieldEntity } from '../field-security';
 import { ApiError } from '../errors';
 import { assertCanUpdate, can, requirePermission } from '../permissions';
@@ -124,7 +125,7 @@ async function finish(
   rows: unknown[][],
   truncated: boolean,
   formats: Record<number, NumberFormat> = {},
-  custom?: { entity: CustomEntity; values: Prisma.JsonValue[] },
+  custom?: { entity: CustomEntity; records: { custom: Prisma.JsonValue }[] },
   hide: number[] = [],
 ): Promise<ExportResult | ListXlsxResult> {
   // 去掉隐藏的列，数字格式随列序号前移 / drop hidden columns; number formats follow the shifted indexes
@@ -137,11 +138,24 @@ async function finish(
   // 自定义字段（启用且未隐藏的）追加在最后几列 / active, visible custom fields are appended as the last columns
   if (custom) {
     const hiddenKeys = hiddenCustomKeys(ctx, custom.entity);
-    const defs = (await fieldsOf(ctx.organizationId, custom.entity)).filter((d) => d.isActive && !hiddenKeys.has(d.key));
+    const all = await fieldsOf(ctx.organizationId, custom.entity);
+    const defs = all.filter((d) => d.isActive && !hiddenKeys.has(d.key));
+    // 公式字段按记录计算（#81）；引用了隐藏字段的公式不输出 / formula fields are computed per record (#81); none when they use hidden fields
+    const fieldTypes = formulaFieldTypes(custom.entity, all.filter((d) => d.isActive));
+    const hiddenStd = new Set(hiddenFields(ctx, custom.entity));
+    const hidden = (name: string) => (isCustomKey(name) ? hiddenKeys.has(name) : hiddenStd.has(name));
+    const today = new Date().toISOString().slice(0, 10);
     header = [...header, ...defs.map((d) => d.label)];
     rows = rows.map((r, i) => {
-      const v = (custom.values[i] ?? {}) as Record<string, unknown>;
-      return [...r, ...defs.map((d) => (typeof v[d.key] === 'boolean' ? translate(locale, v[d.key] ? 'common.yes' : 'common.no') : (v[d.key] ?? null)))];
+      const rec = (custom.records[i] ?? { custom: {} }) as Record<string, unknown>;
+      const v = (rec.custom ?? {}) as Record<string, unknown>;
+      return [
+        ...r,
+        ...defs.map((d) => {
+          const x = d.type === 'FORMULA' ? formulaValue(d, rec, fieldTypes, { today, hidden }) : v[d.key];
+          return typeof x === 'boolean' ? translate(locale, x ? 'common.yes' : 'common.no') : (x ?? null);
+        }),
+      ];
     });
   }
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -200,7 +214,7 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
       data.map((l) => [l.name, l.company, l.title, l.phone, l.mobile, l.email, tEnum('leadSource', l.source), tEnum('leadStatus', l.status), l.owner?.name, l.owner?.email, fmtTime(l.createdAt), l.description]),
       truncated,
       {},
-      { entity: 'LEAD', values: data.map((r) => r.custom) },
+      { entity: 'LEAD', records: data },
       hideCols('LEAD', { 2: 'title', 3: 'phone', 4: 'mobile', 5: 'email', 11: 'description' }),
     );
   }
@@ -292,7 +306,7 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
       data.map((c) => [c.name, c.title, c.phone, c.email, c.isPrimary ? t('common.yes') : t('common.no'), c.account.name, c.account.owner?.name, fmtTime(c.createdAt)]),
       truncated,
       {},
-      { entity: 'CONTACT', values: data.map((r) => r.custom) },
+      { entity: 'CONTACT', records: data },
       hideCols('CONTACT', { 1: 'title', 2: 'phone', 3: 'email' }),
     );
   }
@@ -318,7 +332,7 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
       data.map((a) => [a.name, tEnum('industry', a.industry), a.phone, a.website, a.address, a.owner?.name, a.owner?.email, a.contacts[0]?.name, a._count.contacts, fmtTime(a.createdAt), a.description, a.territory?.name]),
       truncated,
       { 8: 'int' },
-      { entity: 'ACCOUNT', values: data.map((r) => r.custom) },
+      { entity: 'ACCOUNT', records: data },
       hideCols('ACCOUNT', { 2: 'phone', 3: 'website', 4: 'address', 10: 'description' }),
     );
   }
@@ -344,7 +358,7 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
       data.map((d) => [d.name, d.account.name, d.amount.toFixed(2), d.currency, tEnum('dealStage', d.stage), fmtDate(d.expectedCloseDate), d.owner?.name, d.owner?.email, fmtTime(d.createdAt), d.description, d.pipeline.name]),
       truncated,
       { 2: 'money' },
-      { entity: 'DEAL', values: data.map((r) => r.custom) },
+      { entity: 'DEAL', records: data },
       hideCols('DEAL', { 9: 'description' }),
     );
   }
@@ -690,7 +704,7 @@ export async function analyzeImport(ctx: AuthContext, entity: ImportEntity, inpu
   if (!table.length) throw new ApiError(400, 'VALIDATION_ERROR', 'No data rows', { csv: ['no_rows'] });
   const header = table[0]!.map((h) => h.trim());
   const defs = COLUMNS[entity];
-  const customDefs = (await fieldsOf(ctx.organizationId, FIELD_ENTITY[entity])).filter((d) => d.isActive);
+  const customDefs = (await fieldsOf(ctx.organizationId, FIELD_ENTITY[entity])).filter((d) => d.isActive && d.type !== 'FORMULA');
   const locale = input.lang ?? DEFAULT_LOCALE;
   return {
     headers: header,
@@ -724,7 +738,8 @@ export async function importCsv(ctx: AuthContext, entity: BaseImportEntity, inpu
   const header = table[0]!.map((h) => h.trim());
   const defs = COLUMNS[entity];
   const fieldEntity = FIELD_ENTITY[entity];
-  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive);
+  // 公式字段不能导入 / formula fields cannot be imported
+  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive && d.type !== 'FORMULA');
   const lockedKeys = lockedCustomKeys(ctx, fieldEntity);
   const { indexOf, customCols, unknownColumns } = mapColumns(header, defs, customDefs, input.mapping);
   const missing = defs.filter((d) => d.required && indexOf[d.field] === undefined);

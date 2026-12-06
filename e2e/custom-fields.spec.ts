@@ -3,8 +3,8 @@
  * 选择后保存 → 线索详情的“自定义字段”显示值；客户详情显示演示字段值）。新建字段不设必填，避免影响共用测试库的其他用例。
  * Custom fields round 3: end-to-end regression on the demo data.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { nav } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { nav, pickOption as pick } from './helpers';
 
 const SAVE = /保\s*存/;
 
@@ -15,18 +15,6 @@ async function demoSignIn(page: Page, name: string) {
   await expect(page.getByTestId('user-menu')).toContainText(name);
 }
 
-/** 在弹窗内选择下拉选项并按结果确认 / pick a select option in a dialog, confirmed by outcome */
-async function pick(page: Page, scope: Locator, label: string, option: string) {
-  const select = scope.getByLabel(label, { exact: true });
-  const box = select.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
-  await expect(async () => {
-    if (!(await box.textContent())?.includes(option)) {
-      await select.click({ timeout: 2000 });
-      await page.locator('.ant-select-dropdown:visible').getByTitle(option, { exact: true }).click({ timeout: 2000 });
-    }
-    await expect(box).toContainText(option, { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-}
 
 test('管理员：新建自定义字段并在线索表单与详情中使用 / admin: create and use a custom field', async ({ page }) => {
   test.setTimeout(150_000);

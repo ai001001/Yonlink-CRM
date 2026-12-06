@@ -15,7 +15,7 @@ import dayjs from 'dayjs';
 import { AiSummaryButton } from '@/components/AiAssistant';
 import { AuditChanges, actionLabel, type AuditLogEntry } from '@/components/AuditChanges';
 import { usePermissions } from '@/components/AuthProvider';
-import { useCustomFields, type CustomEntity, type CustomFieldDef } from '@/components/CustomFields';
+import { computeFormula, useCustomFields, type CustomEntity, type CustomFieldDef } from '@/components/CustomFields';
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, qs } from '@/lib/api';
 import { fieldHidden, fieldReadOnly } from '@/lib/field-access';
@@ -313,8 +313,19 @@ export function RecordPage<R extends BaseRecord>({
               />
             ))}
             {customDefs.filter((d) => !layout.hidden.has(`custom.${d.key}`)).map((d) => {
-              const raw = record.custom?.[d.key];
-              const display = raw === undefined || raw === null || raw === '' ? null : d.type === 'CHECKBOX' ? (raw ? t('common.yes') : t('common.no')) : d.type === 'DATE' ? fmtDate(String(raw)) : String(raw);
+              // 公式字段（#81）按记录计算，只读 / formula fields (#81) are computed from the record and read-only
+              const formula = d.type === 'FORMULA';
+              const raw = formula ? computeFormula(d, record, customDefs) : record.custom?.[d.key];
+              const display =
+                raw === undefined || raw === null || raw === ''
+                  ? null
+                  : typeof raw === 'boolean' || d.type === 'CHECKBOX'
+                    ? raw
+                      ? t('common.yes')
+                      : t('common.no')
+                    : d.type === 'DATE' || (formula && d.formulaResultType === 'DATE')
+                      ? fmtDate(String(raw))
+                      : String(raw);
               // 字段依赖（#79）：按父字段当前的值限制选项 / field dependencies (#79): options follow the parent's current value
               const allowed = layout.options.get(`custom.${d.key}`) ?? d.options;
               const options = d.type === 'CHECKBOX' ? [{ value: 'true', label: t('common.yes') }, { value: 'false', label: t('common.no') }] : d.options.filter((o) => allowed.includes(o)).map((o) => ({ value: o, label: o }));
@@ -327,7 +338,7 @@ export function RecordPage<R extends BaseRecord>({
                   initial={raw === undefined || raw === null ? null : String(raw)}
                   options={options}
                   required={d.required}
-                  canEdit={canEdit && !d.readOnly}
+                  canEdit={canEdit && !d.readOnly && !formula}
                   onSave={(v) => save({ custom: { [d.key]: d.type === 'CHECKBOX' ? v === 'true' : d.type === 'NUMBER' && v !== null ? v.trim() : v } })}
                 />
               );

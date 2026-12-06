@@ -2225,6 +2225,8 @@ enum CustomFieldType {
   CHECKBOX
   URL
   EMAIL
+  /// 公式（只读，按表达式计算；仅线索、客户、联系人、商机）/ formula (read-only, computed; leads, accounts, contacts and deals only)
+  FORMULA
 
   @@map("custom_field_type")
 }
@@ -2246,6 +2248,12 @@ model CustomField {
   required       Boolean         @default(false)
   isActive       Boolean         @default(true) @map("is_active")
   position       Int
+  /// 公式表达式（仅 FORMULA）/ formula expression (FORMULA only)
+  formulaExpression String?      @map("formula_expression") @db.VarChar(1000)
+  /// 公式结果类型：NUMBER、TEXT、DATE、BOOLEAN（仅 FORMULA）/ formula result type (FORMULA only)
+  formulaResultType String?      @map("formula_result_type") @db.VarChar(10)
+  /// 数字结果的小数位数 0–4（仅数字结果）/ decimals of a number result, 0–4 (number results only)
+  formulaDecimals   Int?         @map("formula_decimals") @db.SmallInt
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)

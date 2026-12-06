@@ -5,9 +5,12 @@
  * Field dependencies end to end; deletes its dependency and custom field afterwards (no account is saved).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { nav, signIn } from './helpers';
+import { nav, signIn, pickOption as pick, readOptions } from './helpers';
 
 const SAVE = /保\s*存/;
+
+/** 读取字段的下拉选项 / read a field's options */
+const optionsOf = (page: Page, scope: Locator, label: string) => readOptions(page, scope.getByLabel(label, { exact: true }));
 
 /** 用当前会话调用接口 / call the API with the current session */
 async function api(page: Page, method: 'GET' | 'POST' | 'DELETE', path: string, data?: object) {
@@ -34,29 +37,7 @@ async function multiPick(page: Page, scope: Locator, label: string, options: str
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
 }
 
-/** 按完整标签选单个下拉项，按结果确认（“行业”是“细分行业”的一部分）/ pick by exact label, confirmed by outcome ("行业" is part of "细分行业") */
-async function pick(page: Page, scope: Locator, label: string, option: string) {
-  const select = scope.getByLabel(label, { exact: true });
-  const box = select.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
-  await expect(async () => {
-    if (!(await box.textContent())?.includes(option)) {
-      await select.click({ timeout: 2000 });
-      await page.locator('.ant-select-dropdown:visible').last().getByTitle(option, { exact: true }).click({ timeout: 2000 });
-    }
-    await expect(box).toContainText(option, { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-}
 
-/** 打开下拉，读取可见的选项 / open a select and read its visible options */
-async function optionsOf(page: Page, scope: Locator, label: string): Promise<string[]> {
-  await scope.getByLabel(label, { exact: true }).click();
-  const dropdown = page.locator('.ant-select-dropdown:visible').last();
-  await expect(dropdown.locator('.ant-select-item-option').first()).toBeVisible();
-  const items = await dropdown.locator('.ant-select-item-option').allTextContents();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
-  return items;
-}
 
 test('字段依赖：行业 → 细分行业 / industry → sub-industry', async ({ page }) => {
   test.setTimeout(120_000);

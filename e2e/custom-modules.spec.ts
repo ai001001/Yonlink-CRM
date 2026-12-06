@@ -6,7 +6,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO_MODULES } from '../prisma/demo-data';
-import { closeDrawer, nav, sideMenu } from './helpers';
+import { closeDrawer, nav, sideMenu, pickOption as pick } from './helpers';
 
 const SAVE = /保\s*存/;
 const EDIT = /^编\s*辑$/;
@@ -19,18 +19,6 @@ async function demoSignIn(page: Page, name: string) {
   await expect(page.getByTestId('user-menu')).toContainText(name);
 }
 
-/** 在弹窗内选择下拉选项并按结果确认 / pick a select option in a dialog, confirmed by outcome */
-async function pick(page: Page, scope: Locator, label: string, option: string) {
-  const select = scope.getByLabel(label, { exact: true });
-  const box = select.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
-  await expect(async () => {
-    if (!(await box.textContent())?.includes(option)) {
-      await select.click({ timeout: 2000 });
-      await page.locator('.ant-select-dropdown:visible').getByTitle(option, { exact: true }).click({ timeout: 2000 });
-    }
-    await expect(box).toContainText(option, { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-}
 
 /** 新建字段 / add a field in the fields drawer */
 async function addField(page: Page, drawer: Locator, label: string, type: string, opts: { options?: string[]; required?: boolean } = {}) {

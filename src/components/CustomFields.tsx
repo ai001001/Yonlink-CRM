@@ -1,8 +1,9 @@
 /**
  * 自定义字段界面：读取定义、表单中的输入项（按类型）、详情中的显示。表单字段名为 ['custom', 字段键]，
- * 随表单其他值一起提交；停用字段不显示。
+ * 随表单其他值一起提交；停用字段不显示。公式字段（#81）不出现在表单中，详情中按记录计算显示。
  * Custom field UI: loading definitions, form inputs per type and detail display. Form names are ['custom', key] and are
- * submitted with the other values; inactive fields are hidden.
+ * submitted with the other values; inactive fields are hidden. Formula fields (#81) are not in forms and are computed
+ * from the record for display.
  */
 'use client';
 
@@ -13,6 +14,7 @@ import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { fieldHidden, fieldReadOnly } from '@/lib/field-access';
 import { LayoutContext } from '@/lib/layout-rules';
+import { formulaFieldTypes, formulaValue } from '@/lib/formula';
 
 /** 对象 / entity */
 export type CustomEntity = 'LEAD' | 'ACCOUNT' | 'CONTACT' | 'DEAL';
@@ -22,10 +24,14 @@ export interface CustomFieldDef {
   entity: CustomEntity;
   key: string;
   label: string;
-  type: 'TEXT' | 'TEXTAREA' | 'NUMBER' | 'DATE' | 'PICKLIST' | 'CHECKBOX' | 'URL' | 'EMAIL';
+  type: 'TEXT' | 'TEXTAREA' | 'NUMBER' | 'DATE' | 'PICKLIST' | 'CHECKBOX' | 'URL' | 'EMAIL' | 'FORMULA';
   options: string[];
   required: boolean;
   isActive: boolean;
+  /** 公式（仅 FORMULA）/ formula (FORMULA only) */
+  formulaExpression?: string | null;
+  formulaResultType?: 'NUMBER' | 'TEXT' | 'DATE' | 'BOOLEAN' | null;
+  formulaDecimals?: number | null;
   /** 当前用户只读（字段权限）/ read-only for the current user (field permissions) */
   readOnly?: boolean;
 }
@@ -52,7 +58,8 @@ export function useCustomFields(entity: CustomEntity): CustomFieldDef[] {
 export function CustomFieldItems({ defs }: { defs: CustomFieldDef[] }) {
   // 布局规则（#78）：未满足条件的“显示”字段隐藏；满足条件时可要求必填 / layout rules (#78): hidden until shown; may be required
   const layout = useContext(LayoutContext);
-  const visibleDefs = defs.filter((d) => !layout?.hidden.has(`custom.${d.key}`));
+  // 公式字段只读，不在表单中填写 / formula fields are read-only and not in forms
+  const visibleDefs = defs.filter((d) => d.type !== 'FORMULA' && !layout?.hidden.has(`custom.${d.key}`));
   if (!visibleDefs.length) return null;
   return (
     <div data-testid="custom-field-items">
@@ -124,10 +131,32 @@ export function CustomFieldItems({ defs }: { defs: CustomFieldDef[] }) {
   );
 }
 
+/**
+ * 计算记录上的公式字段（#81）。defs 为当前用户可见的启用字段：引用了隐藏或停用字段的公式不显示结果。
+ * Compute a formula field on a record (#81). defs are the active fields visible to the user, so formulas using hidden
+ * or inactive fields show nothing.
+ */
+export function computeFormula(d: CustomFieldDef, record: object, defs: CustomFieldDef[]): string | boolean | null {
+  if (d.type !== 'FORMULA') return null;
+  const fields = formulaFieldTypes(d.entity, defs);
+  return formulaValue({ formulaExpression: d.formulaExpression ?? null, formulaResultType: d.formulaResultType ?? null, formulaDecimals: d.formulaDecimals ?? null }, record as Record<string, unknown>, fields, {
+    today: dayjs().format('YYYY-MM-DD'),
+    // 隐藏的标准字段（自定义字段已不在 defs 中）/ hidden standard fields (hidden custom fields are not in defs)
+    hidden: (name) => fieldHidden(d.entity, name),
+  });
+}
+
+/** 字段的值：公式字段按记录计算，其他取记录中保存的值 / a field's value: computed for formulas, stored otherwise */
+export function customValue(d: CustomFieldDef, record: { custom?: unknown } | null | undefined, defs: CustomFieldDef[]): unknown {
+  if (!record) return undefined;
+  if (d.type === 'FORMULA') return computeFormula(d, record, defs);
+  return (record.custom as Record<string, unknown> | null | undefined)?.[d.key];
+}
+
 /** 值的显示 / display a value */
 function show(d: CustomFieldDef, v: unknown): React.ReactNode {
   if (v === undefined || v === null || v === '') return '—';
-  if (d.type === 'CHECKBOX') return v ? t('common.yes') : t('common.no');
+  if (d.type === 'CHECKBOX' || typeof v === 'boolean') return v ? t('common.yes') : t('common.no');
   if (d.type === 'URL')
     return (
       <a href={String(v)} target="_blank" rel="noopener noreferrer">
@@ -141,13 +170,15 @@ function show(d: CustomFieldDef, v: unknown): React.ReactNode {
  * 详情中的自定义字段（没有字段时不显示）。
  * Custom fields in a detail view (hidden when there are none).
  */
-export function CustomFieldValues({ defs, values }: { defs: CustomFieldDef[]; values: Record<string, unknown> | null | undefined }) {
+export function CustomFieldValues({ defs, values, record }: { defs: CustomFieldDef[]; values: Record<string, unknown> | null | undefined; record?: object }) {
   if (!defs.length) return null;
+  // 公式字段需要整条记录（含标准字段）/ formula fields need the whole record (standard fields included)
+  const valueOf = (d: CustomFieldDef) => (d.type === 'FORMULA' ? (record ? computeFormula(d, record, defs) : null) : values?.[d.key]);
   return (
     <Descriptions column={2} bordered size="small" title={t('customFields.section')} style={{ marginTop: 16 }} data-testid="custom-field-values">
       {defs.map((d) => (
         <Descriptions.Item key={d.key} label={d.label} span={d.type === 'TEXTAREA' ? 2 : 1}>
-          <span style={{ whiteSpace: d.type === 'TEXTAREA' ? 'pre-wrap' : undefined }}>{show(d, values?.[d.key])}</span>
+          <span style={{ whiteSpace: d.type === 'TEXTAREA' ? 'pre-wrap' : undefined }}>{show(d, valueOf(d))}</span>
         </Descriptions.Item>
       ))}
     </Descriptions>

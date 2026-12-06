@@ -3,8 +3,8 @@
  * 列表与接口中的触发设置正确 → 编辑时回显“之前 2 天”）。定时执行由定时任务完成，执行逻辑在 R1/R2 覆盖。
  * Scheduled workflows round 3: end-to-end regression on the demo data (execution is covered by R1/R2).
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { nav } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { nav, pickOption as pick } from './helpers';
 
 const SAVE = /保\s*存/;
 
@@ -15,18 +15,6 @@ async function demoSignIn(page: Page, name: string) {
   await expect(page.getByTestId('user-menu')).toContainText(name);
 }
 
-/** 在弹窗内选择下拉选项并按结果确认 / pick a select option in a dialog, confirmed by outcome */
-async function pick(page: Page, scope: Locator, label: string, option: string) {
-  const select = scope.getByLabel(label, { exact: true });
-  const box = select.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
-  await expect(async () => {
-    if (!(await box.textContent())?.includes(option)) {
-      await select.click({ timeout: 2000 });
-      await page.locator('.ant-select-dropdown:visible').getByTitle(option, { exact: true }).click({ timeout: 2000 });
-    }
-    await expect(box).toContainText(option, { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-}
 
 test('经理：新建相对日期定时规则 / manager: create a relative-date rule', async ({ page }) => {
   test.setTimeout(120_000);

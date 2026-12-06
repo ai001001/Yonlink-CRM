@@ -109,6 +109,7 @@
 | 布局规则（#78） | ✅ | ✅ | ✅ | [layout-rules.md](layout-rules.md) |
 | 字段依赖（#79） | ✅ | ✅ | ✅ | [field-dependencies.md](field-dependencies.md) |
 | 联系人与商机导入（#80） | ✅ | ✅ | ✅ | [contact-deal-import.md](contact-deal-import.md) |
+| 公式字段（#81） | ✅ | ✅ | ✅ | [formula-fields.md](formula-fields.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

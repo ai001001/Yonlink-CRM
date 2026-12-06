@@ -34,6 +34,7 @@ export default function CustomFieldsPage() {
         createUrl="/api/custom-fields"
         createExtra={{ entity }}
         itemUrl={(id) => `/api/custom-fields/${id}`}
+        formulaEntity={entity}
         onReady={(fn) => {
           openNew.current = fn;
         }}

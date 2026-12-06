@@ -7,6 +7,8 @@
  *   的操作不受影响）。勾选字段不能设为必填。
  * - 停用字段：不显示、不能填写，已有值保留；删除字段：同时清除各记录的值。修改选项不影响已有值。
  * - 维护需 customfield.manage（管理员）并写审计；所有用户可读取定义。记录审计中文本类的值脱敏。
+ * - 公式字段（#81）：只读，不保存值，按表达式由 src/lib/formula.ts 计算（详情与导出）；保存时检查语法、引用与结果类型；
+ *   不能引用其他公式字段；不能必填、没有选项；被公式引用的字段不能删除；自定义模块不支持公式字段。
  * Custom fields (cf. Zoho Custom Fields): admins add fields to leads, accounts, contacts and deals; values live in the
  * record's custom column. Types: text (≤255), text area (≤5000), number (≤16 integer and 4 decimal digits, kept as a
  * string), date, picklist (1–50 options), checkbox, URL (http/https) and email; at most 30 fields per entity; keys are
@@ -16,6 +18,9 @@
  * checkboxes cannot be required. Inactive fields are hidden and read-only with values kept; deleting a field removes
  * its values everywhere; changing options leaves existing values alone. Maintenance needs customfield.manage (admins)
  * and is audited; everyone can read definitions; text-like values are redacted in record audits.
+ * Formula fields (#81) are read-only, store no values and are computed from their expression by src/lib/formula.ts
+ * (details and exports); saving checks syntax, references and the result type; they cannot reference other formula
+ * fields, be required or have options; fields used by a formula cannot be deleted; custom modules have no formulas.
  */
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -28,6 +33,7 @@ import { ApiError, notFound } from '../errors';
 import { assertCustomWrites, CUSTOM_PREFIX, lockedCustomKeys } from '../field-security';
 import { requirePermission } from '../permissions';
 import { requiredText } from '../validation';
+import { compileFormula, FORMULA_MAX_LENGTH, formulaFieldTypes, FormulaError, type FormulaType } from '@/lib/formula';
 
 /** 每个对象最多字段数 / max fields per entity */
 export const MAX_CUSTOM_FIELDS = 30;
@@ -51,20 +57,87 @@ export const fieldOptions = z
 export function checkFieldDef(v: { type: CustomFieldType; options: string[]; required: boolean }, ctx: z.RefinementCtx): void {
   if (v.type === CustomFieldType.PICKLIST && !v.options.length) ctx.addIssue({ code: 'custom', path: ['options'], message: 'required' });
   if (v.type !== CustomFieldType.PICKLIST && v.options.length) ctx.addIssue({ code: 'custom', path: ['options'], message: 'not_allowed' });
-  if (v.type === CustomFieldType.CHECKBOX && v.required) ctx.addIssue({ code: 'custom', path: ['required'], message: 'not_allowed' });
+  if ((v.type === CustomFieldType.CHECKBOX || v.type === CustomFieldType.FORMULA) && v.required) ctx.addIssue({ code: 'custom', path: ['required'], message: 'not_allowed' });
+}
+
+/** 公式表达式 / formula expression */
+const formulaExpression = z.string().trim().min(1).max(FORMULA_MAX_LENGTH);
+/** 公式结果类型 / formula result type */
+const formulaResultType = z.enum(['NUMBER', 'TEXT', 'DATE', 'BOOLEAN']);
+/** 数字结果的小数位数 / decimals of a number result */
+const formulaDecimals = z.number().int().min(0).max(4);
+
+/**
+ * 公式部分的组合校验：只有公式字段有表达式与结果类型；小数位数只用于数字结果（不填为 2）。
+ * Formula checks: only formula fields have an expression and a result type; decimals only for number results (default 2).
+ */
+function checkFormulaParts(v: { type: CustomFieldType; formulaExpression?: string; formulaResultType?: string; formulaDecimals?: number }, ctx: z.RefinementCtx): void {
+  if (v.type === CustomFieldType.FORMULA) {
+    if (!v.formulaExpression) ctx.addIssue({ code: 'custom', path: ['formulaExpression'], message: 'required' });
+    if (!v.formulaResultType) ctx.addIssue({ code: 'custom', path: ['formulaResultType'], message: 'required' });
+    if (v.formulaDecimals !== undefined && v.formulaResultType !== 'NUMBER') ctx.addIssue({ code: 'custom', path: ['formulaDecimals'], message: 'not_allowed' });
+  } else {
+    for (const k of ['formulaExpression', 'formulaResultType', 'formulaDecimals'] as const) if (v[k] !== undefined) ctx.addIssue({ code: 'custom', path: [k], message: 'not_allowed' });
+  }
 }
 
 /** 新建字段 / create a field */
 export const customFieldCreateSchema = z
-  .strictObject({ entity: z.enum(CustomEntity), label: requiredText(50), type: z.enum(CustomFieldType), options: fieldOptions.default([]), required: z.boolean().default(false) })
-  .superRefine(checkFieldDef);
+  .strictObject({
+    entity: z.enum(CustomEntity),
+    label: requiredText(50),
+    type: z.enum(CustomFieldType),
+    options: fieldOptions.default([]),
+    required: z.boolean().default(false),
+    /** 公式（仅 FORMULA）/ formula (FORMULA only) */
+    formulaExpression: formulaExpression.optional(),
+    formulaResultType: formulaResultType.optional(),
+    formulaDecimals: formulaDecimals.optional(),
+  })
+  .superRefine(checkFieldDef)
+  .superRefine(checkFormulaParts);
 /** 修改字段（类型与对象不可改；自定义模块字段共用）/ update a field (type and entity are fixed; shared with module fields) */
 export const customFieldUpdateSchema = z.strictObject({ label: requiredText(50), options: fieldOptions, required: z.boolean(), isActive: z.boolean() }).partial();
+/** 修改公式字段（另可改表达式、结果类型与小数位数）/ update a formula field (expression, result type and decimals too) */
+export const formulaFieldUpdateSchema = customFieldUpdateSchema.extend({ formulaExpression, formulaResultType, formulaDecimals }).partial();
 /** 列表 / list */
 export const customFieldListSchema = z.strictObject({ entity: z.enum(CustomEntity).optional() });
 
-const select = { id: true, entity: true, key: true, label: true, type: true, options: true, required: true, isActive: true, position: true, createdAt: true, updatedAt: true } satisfies Prisma.CustomFieldSelect;
+const select = {
+  id: true,
+  entity: true,
+  key: true,
+  label: true,
+  type: true,
+  options: true,
+  required: true,
+  isActive: true,
+  position: true,
+  formulaExpression: true,
+  formulaResultType: true,
+  formulaDecimals: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.CustomFieldSelect;
 type Field = Prisma.CustomFieldGetPayload<{ select: typeof select }>;
+
+/**
+ * 检查公式：引用的字段须为本对象的标准字段或非公式的自定义字段，结果类型须一致；错误为 400 formulaExpression。
+ * Check a formula: references must be standard or non-formula custom fields of the entity and the result type must
+ * match; errors are 400 on formulaExpression.
+ */
+async function assertFormula(client: Prisma.TransactionClient, organizationId: string, entity: CustomEntity, expression: string, resultType: FormulaType, selfKey?: string): Promise<void> {
+  const defs = (await client.customField.findMany({ where: { organizationId, entity }, select: { key: true, type: true, isActive: true } })).filter((d) => d.key !== selfKey);
+  const formulaKeys = new Set(defs.filter((d) => d.type === CustomFieldType.FORMULA).map((d) => d.key));
+  if (selfKey) formulaKeys.add(selfKey);
+  try {
+    // 只能引用启用的字段 / only active fields can be referenced
+    compileFormula(expression, formulaFieldTypes(entity, defs.filter((d) => d.isActive)), resultType, formulaKeys);
+  } catch (err) {
+    if (err instanceof FormulaError) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid formula', { formulaExpression: [err.message] });
+    throw err;
+  }
+}
 
 /** 标签重复 / duplicate label */
 function labelTaken(err: unknown): never {
@@ -93,8 +166,18 @@ export async function createCustomField(ctx: AuthContext, input: z.infer<typeof 
       if (count >= MAX_CUSTOM_FIELDS) throw new ApiError(409, 'CONFLICT', 'Too many custom fields', { label: ['limit_reached'] });
       const last = await tx.customField.aggregate({ where: { organizationId: ctx.organizationId, entity: input.entity }, _max: { position: true } });
       const key = `cf_${randomBytes(8).toString('hex').slice(0, 8)}`;
-      const field = await tx.customField.create({ data: { ...input, organizationId: ctx.organizationId, key, position: (last._max.position ?? -1) + 1 }, select });
-      await audit(tx, { ...by(ctx), action: 'customfield.create', entityType: 'customfield', entityId: field.id, changes: { after: { entity: field.entity, key, label: field.label, type: field.type, options: field.options, required: field.required } } });
+      // 公式在同一把锁内按当时的字段检查 / the formula is checked against the fields under the same lock
+      const formula = input.type === CustomFieldType.FORMULA;
+      if (formula) await assertFormula(tx, ctx.organizationId, input.entity, input.formulaExpression!, input.formulaResultType!, key);
+      const data = { ...input, formulaDecimals: formula && input.formulaResultType === 'NUMBER' ? (input.formulaDecimals ?? 2) : null };
+      const field = await tx.customField.create({ data: { ...data, organizationId: ctx.organizationId, key, position: (last._max.position ?? -1) + 1 }, select });
+      await audit(tx, {
+        ...by(ctx),
+        action: 'customfield.create',
+        entityType: 'customfield',
+        entityId: field.id,
+        changes: { after: { entity: field.entity, key, label: field.label, type: field.type, options: field.options, required: field.required, ...(formula ? { formulaExpression: field.formulaExpression, formulaResultType: field.formulaResultType, formulaDecimals: field.formulaDecimals } : {}) } },
+      });
       return field;
     });
   } catch (err) {
@@ -106,18 +189,35 @@ export async function createCustomField(ctx: AuthContext, input: z.infer<typeof 
  * 修改字段（标签、选项、必填、启停）。
  * Update a field (label, options, required, active).
  */
-export async function updateCustomField(ctx: AuthContext, id: string, input: z.infer<typeof customFieldUpdateSchema>) {
+export async function updateCustomField(ctx: AuthContext, id: string, input: z.infer<typeof formulaFieldUpdateSchema>) {
   requirePermission(ctx, 'customfield.manage');
   const current = await prisma.customField.findFirst({ where: { id, organizationId: ctx.organizationId }, select });
   if (!current) throw notFound();
+  const formula = current.type === CustomFieldType.FORMULA;
+  // 公式部分只用于公式字段；公式字段不能必填 / formula parts are for formula fields only; formulas cannot be required
+  for (const k of ['formulaExpression', 'formulaResultType', 'formulaDecimals'] as const) {
+    if (input[k] !== undefined && !formula) throw new ApiError(400, 'VALIDATION_ERROR', 'Not a formula field', { [k]: ['not_allowed'] });
+  }
+  if (input.required && formula) throw new ApiError(400, 'VALIDATION_ERROR', 'Formula fields cannot be required', { required: ['not_allowed'] });
+  const data: Prisma.CustomFieldUpdateInput = { ...input };
+  if (formula) {
+    const resultType = (input.formulaResultType ?? current.formulaResultType) as FormulaType;
+    if (input.formulaDecimals !== undefined && resultType !== 'NUMBER') throw new ApiError(400, 'VALIDATION_ERROR', 'Decimals are for numbers', { formulaDecimals: ['not_allowed'] });
+    data.formulaDecimals = resultType === 'NUMBER' ? (input.formulaDecimals ?? current.formulaDecimals ?? 2) : null;
+  }
   if (input.options !== undefined && current.type !== CustomFieldType.PICKLIST) throw new ApiError(400, 'VALIDATION_ERROR', 'Only picklists have options', { options: ['not_allowed'] });
   if (input.options !== undefined && !input.options.length) throw new ApiError(400, 'VALIDATION_ERROR', 'Picklists need options', { options: ['required'] });
   if (input.required && current.type === CustomFieldType.CHECKBOX) throw new ApiError(400, 'VALIDATION_ERROR', 'Checkboxes cannot be required', { required: ['not_allowed'] });
   try {
     return await prisma.$transaction(async (tx) => {
-      const field = await tx.customField.update({ where: { id }, data: input, select });
+      if (formula && (input.formulaExpression !== undefined || input.formulaResultType !== undefined)) {
+        await assertFormula(tx, ctx.organizationId, current.entity, input.formulaExpression ?? current.formulaExpression!, (input.formulaResultType ?? current.formulaResultType) as FormulaType, current.key);
+      }
+      const field = await tx.customField.update({ where: { id }, data, select });
       const fields = Object.fromEntries(
-        (['label', 'options', 'required', 'isActive'] as const).filter((k) => JSON.stringify(current[k]) !== JSON.stringify(field[k])).map((k) => [k, [current[k], field[k]]]),
+        (['label', 'options', 'required', 'isActive', 'formulaExpression', 'formulaResultType', 'formulaDecimals'] as const)
+          .filter((k) => JSON.stringify(current[k]) !== JSON.stringify(field[k]))
+          .map((k) => [k, [current[k], field[k]]]),
       );
       if (Object.keys(fields).length) await audit(tx, { ...by(ctx), action: 'customfield.update', entityType: 'customfield', entityId: id, changes: { key: current.key, fields } });
       return field;
@@ -136,6 +236,11 @@ export async function deleteCustomField(ctx: AuthContext, id: string): Promise<{
   const current = await prisma.customField.findFirst({ where: { id, organizationId: ctx.organizationId }, select });
   if (!current) throw notFound();
   return prisma.$transaction(async (tx) => {
+    // 与新建字段同一把锁：被公式引用的字段不能删除 / same lock as creation: fields used by a formula cannot be deleted
+    await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtextextended(${`customfield:${ctx.organizationId}:${current.entity}`}, 0))`;
+    const formulas = await tx.customField.findMany({ where: { organizationId: ctx.organizationId, entity: current.entity, type: CustomFieldType.FORMULA, id: { not: id } }, select: { label: true, formulaExpression: true } });
+    const users = formulas.filter((f) => new RegExp(`\\{\\s*${current.key}\\s*\\}`).test(f.formulaExpression ?? ''));
+    if (users.length) throw new ApiError(409, 'CONFLICT', 'The field is used by formulas', { field: users.map((f) => `used_by_formula:${f.label}`) });
     await tx.customField.delete({ where: { id } });
     const org = ctx.organizationId;
     const key = current.key;
@@ -206,6 +311,9 @@ export function normalize(field: Pick<Field, 'type' | 'options'>, raw: unknown):
       if (!z.email().safeParse(v).success) throw 'invalid_email';
       return v.toLowerCase();
     }
+    case CustomFieldType.FORMULA:
+      // 公式字段的值由表达式计算，不能填写 / formula values are computed and cannot be written
+      throw 'read_only';
   }
 }
 

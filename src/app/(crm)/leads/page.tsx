@@ -434,7 +434,7 @@ export default function LeadsPage() {
                 </Descriptions.Item>
               )}
             </Descriptions>
-            <CustomFieldValues defs={customDefs} values={detail.custom} />
+            <CustomFieldValues defs={customDefs} values={detail.custom} record={detail} />
             {detail.convertedAt && (
               <Descriptions column={1} bordered size="small" title={t('convert.result')} style={{ marginTop: 24 }} data-testid="conversion-result">
                 <Descriptions.Item label={t('convert.convertedAt')}>{fmtDateTime(detail.convertedAt)}</Descriptions.Item>

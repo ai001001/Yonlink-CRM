@@ -251,7 +251,7 @@ export default function ContactsPage() {
                 </Space>
               </Descriptions.Item>
             </Descriptions>
-            <CustomFieldValues defs={customDefs} values={detail.custom} />
+            <CustomFieldValues defs={customDefs} values={detail.custom} record={detail} />
             {perm.can('portal.manage') && <ContactPortal contactId={detail.id} />}
           </div>
         )}

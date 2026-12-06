@@ -4,9 +4,9 @@
  * 只读用户：只能运行，不能修改他人报表）。用例结束时删除新建的报表。
  * Custom reports round 3: end-to-end regression on the demo data; the created report is deleted at the end.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { DEMO_MODULE_REPORT, DEMO_REPORTS } from '../prisma/demo-data';
-import { nav } from './helpers';
+import { nav, pickOption as pick } from './helpers';
 
 /** 演示账号登录 / demo sign-in */
 async function demoSignIn(page: Page, name: string) {
@@ -15,18 +15,6 @@ async function demoSignIn(page: Page, name: string) {
   await expect(page.getByTestId('user-menu')).toContainText(name);
 }
 
-/** 按标签选择下拉选项，按结果确认 / pick a select option by label, confirmed by outcome */
-async function pick(page: Page, scope: Locator, label: string, option: string) {
-  const select = scope.getByLabel(label, { exact: true });
-  const box = select.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
-  await expect(async () => {
-    if (!(await box.textContent())?.includes(option)) {
-      await select.click({ timeout: 2000 });
-      await page.locator('.ant-select-dropdown:visible').getByTitle(option, { exact: true }).click({ timeout: 2000 });
-    }
-    await expect(box).toContainText(option, { timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-}
 
 test('销售代表：运行共享的演示报表 / sales rep runs a shared demo report', async ({ page }) => {
   await demoSignIn(page, '王芳');

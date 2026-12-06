@@ -1482,6 +1482,21 @@ export const DEMO_CUSTOM_FIELDS: { entity: 'LEAD' | 'ACCOUNT' | 'CONTACT' | 'DEA
 ];
 
 /**
+ * 演示公式字段（#81，演示数据）：表达式中的自定义字段用 keyOf(名称) 取得键。
+ * Demo formula fields (#81, demo data): custom fields in expressions are looked up with keyOf(label).
+ */
+export const DEMO_FORMULA_FIELDS: { entity: 'ACCOUNT' | 'DEAL'; label: string; resultType: 'NUMBER' | 'TEXT'; decimals?: number; expression: (keyOf: (label: string) => string) => string }[] = [
+  { entity: 'DEAL', label: '【演示】税额（13%）', resultType: 'NUMBER', decimals: 2, expression: () => 'ROUND({amount} * 0.13, 2)' },
+  { entity: 'DEAL', label: '【演示】距预计成交天数', resultType: 'NUMBER', decimals: 0, expression: () => 'DAYS({expectedCloseDate}, TODAY())' },
+  {
+    entity: 'ACCOUNT',
+    label: '【演示】采购规模',
+    resultType: 'TEXT',
+    expression: (keyOf) => `IF(ISBLANK({${keyOf('【演示】年采购预算（万元）')}}), "未填写", IF({${keyOf('【演示】年采购预算（万元）')}} >= 300, "大客户", "普通客户"))`,
+  },
+];
+
+/**
  * 演示区域（演示数据）：国内（华东为下级）与海外（北美、欧洲为下级）；规则按地址前缀或城市匹配，下级优先级更高。
  * Demo territories (demo data): domestic (with East China) and overseas (with North America and Europe); rules match
  * address prefixes or cities, and children take priority.

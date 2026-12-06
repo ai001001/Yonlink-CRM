@@ -1,19 +1,34 @@
 /**
  * 字段管理表格与编辑弹窗（自定义字段页与自定义模块的字段共用）：列出字段（名称、键、类型、选项、必填、启用），
- * 新建、编辑、启停、删除。新建按钮由使用方放置，通过 ref 风格的 onReady 取得打开方法。
+ * 新建、编辑、启停、删除。新建按钮由使用方放置，通过 ref 风格的 onReady 取得打开方法。传入 formulaEntity 时可建公式字段（#81）：
+ * 选择结果类型与小数位数，编写表达式（可插入字段），服务端检查后的错误显示在表达式下方。
  * Field table and editor shared by the custom fields page and custom module fields: label, key, type, options,
  * required and active with create, edit, toggle and delete. The caller places the create button and receives the
- * opener through onReady.
+ * opener through onReady. With formulaEntity, formula fields (#81) can be created: result type, decimals and an
+ * expression (fields can be inserted); server-side errors show under the expression.
  */
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { App, Button, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography } from 'antd';
-import type { CustomFieldDef } from '@/components/CustomFields';
-import { t } from '@/i18n';
+import { App, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography } from 'antd';
+import type { CustomEntity, CustomFieldDef } from '@/components/CustomFields';
+import { t, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
+import { FORMULA_FUNCTIONS, FORMULA_MAX_LENGTH, FORMULA_RESULT_TYPES, FORMULA_STANDARD_FIELDS } from '@/lib/formula';
 
 const TYPES: CustomFieldDef['type'][] = ['TEXT', 'TEXTAREA', 'NUMBER', 'DATE', 'PICKLIST', 'CHECKBOX', 'URL', 'EMAIL'];
+
+/**
+ * 服务端公式错误（代码:详情）→ 提示。
+ * Server formula error (code:detail) → message.
+ */
+function formulaErrorText(raw: string): string {
+  const i = raw.indexOf(':');
+  const code = i < 0 ? raw : raw.slice(0, i);
+  const detail = i < 0 ? '' : raw.slice(i + 1);
+  const shown = code === 'result_type' ? t(`customFields.formulaResult.${detail}` as MessageKey) : detail;
+  return t(`customFields.formulaError.${code}` as MessageKey, { detail: shown });
+}
 
 /** 字段（模块字段没有 entity）/ a field (module fields have no entity) */
 export type FieldDef = Omit<CustomFieldDef, 'entity'>;
@@ -24,6 +39,9 @@ interface FormValues {
   options: string[];
   required: boolean;
   isActive: boolean;
+  formulaExpression?: string;
+  formulaResultType?: 'NUMBER' | 'TEXT' | 'DATE' | 'BOOLEAN';
+  formulaDecimals?: number;
 }
 
 interface Props {
@@ -39,14 +57,28 @@ interface Props {
   onReady?: (openNew: () => void) => void;
   /** 字段变化后（如更新计数）/ after fields change (e.g. to refresh counts) */
   onChanged?: () => void;
+  /** 可建公式字段的对象（自定义模块不传）/ entity allowing formula fields (omitted for custom modules) */
+  formulaEntity?: CustomEntity;
 }
 
-export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady, onChanged }: Props) {
+export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady, onChanged, formulaEntity }: Props) {
   const { message } = App.useApp();
   const [rows, setRows] = useState<FieldDef[]>([]);
   const [editing, setEditing] = useState<FieldDef | 'new' | null>(null);
   const [form] = Form.useForm<FormValues>();
   const type = Form.useWatch('type', form);
+  const resultType = Form.useWatch('formulaResultType', form);
+  const types = formulaEntity ? [...TYPES, 'FORMULA' as const] : TYPES;
+  // 可插入公式的字段：标准字段与启用的非公式自定义字段 / insertable fields: standard ones and active non-formula custom fields
+  const insertable = formulaEntity
+    ? [
+        ...FORMULA_STANDARD_FIELDS[formulaEntity].map((f) => ({ value: f.name, label: t(f.label as MessageKey) })),
+        ...rows.filter((r) => r.type !== 'FORMULA' && r.isActive).map((r) => ({ value: r.key, label: r.label })),
+      ]
+    : [];
+  const labelOf = (name: string) => insertable.find((f) => f.value === name)?.label ?? name;
+  /** 表达式中的字段键显示为名称 / show field keys in an expression by label */
+  const readable = (expr: string) => expr.replace(/\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}/g, (_, n: string) => `{${labelOf(n)}}`);
 
   const load = useCallback(() => {
     api<{ items: FieldDef[] }>(listUrl)
@@ -58,7 +90,20 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
   const open = useCallback(
     (f: FieldDef | 'new') => {
       form.resetFields();
-      form.setFieldsValue(f === 'new' ? { label: '', type: 'TEXT', options: [], required: false, isActive: true } : { label: f.label, type: f.type, options: f.options, required: f.required, isActive: f.isActive });
+      form.setFieldsValue(
+        f === 'new'
+          ? { label: '', type: 'TEXT', options: [], required: false, isActive: true, formulaExpression: '', formulaResultType: 'NUMBER', formulaDecimals: 2 }
+          : {
+              label: f.label,
+              type: f.type,
+              options: f.options,
+              required: f.required,
+              isActive: f.isActive,
+              formulaExpression: f.formulaExpression ?? '',
+              formulaResultType: f.formulaResultType ?? 'NUMBER',
+              formulaDecimals: f.formulaDecimals ?? 2,
+            },
+      );
       setEditing(f);
     },
     [form],
@@ -73,7 +118,10 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
       onChanged?.();
       return true;
     } catch (err) {
-      if (err instanceof ClientApiError && err.details?.label?.[0] === 'taken') form.setFields([{ name: 'label', errors: [t('customFields.taken')] }]);
+      const d = err instanceof ClientApiError ? err.details : undefined;
+      if (d?.label?.[0] === 'taken') form.setFields([{ name: 'label', errors: [t('customFields.taken')] }]);
+      else if (d?.formulaExpression?.[0]) form.setFields([{ name: 'formulaExpression', errors: [formulaErrorText(d.formulaExpression[0])] }]);
+      else if (d?.field?.[0]?.startsWith('used_by_formula:')) message.error(t('customFields.usedByFormula', { list: d.field.map((x) => x.slice('used_by_formula:'.length)).join(t('common.listSep')) }));
       else message.error((err as Error).message);
       return false;
     }
@@ -82,12 +130,18 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
   const save = async () => {
     const v = await form.validateFields();
     const options = v.type === 'PICKLIST' ? (v.options ?? []) : [];
+    const formula = v.type === 'FORMULA';
+    // 公式字段不能必填；小数位数只用于数字结果 / formulas are never required; decimals only for numbers
+    const formulaBody = formula
+      ? { formulaExpression: v.formulaExpression, formulaResultType: v.formulaResultType, ...(v.formulaResultType === 'NUMBER' ? { formulaDecimals: v.formulaDecimals ?? 2 } : {}) }
+      : {};
+    const required = v.type === 'CHECKBOX' || formula ? false : !!v.required;
     const ok = await run(() =>
       editing === 'new'
-        ? api(createUrl, { method: 'POST', body: { ...createExtra, label: v.label, type: v.type, options, required: v.type === 'CHECKBOX' ? false : !!v.required } })
+        ? api(createUrl, { method: 'POST', body: { ...createExtra, label: v.label, type: v.type, options, required, ...formulaBody } })
         : api(itemUrl((editing as FieldDef).id), {
             method: 'PATCH',
-            body: { label: v.label, required: v.type === 'CHECKBOX' ? false : !!v.required, isActive: v.isActive, ...(v.type === 'PICKLIST' ? { options } : {}) },
+            body: { label: v.label, ...(formula ? {} : { required }), isActive: v.isActive, ...(v.type === 'PICKLIST' ? { options } : {}), ...formulaBody },
           }),
       t('common.saved'),
     );
@@ -111,8 +165,23 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
         columns={[
           { title: t('customFields.label'), dataIndex: 'label' },
           { title: t('customFields.key'), render: (_, r) => <Typography.Text code>{r.key}</Typography.Text> },
-          { title: t('customFields.type'), render: (_, r) => t(`customFields.type.${r.type}`) },
-          { title: t('customFields.options'), render: (_, r) => (r.options.length ? r.options.map((o) => <Tag key={o}>{o}</Tag>) : '—') },
+          {
+            title: t('customFields.type'),
+            render: (_, r) => (r.type === 'FORMULA' && r.formulaResultType ? t('customFields.formulaTypeLabel', { type: t(`customFields.formulaResult.${r.formulaResultType}`) }) : t(`customFields.type.${r.type}`)),
+          },
+          {
+            title: t('customFields.options'),
+            render: (_, r) =>
+              r.type === 'FORMULA' ? (
+                <Typography.Text code data-testid="formula-expression">
+                  {readable(r.formulaExpression ?? '')}
+                </Typography.Text>
+              ) : r.options.length ? (
+                r.options.map((o) => <Tag key={o}>{o}</Tag>)
+              ) : (
+                '—'
+              ),
+          },
           { title: t('customFields.required'), render: (_, r) => (r.required ? t('common.yes') : t('common.no')) },
           {
             title: t('customFields.active'),
@@ -141,14 +210,58 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
             <Input maxLength={50} />
           </Form.Item>
           <Form.Item name="type" label={t('customFields.type')}>
-            <Select disabled={editing !== 'new'} options={TYPES.map((x) => ({ value: x, label: t(`customFields.type.${x}`) }))} />
+            <Select disabled={editing !== 'new'} options={types.map((x) => ({ value: x, label: t(`customFields.type.${x}`) }))} />
           </Form.Item>
+          {type === 'FORMULA' && (
+            <>
+              <Space align="start" wrap>
+                <Form.Item name="formulaResultType" label={t('customFields.formulaResultType')}>
+                  <Select style={{ width: 160 }} aria-label={t('customFields.formulaResultType')} options={FORMULA_RESULT_TYPES.map((x) => ({ value: x, label: t(`customFields.formulaResult.${x}`) }))} />
+                </Form.Item>
+                {resultType === 'NUMBER' && (
+                  <Form.Item name="formulaDecimals" label={t('customFields.formulaDecimals')}>
+                    <InputNumber min={0} max={4} precision={0} aria-label={t('customFields.formulaDecimals')} />
+                  </Form.Item>
+                )}
+                <Form.Item label={t('customFields.insertField')}>
+                  <Select
+                    style={{ width: 200 }}
+                    showSearch
+                    optionFilterProp="label"
+                    aria-label={t('customFields.insertField')}
+                    value={null}
+                    options={insertable}
+                    onChange={(name: string) => {
+                      const cur = (form.getFieldValue('formulaExpression') as string | undefined) ?? '';
+                      form.setFieldValue('formulaExpression', `${cur}${cur && !cur.endsWith(' ') ? ' ' : ''}{${name}}`);
+                    }}
+                  />
+                </Form.Item>
+              </Space>
+              <Form.Item
+                name="formulaExpression"
+                label={t('customFields.formula')}
+                extra={
+                  <>
+                    <div>{t('customFields.formulaHint')}</div>
+                    <div>
+                      {t('customFields.formulaFunctions')}
+                      {FORMULA_FUNCTIONS.join(', ')}
+                    </div>
+                  </>
+                }
+                rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('customFields.formula') }) }]}
+              >
+                <Input.TextArea rows={3} maxLength={FORMULA_MAX_LENGTH} aria-label={t('customFields.formula')} style={{ fontFamily: 'monospace' }} />
+              </Form.Item>
+            </>
+          )}
           {type === 'PICKLIST' && (
             <Form.Item name="options" label={t('customFields.options')} extra={t('customFields.optionsHint')} rules={[{ required: true, message: t('common.required', { field: t('customFields.options') }) }]}>
               <Select mode="tags" maxCount={50} open={false} aria-label={t('customFields.options')} />
             </Form.Item>
           )}
-          {type !== 'CHECKBOX' && (
+          {type !== 'CHECKBOX' && type !== 'FORMULA' && (
             <Form.Item name="required" label={t('customFields.required')} valuePropName="checked">
               <Switch />
             </Form.Item>

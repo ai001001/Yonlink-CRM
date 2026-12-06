@@ -50,6 +50,50 @@ export async function selectOption(page: Page, scope: Locator, label: string, op
 }
 
 /**
+ * 等页面上所有下拉框都关闭（含关闭动画）。下拉框关闭动画期间的点击或读取会落在旧的下拉框上。
+ * Wait until every dropdown is closed (animation included); clicks or reads during the close animation hit the old one.
+ */
+export async function dropdownsClosed(page: Page): Promise<void> {
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, { timeout: 10_000 });
+}
+
+/**
+ * 按完整标签选择单选下拉项，按结果确认（只看这个下拉框是否显示该选项），前后都等下拉框关闭。
+ * Pick a single-select option by exact label, confirmed by outcome (only this select's text counts); waits for
+ * dropdowns to be closed before and after.
+ * @param scope 字段所在的范围（对话框或表单）/ scope containing the field
+ */
+export async function pickOption(page: Page, scope: Locator, label: string, option: string): Promise<void> {
+  const select = scope.getByLabel(label, { exact: true });
+  const box = select.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
+  await dropdownsClosed(page);
+  await expect(async () => {
+    if (!(await box.textContent())?.includes(option)) {
+      await select.click({ timeout: 2000 });
+      await page.locator('.ant-select-dropdown:visible').last().getByTitle(option, { exact: true }).click({ timeout: 2000 });
+    }
+    await expect(box).toContainText(option, { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+  await dropdownsClosed(page);
+}
+
+/**
+ * 打开下拉框读取选项文字后关闭。打开前等其他下拉框关闭，读完按 Esc 并等关闭完成。
+ * Open a select, read its option texts and close it; waits for other dropdowns to close first and for this one to
+ * close afterwards.
+ */
+export async function readOptions(page: Page, select: Locator): Promise<string[]> {
+  await dropdownsClosed(page);
+  await select.click();
+  const dropdown = page.locator('.ant-select-dropdown:visible').last();
+  await expect(dropdown.locator('.ant-select-item-option').first()).toBeVisible();
+  const items = await dropdown.locator('.ant-select-item-option').allTextContents();
+  await page.keyboard.press('Escape');
+  await dropdownsClosed(page);
+  return items.map((x) => x.trim());
+}
+
+/**
  * 在列表搜索框中搜索。先等待所有弹窗完全关闭：antd 关闭弹窗时会把焦点还给打开它的按钮，
  * 若在关闭动画期间按 Enter，回车会落在该按钮上而重新打开弹窗（负载高时更容易出现）。
  * Search in a list search box. Waits for every modal to finish closing first: antd returns focus to the
