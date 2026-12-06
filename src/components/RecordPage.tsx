@@ -20,6 +20,7 @@ import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, qs } from '@/lib/api';
 import { fieldHidden, fieldReadOnly } from '@/lib/field-access';
 import { fmtDate, fmtDateTime } from '@/lib/format';
+import { layoutState, useLayoutRules } from '@/lib/layout-rules';
 import { useOwners } from '@/lib/hooks';
 
 /** 字段编辑器类型 / editor kinds */
@@ -242,6 +243,7 @@ export function RecordPage<R extends BaseRecord>({
   const { message } = App.useApp();
   const perm = usePermissions();
   const customDefs = useCustomFields(customEntity);
+  const layoutRules = useLayoutRules(customEntity);
   const [record, setRecord] = useState<R | null | 'missing'>(null);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => {
@@ -270,6 +272,8 @@ export function RecordPage<R extends BaseRecord>({
     }
   };
   const tag = `${record.updatedAt ?? ''}:${version}`;
+  // 布局规则（#78）：按记录当前的值隐藏未满足条件的“显示”字段 / layout rules (#78): hide "show" fields whose conditions do not hold
+  const layout = layoutState(layoutRules, record as unknown as Record<string, unknown>);
   const timelineEntity: TimelineEntity = timeline ?? (path.endsWith('leads') ? 'lead' : path.endsWith('accounts') ? 'account' : 'deal');
   return (
     <div data-testid="record-page">
@@ -294,7 +298,7 @@ export function RecordPage<R extends BaseRecord>({
         <Col xs={24} lg={9}>
           <Card title={t('record.overview')} size="small">
             {/* 字段权限：隐藏的字段不显示，只读的字段不可就地编辑 / field permissions: hidden fields are not shown, read-only ones cannot be edited */}
-            {fields.filter((f) => !fieldHidden(customEntity, f.key)).map((f) => (
+            {fields.filter((f) => !fieldHidden(customEntity, f.key) && !layout.hidden.has(f.key)).map((f) => (
               <InlineField
                 key={`${f.key}-${tag}`}
                 label={t(f.label)}
@@ -307,7 +311,7 @@ export function RecordPage<R extends BaseRecord>({
                 onSave={(v) => save({ [f.key]: v })}
               />
             ))}
-            {customDefs.map((d) => {
+            {customDefs.filter((d) => !layout.hidden.has(`custom.${d.key}`)).map((d) => {
               const raw = record.custom?.[d.key];
               const display = raw === undefined || raw === null || raw === '' ? null : d.type === 'CHECKBOX' ? (raw ? t('common.yes') : t('common.no')) : d.type === 'DATE' ? fmtDate(String(raw)) : String(raw);
               const options = d.type === 'CHECKBOX' ? [{ value: 'true', label: t('common.yes') }, { value: 'false', label: t('common.no') }] : d.options.map((o) => ({ value: o, label: o }));

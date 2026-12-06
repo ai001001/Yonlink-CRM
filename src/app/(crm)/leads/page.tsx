@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { LayoutScope } from '@/components/LayoutScope';
 import { Fragment, useCallback, useState } from 'react';
 import { App, Button, Card, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import Link from 'next/link';
@@ -284,62 +285,70 @@ export default function LeadsPage() {
         zIndex={1100}
       >
         <Form form={form} name="lead" layout="vertical" initialValues={{ status: 'NEW' }}>
-          <div className="form-row">
-            <Form.Item name="name" label={t('leads.name')} rules={req('leads.name')}>
-              <Input maxLength={100} />
-            </Form.Item>
-            <Form.Item name="company" label={t('leads.company')}>
-              <Input maxLength={200} />
-            </Form.Item>
-          </div>
-          <div className="form-row">
-            <FieldGuard entity="LEAD" field="title">
-              <Form.Item name="title" label={t('leads.jobTitle')}>
+          <LayoutScope entity="LEAD">
+            <div className="form-row">
+              <Form.Item name="name" label={t('leads.name')} rules={req('leads.name')}>
                 <Input maxLength={100} />
               </Form.Item>
-            </FieldGuard>
-            <FieldGuard entity="LEAD" field="email">
-              <Form.Item name="email" label={t('leads.email')} rules={[{ type: 'email', message: t('common.invalidEmail') }]}>
-                <Input maxLength={254} />
+              <FieldGuard entity="LEAD" field="company">
+                <Form.Item name="company" label={t('leads.company')}>
+                  <Input maxLength={200} />
+                </Form.Item>
+              </FieldGuard>
+            </div>
+            <div className="form-row">
+              <FieldGuard entity="LEAD" field="title">
+                <Form.Item name="title" label={t('leads.jobTitle')}>
+                  <Input maxLength={100} />
+                </Form.Item>
+              </FieldGuard>
+              <FieldGuard entity="LEAD" field="email">
+                <Form.Item name="email" label={t('leads.email')} rules={[{ type: 'email', message: t('common.invalidEmail') }]}>
+                  <Input maxLength={254} />
+                </Form.Item>
+              </FieldGuard>
+            </div>
+            <div className="form-row">
+              <FieldGuard entity="LEAD" field="phone">
+                <Form.Item name="phone" label={t('leads.phone')}>
+                  <Input maxLength={50} />
+                </Form.Item>
+              </FieldGuard>
+              <FieldGuard entity="LEAD" field="mobile">
+                <Form.Item name="mobile" label={t('leads.mobile')}>
+                  <Input maxLength={50} />
+                </Form.Item>
+              </FieldGuard>
+            </div>
+            <div className="form-row">
+              <FieldGuard entity="LEAD" field="source">
+                <Form.Item name="source" label={t('leads.source')}>
+                  <Select allowClear options={pickOptions('leadSource', SOURCES, 'active', editing && editing !== 'new' ? editing.source : null)} />
+                </Form.Item>
+              </FieldGuard>
+              <Form.Item
+                name="status"
+                label={t('leads.status')}
+                extra={editingConverted ? t('convert.statusLocked') : blueprint && editing !== 'new' ? t('blueprints.lockedHint', { name: blueprint.name }) : undefined}
+              >
+                <Select options={editingConverted ? pickOptions('leadStatus', STATUSES) : pickOptions('leadStatus', EDITABLE_STATUSES, 'active', editing && editing !== 'new' ? editing.status : null)} disabled={editingConverted || (!!blueprint && editing !== 'new')} />
+              </Form.Item>
+              <Form.Item name="ownerId" label={t('common.owner')} extra={perm.canAssign ? undefined : t('common.ownerLocked')}>
+                <Select allowClear={perm.canAssign} disabled={!perm.canAssign} options={owners.map((u) => ({ value: u.id, label: u.name }))} />
+              </Form.Item>
+            </div>
+            <FieldGuard entity="LEAD" field="campaignId">
+              <Form.Item name="campaignId" label={t('campaigns.source')}>
+                <CampaignSelect key={editing && editing !== 'new' ? editing.id : 'new'} />
               </Form.Item>
             </FieldGuard>
-          </div>
-          <div className="form-row">
-            <FieldGuard entity="LEAD" field="phone">
-              <Form.Item name="phone" label={t('leads.phone')}>
-                <Input maxLength={50} />
+            <CustomFieldItems defs={customDefs} />
+            <FieldGuard entity="LEAD" field="description">
+              <Form.Item name="description" label={t('common.description')}>
+                <Input.TextArea rows={3} maxLength={5000} />
               </Form.Item>
             </FieldGuard>
-            <FieldGuard entity="LEAD" field="mobile">
-              <Form.Item name="mobile" label={t('leads.mobile')}>
-                <Input maxLength={50} />
-              </Form.Item>
-            </FieldGuard>
-          </div>
-          <div className="form-row">
-            <Form.Item name="source" label={t('leads.source')}>
-              <Select allowClear options={pickOptions('leadSource', SOURCES, 'active', editing && editing !== 'new' ? editing.source : null)} />
-            </Form.Item>
-            <Form.Item
-              name="status"
-              label={t('leads.status')}
-              extra={editingConverted ? t('convert.statusLocked') : blueprint && editing !== 'new' ? t('blueprints.lockedHint', { name: blueprint.name }) : undefined}
-            >
-              <Select options={editingConverted ? pickOptions('leadStatus', STATUSES) : pickOptions('leadStatus', EDITABLE_STATUSES, 'active', editing && editing !== 'new' ? editing.status : null)} disabled={editingConverted || (!!blueprint && editing !== 'new')} />
-            </Form.Item>
-            <Form.Item name="ownerId" label={t('common.owner')} extra={perm.canAssign ? undefined : t('common.ownerLocked')}>
-              <Select allowClear={perm.canAssign} disabled={!perm.canAssign} options={owners.map((u) => ({ value: u.id, label: u.name }))} />
-            </Form.Item>
-          </div>
-          <Form.Item name="campaignId" label={t('campaigns.source')}>
-            <CampaignSelect key={editing && editing !== 'new' ? editing.id : 'new'} />
-          </Form.Item>
-          <CustomFieldItems defs={customDefs} />
-          <FieldGuard entity="LEAD" field="description">
-            <Form.Item name="description" label={t('common.description')}>
-              <Input.TextArea rows={3} maxLength={5000} />
-            </Form.Item>
-          </FieldGuard>
+          </LayoutScope>
         </Form>
       </Modal>
 

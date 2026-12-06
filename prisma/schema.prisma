@@ -96,6 +96,7 @@ model Organization {
   emailOutbox          EmailOutbox[]
   emailMessages        EmailMessage[]
   emailTemplates       EmailTemplate[]
+  layoutRules          LayoutRule[]
   picklistValues       PicklistValue[]
   customReports        CustomReport[]
   customRoles          CustomRole[]
@@ -154,6 +155,7 @@ model User {
   aiRequests           AiRequest[]           @relation("AiRequestUser")
   emailsSent           EmailMessage[]        @relation("EmailMessageSender")
   emailTemplates       EmailTemplate[]       @relation("EmailTemplateCreator")
+  layoutRules          LayoutRule[]          @relation("LayoutRuleCreator")
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
   isDemo               Boolean                 @default(false) @map("is_demo")
@@ -2996,4 +2998,29 @@ model EmailTemplate {
 
   @@index([organizationId, name])
   @@map("email_templates")
+}
+
+/// 布局规则（#78，对标 Zoho Layout Rules）：满足条件时在表单中显示某些字段、要求某些字段必填（必填由服务端强制）。
+/// A layout rule (#78, cf. Zoho Layout Rules): when the conditions hold, forms show some fields and require others
+/// (the requirement is enforced server-side).
+model LayoutRule {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String       @db.VarChar(100)
+  entity         CustomEntity
+  /// 条件（1–5 个，全部满足）/ conditions (1–5, all must hold)
+  conditions     Json
+  /// 满足条件时才显示的字段 / fields shown only when the conditions hold
+  showFields     String[]     @default([]) @map("show_fields")
+  /// 满足条件时必填的字段 / fields required when the conditions hold
+  requireFields  String[]     @default([]) @map("require_fields")
+  isActive       Boolean      @default(true) @map("is_active")
+  createdById    String?      @map("created_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User?        @relation("LayoutRuleCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([organizationId, entity, isActive])
+  @@map("layout_rules")
 }

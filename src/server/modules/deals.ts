@@ -21,6 +21,7 @@ import { gradeRange, scoreListFields, scoreOrder } from './scoring-grades';
 import { tagFilter, tagsInclude } from './tags';
 import { assertValidRecord } from './validation-rules';
 import { customDiff, customInput, resolveCustom } from './custom-fields';
+import { assertLayoutRules } from './layout-rules';
 import { assertStageInPipeline, defaultPipeline, firstOpenStage, resolvePipeline } from './pipelines';
 import { assertFieldWrites } from '../field-security';
 import { readableDeals, territoryIdsFor, territoryReadScope } from './territory-rules';
@@ -186,6 +187,8 @@ export async function createDeal(ctx: AuthContext, input: z.infer<typeof dealCre
   // 字段验证规则（按写入后的值）/ validation rules on the values as written
   await assertValidRecord(ctx.organizationId, 'DEAL', { ...data, ownerId: owner });
   const cf = await resolveCustom(ctx.organizationId, 'DEAL', custom, null, ctx);
+  // 布局规则：满足条件时要求的字段必须有值（按写入后的值）/ layout rules: required fields on the values as written
+  await assertLayoutRules(ctx, 'DEAL', { ...data, ownerId: owner }, cf.values);
   return prisma.$transaction(async (tx) => {
     await setActor(tx, ctx);
     const deal = await tx.deal.create({ data: { ...data, custom: cf.values as Prisma.InputJsonValue, organizationId: ctx.organizationId, ownerId: owner }, include });
@@ -235,6 +238,8 @@ export async function updateDeal(ctx: AuthContext, id: string, input: z.infer<ty
   const owner = await resolveOwner(ctx.organizationId, ownerId, current.ownerId);
   await assertValidRecord(ctx.organizationId, 'DEAL', { ...current, ...data, ownerId: owner });
   const cf = custom === undefined ? null : await resolveCustom(ctx.organizationId, 'DEAL', custom, current.custom, ctx);
+  // 布局规则：满足条件时要求的字段必须有值（按写入后的值）/ layout rules: required fields on the values as written
+  await assertLayoutRules(ctx, 'DEAL', { ...current, ...data, ownerId: owner }, cf ? cf.values : current.custom);
   return prisma.$transaction(async (tx) => {
     await setActor(tx, ctx);
     if (opts.expectedStage) {

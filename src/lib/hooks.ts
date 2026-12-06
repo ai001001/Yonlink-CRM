@@ -97,7 +97,10 @@ export function toFormErrors(details: Record<string, string[]> | undefined) {
   // 自定义字段的错误键为 custom.<字段键>，对应表单路径 ['custom', 字段键]，错误代码翻译为提示
   // custom-field errors use custom.<key>, mapped to the form path ['custom', key] with translated codes
   return Object.entries(details ?? {}).map(([name, errors]) =>
-    name.startsWith('custom.') ? { name: ['custom', name.slice(7)], errors: errors.map((e) => t(`customFields.error.${e}` as MessageKey)) } : { name, errors },
+    name.startsWith('custom.')
+      ? { name: ['custom', name.slice(7)], errors: errors.map((e) => t(`customFields.error.${e}` as MessageKey)) }
+      : // 布局规则要求的字段（#78）显示为提示文字 / layout-rule requirements (#78) shown as text
+        { name, errors: errors.map((e) => (e === 'layout_required' ? t('layoutRules.required') : e)) },
   );
 }
 

@@ -1,0 +1,20 @@
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+85 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+已创建组织与管理员 / created organization and admin: E2E 测试组织 / e2e-admin@yonlink.test
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、50 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、9 条通知 / demo data ready
+
+Running 2 tests using 1 worker
+
+[WebServer] (node:363637) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)
+  ✓  1 e2e/account-contact-scoring.spec.ts:30:1 › 经理：客户评分规则与明细、联系人分级筛选 / manager: account and contact scoring (20.7s)
+  ✓  2 e2e/account-contact-scoring.spec.ts:83:1 › 只读用户只能查看客户与联系人评分规则 / read-only users only view the rules (8.7s)
+
+  2 passed (41.5s)

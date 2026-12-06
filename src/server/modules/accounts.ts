@@ -11,6 +11,7 @@ import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, can, requirePe
 import { ApiError, notFound } from '../errors';
 import { assertOption, lockCustomOption, picklistCode } from './picklists';
 import { customDiff, customInput, resolveCustom } from './custom-fields';
+import { assertLayoutRules } from './layout-rules';
 import { assertFieldWrites, searchable } from '../field-security';
 import { INDUSTRIES } from './dictionaries';
 import { runWorkflows } from './workflows';
@@ -163,6 +164,8 @@ export async function createAccount(ctx: AuthContext, input: z.infer<typeof acco
   assertOwnerAssignable(ctx, ownerId);
   const owner = await resolveOwner(ctx.organizationId, ownerId, ctx.userId);
   const cf = await resolveCustom(ctx.organizationId, 'ACCOUNT', custom, null, ctx);
+  // 布局规则：满足条件时要求的字段必须有值（按写入后的值）/ layout rules: required fields on the values as written
+  await assertLayoutRules(ctx, 'ACCOUNT', { ...data, ownerId: owner }, cf.values);
   const territory = await resolveTerritory(ctx, territoryId, { ...data, ownerId: owner }, null);
   const created = await prisma.$transaction(async (tx) => {
     // 自定义选项：与删除选项互斥并在事务内复核 / custom options: exclusive with removal, re-checked in the transaction
@@ -190,6 +193,8 @@ export async function updateAccount(ctx: AuthContext, id: string, input: z.infer
   await assertOption(ctx.organizationId, 'INDUSTRY', data.industry, current.industry, 'industry');
   const owner = await resolveOwner(ctx.organizationId, ownerId, current.ownerId);
   const cf = custom === undefined ? null : await resolveCustom(ctx.organizationId, 'ACCOUNT', custom, current.custom, ctx);
+  // 布局规则：满足条件时要求的字段必须有值（按写入后的值）/ layout rules: required fields on the values as written
+  await assertLayoutRules(ctx, 'ACCOUNT', { ...current, ...data, ownerId: owner }, cf ? cf.values : current.custom);
   const territory = await resolveTerritory(ctx, territoryId, { ...current, ...data, ownerId: owner }, current);
   await prisma.$transaction(async (tx) => {
     // 自定义选项：与删除选项互斥并在事务内复核 / custom options: exclusive with removal, re-checked in the transaction
@@ -333,6 +338,8 @@ export async function createContact(ctx: AuthContext, accountId: string, input: 
   const { custom, ...data } = input;
   assertFieldWrites(ctx, 'CONTACT', data, null);
   const cf = await resolveCustom(ctx.organizationId, 'CONTACT', custom, null, ctx);
+  // 布局规则：满足条件时要求的字段必须有值（按写入后的值）/ layout rules: required fields on the values as written
+  await assertLayoutRules(ctx, 'CONTACT', data, cf.values);
   return prisma.$transaction(async (tx) => {
     if (data.isPrimary) {
       await tx.contact.updateMany({ where: { organizationId: ctx.organizationId, accountId }, data: { isPrimary: false } });
@@ -354,6 +361,8 @@ export async function updateContact(ctx: AuthContext, id: string, input: z.infer
   const { custom, ...data } = input;
   assertFieldWrites(ctx, 'CONTACT', data, contact);
   const cf = custom === undefined ? null : await resolveCustom(ctx.organizationId, 'CONTACT', custom, contact.custom, ctx);
+  // 布局规则：满足条件时要求的字段必须有值（按写入后的值）/ layout rules: required fields on the values as written
+  await assertLayoutRules(ctx, 'CONTACT', { ...contact, ...data }, cf ? cf.values : contact.custom);
   return prisma.$transaction(async (tx) => {
     if (data.isPrimary) {
       await tx.contact.updateMany({

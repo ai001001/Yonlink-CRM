@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { LayoutScope } from '@/components/LayoutScope';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { App, Button, Card, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag } from 'antd';
@@ -224,45 +225,49 @@ export default function AccountsPage() {
         zIndex={1100}
       >
         <Form form={form} name="account" layout="vertical">
-          <div className="form-row">
-            <Form.Item
-              name="name"
-              label={t('accounts.name')}
-              rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('accounts.name') }) }]}
-            >
-              <Input maxLength={200} />
-            </Form.Item>
-            <Form.Item name="industry" label={t('accounts.industry')}>
-              <Select allowClear options={pickOptions('industry', INDUSTRIES, 'active', editing && editing !== 'new' ? editing.industry : null)} />
-            </Form.Item>
-          </div>
-          <div className="form-row">
-            <FieldGuard entity="ACCOUNT" field="phone">
-              <Form.Item name="phone" label={t('accounts.phone')}>
-                <Input maxLength={50} />
+          <LayoutScope entity="ACCOUNT">
+            <div className="form-row">
+              <Form.Item
+                name="name"
+                label={t('accounts.name')}
+                rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('accounts.name') }) }]}
+              >
+                <Input maxLength={200} />
+              </Form.Item>
+              <FieldGuard entity="ACCOUNT" field="industry">
+                <Form.Item name="industry" label={t('accounts.industry')}>
+                  <Select allowClear options={pickOptions('industry', INDUSTRIES, 'active', editing && editing !== 'new' ? editing.industry : null)} />
+                </Form.Item>
+              </FieldGuard>
+            </div>
+            <div className="form-row">
+              <FieldGuard entity="ACCOUNT" field="phone">
+                <Form.Item name="phone" label={t('accounts.phone')}>
+                  <Input maxLength={50} />
+                </Form.Item>
+              </FieldGuard>
+              <FieldGuard entity="ACCOUNT" field="website">
+                <Form.Item name="website" label={t('accounts.website')}>
+                  <Input maxLength={254} />
+                </Form.Item>
+              </FieldGuard>
+              <Form.Item name="ownerId" label={t('common.owner')} extra={perm.canAssign ? undefined : t('common.ownerLocked')}>
+                <Select allowClear={perm.canAssign} disabled={!perm.canAssign} options={owners.map((u) => ({ value: u.id, label: u.name }))} />
+              </Form.Item>
+            </div>
+            <FieldGuard entity="ACCOUNT" field="address">
+              <Form.Item name="address" label={t('accounts.address')}>
+                <Input maxLength={500} />
               </Form.Item>
             </FieldGuard>
-            <FieldGuard entity="ACCOUNT" field="website">
-              <Form.Item name="website" label={t('accounts.website')}>
-                <Input maxLength={254} />
+            {canTerritory && <TerritoryFormItem items={territoryItems} />}
+            <CustomFieldItems defs={customDefs} />
+            <FieldGuard entity="ACCOUNT" field="description">
+              <Form.Item name="description" label={t('common.description')}>
+                <Input.TextArea rows={3} maxLength={5000} />
               </Form.Item>
             </FieldGuard>
-            <Form.Item name="ownerId" label={t('common.owner')} extra={perm.canAssign ? undefined : t('common.ownerLocked')}>
-              <Select allowClear={perm.canAssign} disabled={!perm.canAssign} options={owners.map((u) => ({ value: u.id, label: u.name }))} />
-            </Form.Item>
-          </div>
-          <FieldGuard entity="ACCOUNT" field="address">
-            <Form.Item name="address" label={t('accounts.address')}>
-              <Input maxLength={500} />
-            </Form.Item>
-          </FieldGuard>
-          {canTerritory && <TerritoryFormItem items={territoryItems} />}
-          <CustomFieldItems defs={customDefs} />
-          <FieldGuard entity="ACCOUNT" field="description">
-            <Form.Item name="description" label={t('common.description')}>
-              <Input.TextArea rows={3} maxLength={5000} />
-            </Form.Item>
-          </FieldGuard>
+          </LayoutScope>
         </Form>
       </Modal>
 

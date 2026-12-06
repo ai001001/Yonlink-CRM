@@ -6,12 +6,13 @@
  */
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { DatePicker, Descriptions, Form, Input, InputNumber, Select, Switch } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { fieldHidden, fieldReadOnly } from '@/lib/field-access';
+import { LayoutContext } from '@/lib/layout-rules';
 
 /** 对象 / entity */
 export type CustomEntity = 'LEAD' | 'ACCOUNT' | 'CONTACT' | 'DEAL';
@@ -49,12 +50,16 @@ export function useCustomFields(entity: CustomEntity): CustomFieldDef[] {
  * Custom field inputs inside a form.
  */
 export function CustomFieldItems({ defs }: { defs: CustomFieldDef[] }) {
-  if (!defs.length) return null;
+  // 布局规则（#78）：未满足条件的“显示”字段隐藏；满足条件时可要求必填 / layout rules (#78): hidden until shown; may be required
+  const layout = useContext(LayoutContext);
+  const visibleDefs = defs.filter((d) => !layout?.hidden.has(`custom.${d.key}`));
+  if (!visibleDefs.length) return null;
   return (
     <div data-testid="custom-field-items">
-      {defs.map((d) => {
+      {visibleDefs.map((d) => {
         // 只读字段不可修改，也不要求必填 / read-only fields cannot change and are not required
-        const rules = d.required && !d.readOnly ? [{ required: true, message: t('common.required', { field: d.label }) }] : [];
+        const required = (d.required || !!layout?.required.has(`custom.${d.key}`)) && !d.readOnly;
+        const rules = required ? [{ required: true, message: t('common.required', { field: d.label }) }] : [];
         const name = ['custom', d.key];
         const disabled = !!d.readOnly;
         switch (d.type) {

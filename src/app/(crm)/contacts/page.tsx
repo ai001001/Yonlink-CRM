@@ -6,6 +6,7 @@
  */
 'use client';
 
+import { LayoutScope } from '@/components/LayoutScope';
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { App, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
@@ -261,38 +262,40 @@ export default function ContactsPage() {
         zIndex={1100}
       >
         <Form form={form} name="contact" layout="vertical">
-          {editing === 'new' ? (
-            <Form.Item name="accountId" label={t('contacts.account')} rules={[{ required: true, message: t('common.required', { field: t('contacts.account') }) }]}>
-              <RecordSelect resource="/api/accounts" placeholder={t('contacts.account')} />
-            </Form.Item>
-          ) : (
-            // 所属客户创建后不可更改 / the account cannot change after creation
-            <Form.Item label={t('contacts.account')}>
-              <Input disabled value={editing?.account.name ?? ''} />
-            </Form.Item>
-          )}
-          <Form.Item name="name" label={t('contacts.name')} rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('contacts.name') }) }]}>
-            <Input maxLength={100} />
-          </Form.Item>
-          <FieldGuard entity="CONTACT" field="title">
-            <Form.Item name="title" label={t('contacts.title')}>
+          <LayoutScope entity="CONTACT">
+            {editing === 'new' ? (
+              <Form.Item name="accountId" label={t('contacts.account')} rules={[{ required: true, message: t('common.required', { field: t('contacts.account') }) }]}>
+                <RecordSelect resource="/api/accounts" placeholder={t('contacts.account')} />
+              </Form.Item>
+            ) : (
+              // 所属客户创建后不可更改 / the account cannot change after creation
+              <Form.Item label={t('contacts.account')}>
+                <Input disabled value={editing?.account.name ?? ''} />
+              </Form.Item>
+            )}
+            <Form.Item name="name" label={t('contacts.name')} rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('contacts.name') }) }]}>
               <Input maxLength={100} />
             </Form.Item>
-          </FieldGuard>
-          <FieldGuard entity="CONTACT" field="phone">
-            <Form.Item name="phone" label={t('contacts.phone')}>
-              <Input maxLength={50} />
+            <FieldGuard entity="CONTACT" field="title">
+              <Form.Item name="title" label={t('contacts.title')}>
+                <Input maxLength={100} />
+              </Form.Item>
+            </FieldGuard>
+            <FieldGuard entity="CONTACT" field="phone">
+              <Form.Item name="phone" label={t('contacts.phone')}>
+                <Input maxLength={50} />
+              </Form.Item>
+            </FieldGuard>
+            <FieldGuard entity="CONTACT" field="email">
+              <Form.Item name="email" label={t('contacts.email')} rules={[{ type: 'email', message: t('error.VALIDATION_ERROR') }]}>
+                <Input maxLength={254} />
+              </Form.Item>
+            </FieldGuard>
+            <CustomFieldItems defs={customDefs} />
+            <Form.Item name="isPrimary" valuePropName="checked">
+              <Checkbox>{t('contacts.isPrimary')}</Checkbox>
             </Form.Item>
-          </FieldGuard>
-          <FieldGuard entity="CONTACT" field="email">
-            <Form.Item name="email" label={t('contacts.email')} rules={[{ type: 'email', message: t('error.VALIDATION_ERROR') }]}>
-              <Input maxLength={254} />
-            </Form.Item>
-          </FieldGuard>
-          <CustomFieldItems defs={customDefs} />
-          <Form.Item name="isPrimary" valuePropName="checked">
-            <Checkbox>{t('contacts.isPrimary')}</Checkbox>
-          </Form.Item>
+          </LayoutScope>
         </Form>
       </Modal>
     </Card>

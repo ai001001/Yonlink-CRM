@@ -57,6 +57,7 @@ import {
   UnorderedListOutlined,
   EllipsisOutlined,
   MailOutlined,
+  LayoutOutlined,
 } from '@ant-design/icons';
 import { t, tEnum } from '@/i18n';
 import { api } from '@/lib/api';
@@ -154,6 +155,7 @@ const NAV_GROUPS: { key: string; label: string | null; icon?: React.ReactNode; i
       { key: '/sharing-rules', icon: <ShareAltOutlined />, label: t('nav.sharingRules'), permission: 'user.manage' },
       { key: '/workflows', icon: <ThunderboltOutlined />, label: t('nav.workflows'), permission: 'workflow.manage' },
       { key: '/validation-rules', icon: <SafetyOutlined />, label: t('nav.validationRules'), permission: 'validation.manage' },
+      { key: '/layout-rules', icon: <LayoutOutlined />, label: t('nav.layoutRules'), permission: 'validation.manage' },
       { key: '/custom-fields', icon: <FormOutlined />, label: t('nav.customFields'), permission: 'customfield.manage' },
       { key: '/custom-modules', icon: <ProfileOutlined />, label: t('nav.customModules'), permission: 'customfield.manage' },
       { key: '/picklists', icon: <UnorderedListOutlined />, label: t('nav.picklists'), permission: 'customfield.manage' },

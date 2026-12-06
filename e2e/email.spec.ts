@@ -58,9 +58,14 @@ test('经理：新建邮件模板，从线索发送并投递 / manager: template
     await page.getByTestId('email-compose').click();
     const compose = page.getByRole('dialog', { name: '发送邮件' });
     await expect(compose.getByLabel('收件人')).toHaveValue('e2e-lead@example.test');
-    await compose.getByLabel('模板').click();
-    await page.locator('.ant-select-dropdown:visible').getByTitle('E2E 首次联系', { exact: true }).click();
-    await expect(compose.getByLabel('主题')).toHaveValue('{{name}}，您好');
+    // 按结果确认选中了模板（下拉展开动画期间的点击可能落空）/ confirm by outcome that the template is chosen (clicks during the opening animation can miss)
+    await expect(async () => {
+      if ((await compose.getByLabel('主题').inputValue()) !== '{{name}}，您好') {
+        await compose.getByLabel('模板').click({ timeout: 2000 });
+        await page.locator('.ant-select-dropdown:visible').getByTitle('E2E 首次联系', { exact: true }).click({ timeout: 2000 });
+      }
+      await expect(compose.getByLabel('主题')).toHaveValue('{{name}}，您好', { timeout: 1000 });
+    }).toPass({ timeout: 15000 });
     await compose.getByRole('button', { name: /发\s*送/ }).click();
     await expect(page.getByText('已加入发送队列')).toBeVisible();
     const panel = page.getByTestId('email-panel');

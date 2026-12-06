@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { LayoutScope } from '@/components/LayoutScope';
 import { useState } from 'react';
 import { App, Button, Checkbox, Form, Input, Modal, Popconfirm, Space, Table, Tag } from 'antd';
 import { PlusOutlined, StarFilled } from '@ant-design/icons';
@@ -126,36 +127,38 @@ export function ContactsPanel({ accountId, editable, contacts, onChanged }: Prop
         zIndex={1100}
       >
         <Form form={form} name="contact" layout="vertical" initialValues={{ isPrimary: false }}>
-          <div className="form-row">
-            <Form.Item
-              name="name"
-              label={t('contacts.name')}
-              rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('contacts.name') }) }]}
-            >
-              <Input maxLength={100} />
-            </Form.Item>
-            <FieldGuard entity="CONTACT" field="title">
-              <Form.Item name="title" label={t('contacts.title')}>
+          <LayoutScope entity="CONTACT">
+            <div className="form-row">
+              <Form.Item
+                name="name"
+                label={t('contacts.name')}
+                rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('contacts.name') }) }]}
+              >
                 <Input maxLength={100} />
               </Form.Item>
-            </FieldGuard>
-          </div>
-          <div className="form-row">
-            <FieldGuard entity="CONTACT" field="phone">
-              <Form.Item name="phone" label={t('contacts.phone')}>
-                <Input maxLength={50} />
-              </Form.Item>
-            </FieldGuard>
-            <FieldGuard entity="CONTACT" field="email">
-              <Form.Item name="email" label={t('contacts.email')} rules={[{ type: 'email', message: t('common.invalidEmail') }]}>
-                <Input maxLength={254} />
-              </Form.Item>
-            </FieldGuard>
-          </div>
-          <CustomFieldItems defs={customDefs} />
-          <Form.Item name="isPrimary" valuePropName="checked">
-            <Checkbox>{t('contacts.isPrimary')}</Checkbox>
-          </Form.Item>
+              <FieldGuard entity="CONTACT" field="title">
+                <Form.Item name="title" label={t('contacts.title')}>
+                  <Input maxLength={100} />
+                </Form.Item>
+              </FieldGuard>
+            </div>
+            <div className="form-row">
+              <FieldGuard entity="CONTACT" field="phone">
+                <Form.Item name="phone" label={t('contacts.phone')}>
+                  <Input maxLength={50} />
+                </Form.Item>
+              </FieldGuard>
+              <FieldGuard entity="CONTACT" field="email">
+                <Form.Item name="email" label={t('contacts.email')} rules={[{ type: 'email', message: t('common.invalidEmail') }]}>
+                  <Input maxLength={254} />
+                </Form.Item>
+              </FieldGuard>
+            </div>
+            <CustomFieldItems defs={customDefs} />
+            <Form.Item name="isPrimary" valuePropName="checked">
+              <Checkbox>{t('contacts.isPrimary')}</Checkbox>
+            </Form.Item>
+          </LayoutScope>
         </Form>
       </Modal>
     </div>

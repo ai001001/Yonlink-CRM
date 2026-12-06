@@ -22,6 +22,7 @@ import { gradeRange, scoreListFields, scoreOrder } from './scoring-grades';
 import { tagFilter, tagsInclude } from './tags';
 import { assertValidRecord } from './validation-rules';
 import { customDiff, customInput, resolveCustom } from './custom-fields';
+import { assertLayoutRules } from './layout-rules';
 import { territoryMatcher } from './territory-rules';
 import { assertFieldWrites, searchable } from '../field-security';
 import { assertNotControlled } from './blueprint-rules';
@@ -134,6 +135,8 @@ export async function createLead(ctx: AuthContext, input: z.infer<typeof leadCre
   // 字段验证规则（按写入后的值）/ validation rules on the values as written
   await assertValidRecord(ctx.organizationId, 'LEAD', { ...data, ownerId: owner });
   const cf = await resolveCustom(ctx.organizationId, 'LEAD', custom, null, ctx);
+  // 布局规则：满足条件时要求的字段必须有值（按写入后的值）/ layout rules: required fields on the values as written
+  await assertLayoutRules(ctx, 'LEAD', { ...data, ownerId: owner }, cf.values);
   return prisma.$transaction(async (tx) => {
     // 自定义选项：与删除选项互斥并在事务内复核 / custom options: exclusive with removal, re-checked in the transaction
     await lockCustomOption(tx, ctx.organizationId, 'LEAD_SOURCE', data.source, 'source');
@@ -171,6 +174,8 @@ export async function updateLead(ctx: AuthContext, id: string, input: z.infer<ty
   if (!opts.expectedStatus) await assertOption(ctx.organizationId, 'LEAD_STATUS', data.status, current.status, 'status');
   await assertValidRecord(ctx.organizationId, 'LEAD', { ...current, ...data, ownerId: owner });
   const cf = custom === undefined ? null : await resolveCustom(ctx.organizationId, 'LEAD', custom, current.custom, ctx);
+  // 布局规则：满足条件时要求的字段必须有值（按写入后的值）/ layout rules: required fields on the values as written
+  await assertLayoutRules(ctx, 'LEAD', { ...current, ...data, ownerId: owner }, cf ? cf.values : current.custom);
   return prisma.$transaction(async (tx) => {
     if (opts.expectedStatus) {
       // 转换：锁定记录并确认状态未被并发修改 / transition: lock the row and make sure the status has not changed meanwhile

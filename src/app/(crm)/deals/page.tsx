@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { LayoutScope } from '@/components/LayoutScope';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
@@ -320,60 +321,66 @@ export default function DealsPage() {
         zIndex={1100}
       >
         <Form form={form} name="deal" layout="vertical" initialValues={{ stage: pickValues('dealStage', DEAL_STAGES.slice(0, 4), 'active')[0] ?? 'QUALIFICATION', currency: 'CNY' }}>
-          <Form.Item
-            name="name"
-            label={t('deals.name')}
-            rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('deals.name') }) }]}
-          >
-            <Input maxLength={200} />
-          </Form.Item>
-          <Form.Item name="accountId" label={t('deals.account')} rules={[{ required: true, message: t('common.required', { field: t('deals.account') }) }]}>
-            <RecordSelect resource="/api/accounts" initialLabel={editing && editing !== 'new' ? editing.account.name : undefined} />
-          </Form.Item>
-          <div className="form-row">
+          <LayoutScope entity="DEAL">
             <Form.Item
-              name="amount"
-              label={t('deals.amount')}
-              rules={[{ pattern: /^\d{1,16}(\.\d{1,2})?$/, message: t('deals.invalidAmount') }]}
+              name="name"
+              label={t('deals.name')}
+              rules={[{ required: true, whitespace: true, message: t('common.required', { field: t('deals.name') }) }]}
             >
-              <InputNumber<string> stringMode min="0" precision={2} style={{ width: '100%' }} disabled={amountLocked} />
+              <Input maxLength={200} />
             </Form.Item>
-            <Form.Item name="currency" label={t('deals.currency')}>
-              <Select options={currencyOptions} disabled={amountLocked} />
+            <Form.Item name="accountId" label={t('deals.account')} rules={[{ required: true, message: t('common.required', { field: t('deals.account') }) }]}>
+              <RecordSelect resource="/api/accounts" initialLabel={editing && editing !== 'new' ? editing.account.name : undefined} />
             </Form.Item>
-          </div>
-          {amountLocked && <Typography.Paragraph type="secondary">{t('items.amountLocked')}</Typography.Paragraph>}
-          <div className="form-row">
-            <Form.Item name="pipelineId" label={t('pipelines.pipeline')}>
-              <Select
-                options={pipelines.filter((p) => p.isActive || (editing && editing !== 'new' && editing.pipelineId === p.id)).map((p) => ({ value: p.id, label: p.name }))}
-                disabled={!!blueprint && editing !== 'new'}
-                onChange={(id: string) => {
-                  // 换管道后阶段不在其中时改为其第一个进行中阶段 / when the stage is not in the new pipeline, use its first open stage
-                  const p = pipelines.find((x) => x.id === id);
-                  if (p && !p.stages.includes(form.getFieldValue('stage'))) form.setFieldsValue({ stage: firstOpen(p.stages) as Deal['stage'] });
-                }}
-              />
-            </Form.Item>
-            <Form.Item name="stage" label={t('deals.stage')} extra={blueprint && editing !== 'new' ? t('blueprints.lockedHint', { name: blueprint.name }) : undefined}>
-              <Select options={pickOptions('dealStage', formPipeline?.stages ?? DEAL_STAGES, 'active', editing && editing !== 'new' ? editing.stage : null)} disabled={!!blueprint && editing !== 'new'} />
-            </Form.Item>
-            <Form.Item name="expectedCloseDate" label={t('deals.expectedCloseDate')}>
-              <DatePicker style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name="ownerId" label={t('common.owner')} extra={perm.canAssign ? undefined : t('common.ownerLocked')}>
-              <Select allowClear={perm.canAssign} disabled={!perm.canAssign} options={owners.map((u) => ({ value: u.id, label: u.name }))} />
-            </Form.Item>
-          </div>
-          <Form.Item name="campaignId" label={t('campaigns.source')}>
-            <CampaignSelect key={editing && editing !== 'new' ? editing.id : 'new'} />
-          </Form.Item>
-          <CustomFieldItems defs={customDefs} />
-          <FieldGuard entity="DEAL" field="description">
-            <Form.Item name="description" label={t('common.description')}>
-              <Input.TextArea rows={3} maxLength={5000} />
-            </Form.Item>
-          </FieldGuard>
+            <div className="form-row">
+              <Form.Item
+                name="amount"
+                label={t('deals.amount')}
+                rules={[{ pattern: /^\d{1,16}(\.\d{1,2})?$/, message: t('deals.invalidAmount') }]}
+              >
+                <InputNumber<string> stringMode min="0" precision={2} style={{ width: '100%' }} disabled={amountLocked} />
+              </Form.Item>
+              <Form.Item name="currency" label={t('deals.currency')}>
+                <Select options={currencyOptions} disabled={amountLocked} />
+              </Form.Item>
+            </div>
+            {amountLocked && <Typography.Paragraph type="secondary">{t('items.amountLocked')}</Typography.Paragraph>}
+            <div className="form-row">
+              <Form.Item name="pipelineId" label={t('pipelines.pipeline')}>
+                <Select
+                  options={pipelines.filter((p) => p.isActive || (editing && editing !== 'new' && editing.pipelineId === p.id)).map((p) => ({ value: p.id, label: p.name }))}
+                  disabled={!!blueprint && editing !== 'new'}
+                  onChange={(id: string) => {
+                    // 换管道后阶段不在其中时改为其第一个进行中阶段 / when the stage is not in the new pipeline, use its first open stage
+                    const p = pipelines.find((x) => x.id === id);
+                    if (p && !p.stages.includes(form.getFieldValue('stage'))) form.setFieldsValue({ stage: firstOpen(p.stages) as Deal['stage'] });
+                  }}
+                />
+              </Form.Item>
+              <Form.Item name="stage" label={t('deals.stage')} extra={blueprint && editing !== 'new' ? t('blueprints.lockedHint', { name: blueprint.name }) : undefined}>
+                <Select options={pickOptions('dealStage', formPipeline?.stages ?? DEAL_STAGES, 'active', editing && editing !== 'new' ? editing.stage : null)} disabled={!!blueprint && editing !== 'new'} />
+              </Form.Item>
+              <FieldGuard entity="DEAL" field="expectedCloseDate">
+                <Form.Item name="expectedCloseDate" label={t('deals.expectedCloseDate')}>
+                  <DatePicker style={{ width: '100%' }} />
+                </Form.Item>
+              </FieldGuard>
+              <Form.Item name="ownerId" label={t('common.owner')} extra={perm.canAssign ? undefined : t('common.ownerLocked')}>
+                <Select allowClear={perm.canAssign} disabled={!perm.canAssign} options={owners.map((u) => ({ value: u.id, label: u.name }))} />
+              </Form.Item>
+            </div>
+            <FieldGuard entity="DEAL" field="campaignId">
+              <Form.Item name="campaignId" label={t('campaigns.source')}>
+                <CampaignSelect key={editing && editing !== 'new' ? editing.id : 'new'} />
+              </Form.Item>
+            </FieldGuard>
+            <CustomFieldItems defs={customDefs} />
+            <FieldGuard entity="DEAL" field="description">
+              <Form.Item name="description" label={t('common.description')}>
+                <Input.TextArea rows={3} maxLength={5000} />
+              </Form.Item>
+            </FieldGuard>
+          </LayoutScope>
         </Form>
       </Modal>
 
