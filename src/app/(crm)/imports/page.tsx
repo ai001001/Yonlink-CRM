@@ -1,20 +1,24 @@
 /**
  * 导入记录页（设置 › 导入记录，需 record.create）：列出导入批次（对象、文件、各项数量、导入人、时间、是否已撤销），
- * 7 天内可撤销新建的记录（放入回收站）。能管理用户的角色看到全组织的记录。
+ * 7 天内可撤销新建的记录（放入回收站；联系人直接删除）。能管理用户的角色看到全组织的记录。
  * Import history (Setup › Import history, record.create): batches with entity, file, counts, importer, time and undo
- * state; created records can be undone within 7 days (into the recycle bin). User managers see the organization's.
+ * state; created records can be undone within 7 days (into the recycle bin; contacts are deleted). User managers see
+ * the organization's.
  */
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
 import { App, Button, Card, Popconfirm, Table, Tag, Typography } from 'antd';
-import { t } from '@/i18n';
+import { t, type MessageKey } from '@/i18n';
 import { api } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 
+/** 对象名称 / entity names */
+const ENTITY_LABEL: Record<Batch['entity'], MessageKey> = { leads: 'nav.leads', accounts: 'nav.accounts', contacts: 'nav.contacts', deals: 'nav.deals' };
+
 interface Batch {
   id: string;
-  entity: 'leads' | 'accounts';
+  entity: 'leads' | 'accounts' | 'contacts' | 'deals';
   fileName: string | null;
   duplicatePolicy: 'skip' | 'create' | 'update';
   total: number;
@@ -47,7 +51,9 @@ export default function ImportsPage() {
     try {
       const r = await api<{ removed: number; skipped: Record<string, number> }>(`/api/imports/${b.id}/undo`, { method: 'POST' });
       const skipped = Object.values(r.skipped).reduce((n, x) => n + x, 0);
-      message.success(skipped ? t('imports.undoneSkipped', { n: r.removed, m: skipped }) : t('imports.undone', { n: r.removed }));
+      // 联系人没有回收站，提示为“删除” / contacts have no recycle bin, so the message says "deleted"
+      const c = b.entity === 'contacts';
+      message.success(skipped ? t(c ? 'imports.undoneContactsSkipped' : 'imports.undoneSkipped', { n: r.removed, m: skipped }) : t(c ? 'imports.undoneContacts' : 'imports.undone', { n: r.removed }));
       load();
     } catch (err) {
       message.error((err as Error).message);
@@ -66,7 +72,7 @@ export default function ImportsPage() {
         locale={{ emptyText: t('imports.empty') }}
         columns={[
           { title: t('imports.time'), dataIndex: 'createdAt', render: fmtDateTime },
-          { title: t('imports.entity'), render: (_, b) => t(b.entity === 'leads' ? 'nav.leads' : 'nav.accounts') },
+          { title: t('imports.entity'), render: (_, b) => t(ENTITY_LABEL[b.entity]) },
           { title: t('imports.file'), render: (_, b) => b.fileName ?? '—' },
           { title: t('imports.user'), render: (_, b) => b.user.name },
           { title: t('imports.total'), dataIndex: 'total' },
@@ -80,7 +86,7 @@ export default function ImportsPage() {
               b.undoneAt ? (
                 <Tag>{t('imports.undoneAt', { time: fmtDateTime(b.undoneAt), n: b.undoneCount ?? 0 })}</Tag>
               ) : b.canUndo ? (
-                <Popconfirm title={t('imports.confirmUndo', { n: b.created })} onConfirm={() => void undo(b)}>
+                <Popconfirm title={t(b.entity === 'contacts' ? 'imports.confirmUndoContacts' : 'imports.confirmUndo', { n: b.created })} onConfirm={() => void undo(b)}>
                   <Button size="small" danger data-testid="import-undo">
                     {t('imports.undo')}
                   </Button>

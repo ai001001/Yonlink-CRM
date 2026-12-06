@@ -2837,7 +2837,7 @@ model ImportBatch {
   id              String              @id @default(uuid()) @db.Uuid
   organizationId  String              @map("organization_id") @db.Uuid
   userId          String              @map("user_id") @db.Uuid
-  /// leads 或 accounts / leads or accounts
+  /// leads、accounts、contacts 或 deals / leads, accounts, contacts or deals
   entity          String              @db.VarChar(20)
   fileName        String?             @map("file_name") @db.VarChar(200)
   duplicatePolicy String              @map("duplicate_policy") @db.VarChar(10)

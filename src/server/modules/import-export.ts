@@ -386,10 +386,27 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
 // 导入 / Import
 // ---------------------------------------------------------------------------
 
-export type ImportEntity = 'leads' | 'accounts';
+export type ImportEntity = 'leads' | 'accounts' | 'contacts' | 'deals';
+/** 由 importCsv 处理的对象（联系人与商机见 import-related.ts）/ entities handled by importCsv (contacts and deals: import-related.ts) */
+export type BaseImportEntity = 'leads' | 'accounts';
 
 /** 行错误原因（前端用 i18n 显示）/ Row error reasons (displayed via i18n) */
-export type ImportReason = 'required' | 'too_long' | 'invalid_email' | 'invalid_value' | 'owner_not_found' | 'owner_forbidden' | 'inactive_option' | 'not_editable' | 'record_not_editable' | 'invalid';
+export type ImportReason =
+  | 'required'
+  | 'too_long'
+  | 'invalid_email'
+  | 'invalid_value'
+  | 'owner_not_found'
+  | 'owner_forbidden'
+  | 'inactive_option'
+  | 'not_editable'
+  | 'record_not_editable'
+  | 'invalid'
+  | 'account_not_found'
+  | 'account_ambiguous'
+  | 'account_not_editable'
+  | 'pipeline_not_found'
+  | 'not_in_pipeline';
 
 /** 导入请求 / Import request */
 export const importSchema = z
@@ -435,7 +452,7 @@ export interface ImportReport {
 }
 
 /** 列定义：表头（任一语言的标签或字段名）→ 字段 / Column definition: header (label in any locale or field name) → field */
-interface ColumnDef {
+export interface ColumnDef {
   field: string;
   /** 表头文案 key / header message key */
   label: MessageKey;
@@ -471,7 +488,34 @@ const ACCOUNT_COLUMNS: ColumnDef[] = [
   { field: 'contactEmail', label: 'import.contactEmail' },
 ];
 
-const COLUMNS: Record<ImportEntity, ColumnDef[]> = { leads: LEAD_COLUMNS, accounts: ACCOUNT_COLUMNS };
+/** 联系人：按客户名称挂到已有客户 / contacts attach to existing accounts by name */
+const CONTACT_COLUMNS: ColumnDef[] = [
+  { field: 'name', label: 'contacts.name', required: true },
+  { field: 'accountName', label: 'contacts.account', required: true },
+  { field: 'title', label: 'contacts.title' },
+  { field: 'phone', label: 'contacts.phone' },
+  { field: 'email', label: 'contacts.email' },
+  { field: 'isPrimary', label: 'contacts.isPrimary' },
+];
+
+/** 商机：按客户名称挂到已有客户，管道按名称 / deals attach to existing accounts by name; pipelines by name */
+const DEAL_COLUMNS: ColumnDef[] = [
+  { field: 'name', label: 'deals.name', required: true },
+  { field: 'accountName', label: 'deals.account', required: true },
+  { field: 'amount', label: 'deals.amount' },
+  { field: 'currency', label: 'deals.currency' },
+  { field: 'stage', label: 'deals.stage', enumPrefix: 'dealStage' },
+  { field: 'pipelineName', label: 'pipelines.pipeline' },
+  { field: 'expectedCloseDate', label: 'deals.expectedCloseDate' },
+  { field: 'ownerEmail', label: 'import.ownerEmail' },
+  { field: 'description', label: 'common.description' },
+];
+
+/** 各对象的列定义 / column definitions per entity */
+export const COLUMNS: Record<ImportEntity, ColumnDef[]> = { leads: LEAD_COLUMNS, accounts: ACCOUNT_COLUMNS, contacts: CONTACT_COLUMNS, deals: DEAL_COLUMNS };
+
+/** 导入对象 → 字段权限与自定义字段的对象 / import entity → entity for field security and custom fields */
+export const FIELD_ENTITY: Record<ImportEntity, FieldEntity> = { leads: 'LEAD', accounts: 'ACCOUNT', contacts: 'CONTACT', deals: 'DEAL' };
 
 /**
  * 示例行（模板，按语言）。
@@ -479,9 +523,16 @@ const COLUMNS: Record<ImportEntity, ColumnDef[]> = { leads: LEAD_COLUMNS, accoun
  */
 function example(entity: ImportEntity, locale: Locale): string[] {
   const t = (key: MessageKey) => translate(locale, key);
-  return entity === 'leads'
-    ? [t('import.sample.leadName'), t('import.sample.company'), t('import.sample.jobTitle'), '021-55550000', '13800000000', 'sample@example.com', tEnumIn(locale, 'leadSource', 'EXHIBITION'), tEnumIn(locale, 'leadStatus', 'NEW'), '', t('import.exampleNote')]
-    : [t('import.sample.accountName'), tEnumIn(locale, 'industry', 'MANUFACTURING'), '0571-55550000', 'https://www.example.com', t('import.sample.address'), '', t('import.exampleNote'), t('import.sample.contactName'), t('import.sample.contactTitle'), '13700000000', 'contact@example.com'];
+  switch (entity) {
+    case 'leads':
+      return [t('import.sample.leadName'), t('import.sample.company'), t('import.sample.jobTitle'), '021-55550000', '13800000000', 'sample@example.com', tEnumIn(locale, 'leadSource', 'EXHIBITION'), tEnumIn(locale, 'leadStatus', 'NEW'), '', t('import.exampleNote')];
+    case 'accounts':
+      return [t('import.sample.accountName'), tEnumIn(locale, 'industry', 'MANUFACTURING'), '0571-55550000', 'https://www.example.com', t('import.sample.address'), '', t('import.exampleNote'), t('import.sample.contactName'), t('import.sample.contactTitle'), '13700000000', 'contact@example.com'];
+    case 'contacts':
+      return [t('import.sample.contactName'), t('import.sample.accountName'), t('import.sample.contactTitle'), '13700000000', 'contact@example.com', t('common.no')];
+    case 'deals':
+      return [t('import.sample.dealName'), t('import.sample.accountName'), '120000.00', 'CNY', tEnumIn(locale, 'dealStage', 'QUALIFICATION'), '', '2027-03-31', '', t('import.exampleNote')];
+  }
 }
 
 /**
@@ -496,7 +547,7 @@ export function importTemplate(entity: ImportEntity, locale: Locale = DEFAULT_LO
  * 枚举值：接受代码或任一语言的标签，返回代码；空值返回 undefined；无法识别时原样返回（由校验报错）。
  * Enum value: accepts a code or its label in any locale; empty → undefined; unknown values pass through to fail validation.
  */
-function enumValue(prefix: string, raw: string): string | undefined {
+export function enumValue(prefix: string, raw: string): string | undefined {
   const v = raw.trim();
   if (!v) return undefined;
   const code = v.toUpperCase();
@@ -510,7 +561,7 @@ function enumValue(prefix: string, raw: string): string | undefined {
  * Zod 问题 → 行错误原因。
  * Map a Zod issue to a row error reason.
  */
-function reasonOf(issue: z.core.$ZodIssue): ImportReason {
+export function reasonOf(issue: z.core.$ZodIssue): ImportReason {
   if (issue.code === 'too_small') return 'required';
   if (issue.code === 'too_big') return 'too_long';
   if (issue.code === 'invalid_format' && (issue as { format?: string }).format === 'email') return 'invalid_email';
@@ -522,7 +573,7 @@ function reasonOf(issue: z.core.$ZodIssue): ImportReason {
  * 读取导入文件为表格（CSV 或 Excel 的第一个工作表）。
  * Read the import file as a table (CSV, or the first worksheet of an Excel file).
  */
-function readTable(input: { csv?: string; xlsx?: string }): { table: string[][]; excel: boolean } {
+export function readTable(input: { csv?: string; xlsx?: string }): { table: string[][]; excel: boolean } {
   if (input.xlsx) return { table: readXlsx(Buffer.from(input.xlsx, 'base64')), excel: true };
   try {
     return { table: parseCsv(input.csv!), excel: false };
@@ -532,7 +583,7 @@ function readTable(input: { csv?: string; xlsx?: string }): { table: string[][];
 }
 
 /** 当前用户能否编辑该负责人的记录（汇报关系与读写共享）/ whether the user may edit a record with this owner (reports and read/write sharing) */
-function canEditRecord(ctx: AuthContext, ownerId: string | null, entity: 'LEAD' | 'ACCOUNT'): boolean {
+export function canEditRecord(ctx: AuthContext, ownerId: string | null, entity: 'LEAD' | 'ACCOUNT'): boolean {
   try {
     assertCanUpdate(ctx, { ownerId }, entity);
     return true;
@@ -542,7 +593,7 @@ function canEditRecord(ctx: AuthContext, ownerId: string | null, entity: 'LEAD' 
 }
 
 /** 自定义字段在对应关系中的前缀 / prefix of custom fields in mappings */
-const CUSTOM = 'custom.';
+export const CUSTOM = 'custom.';
 
 /**
  * 按表头自动对应：标准字段按任一语言的名称或字段名，自定义字段按名称；同一字段只对应第一列。
@@ -567,7 +618,7 @@ function autoMapping(header: string[], defs: ColumnDef[], customDefs: { key: str
  * Mapping → field columns, custom field columns and unmapped columns; a manual mapping is validated (unknown or
  * duplicate fields are 400).
  */
-function mapColumns<D extends { key: string; label: string }>(header: string[], defs: ColumnDef[], customDefs: D[], mapping?: Record<string, string | null>) {
+export function mapColumns<D extends { key: string; label: string }>(header: string[], defs: ColumnDef[], customDefs: D[], mapping?: Record<string, string | null>) {
   const map = mapping ?? autoMapping(header, defs, customDefs);
   const errors: Record<string, string[]> = {};
   const indexOf: Record<string, number> = {};
@@ -589,6 +640,45 @@ function mapColumns<D extends { key: string; label: string }>(header: string[], 
   return { indexOf, customCols, unknownColumns };
 }
 
+/** 自定义字段定义 / custom field definition */
+type CustomFieldDef = Awaited<ReturnType<typeof fieldsOf>>[number];
+
+/** 是/否 单元格（任一语言）；空为 undefined，无法识别为 null / yes-no cell in any locale: empty → undefined, unknown → null */
+export function yesNo(raw: string): boolean | undefined | null {
+  const v = raw.trim().toLowerCase();
+  if (!v) return undefined;
+  if (['是', 'yes', 'true', '1', 'y'].includes(v)) return true;
+  if (['否', 'no', 'false', '0', 'n'].includes(v)) return false;
+  return null;
+}
+
+/**
+ * 读取一行的自定义字段：按类型校验；勾选接受是/否、yes/no、true/false、1/0；Excel 日期为序列号；锁定字段有值时报错。
+ * Read a row's custom fields: validated per type; checkboxes accept 是/否, yes/no, true/false, 1/0; Excel dates are
+ * serial numbers; values in locked fields are errors.
+ */
+export function customValues(
+  cells: string[],
+  customCols: { def: CustomFieldDef; index: number }[],
+  opts: { excel: boolean; lockedKeys: Set<string>; rowNo: number; errors: ImportReport['errors'] },
+): Record<string, unknown> {
+  const custom: Record<string, unknown> = {};
+  for (const { def, index } of customCols) {
+    let raw: unknown = uncsvCell(cells[index] ?? '').trim();
+    // Excel 中的日期为序列号 / Excel stores dates as serial numbers
+    if (opts.excel && def.type === 'DATE' && typeof raw === 'string') raw = excelSerialToDate(raw) ?? raw;
+    if (def.type === 'CHECKBOX' && raw !== '') raw = yesNo(String(raw)) ?? raw;
+    try {
+      const v = normalize(def, raw);
+      if (v !== undefined && opts.lockedKeys.has(def.key)) opts.errors.push({ row: opts.rowNo, field: def.label, reason: 'not_editable' });
+      else if (v !== undefined) custom[def.key] = v;
+    } catch {
+      opts.errors.push({ row: opts.rowNo, field: def.label, reason: 'invalid_value' });
+    }
+  }
+  return custom;
+}
+
 /**
  * 分析导入文件：表头、前 5 行样例、数据行数、建议的列对应与可选字段（含自定义字段）。
  * Analyse an import file: headers, the first five rows, the row count, the suggested mapping and the available fields
@@ -600,8 +690,7 @@ export async function analyzeImport(ctx: AuthContext, entity: ImportEntity, inpu
   if (!table.length) throw new ApiError(400, 'VALIDATION_ERROR', 'No data rows', { csv: ['no_rows'] });
   const header = table[0]!.map((h) => h.trim());
   const defs = COLUMNS[entity];
-  const fieldEntity: FieldEntity = entity === 'leads' ? 'LEAD' : 'ACCOUNT';
-  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive);
+  const customDefs = (await fieldsOf(ctx.organizationId, FIELD_ENTITY[entity])).filter((d) => d.isActive);
   const locale = input.lang ?? DEFAULT_LOCALE;
   return {
     headers: header,
@@ -620,7 +709,7 @@ export async function analyzeImport(ctx: AuthContext, entity: ImportEntity, inpu
  * 导入线索或客户。dryRun 时只校验不写入。
  * Import leads or accounts; a dry run validates without writing.
  */
-export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z.infer<typeof importSchema>): Promise<ImportReport> {
+export async function importCsv(ctx: AuthContext, entity: BaseImportEntity, input: z.infer<typeof importSchema>): Promise<ImportReport> {
   requirePermission(ctx, 'record.create');
   if (input.owner === 'rules') {
     if (entity !== 'leads') throw new ApiError(400, 'VALIDATION_ERROR', 'Assignment rules apply to leads only', { owner: ['leads_only'] });
@@ -634,7 +723,7 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
   // column mapping: manual or by header; columns named like active custom fields import into them
   const header = table[0]!.map((h) => h.trim());
   const defs = COLUMNS[entity];
-  const fieldEntity: FieldEntity = entity === 'leads' ? 'LEAD' : 'ACCOUNT';
+  const fieldEntity = FIELD_ENTITY[entity];
   const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive);
   const lockedKeys = lockedCustomKeys(ctx, fieldEntity);
   const { indexOf, customCols, unknownColumns } = mapColumns(header, defs, customDefs, input.mapping);
@@ -730,23 +819,7 @@ export async function importCsv(ctx: AuthContext, entity: ImportEntity, input: z
 
     // 自定义字段：按类型校验；勾选接受是/否、yes/no、true/false、1/0；必填字段必须有值
     // custom fields: validated per type; checkboxes accept 是/否, yes/no, true/false, 1/0; required ones must have a value
-    const custom: Record<string, unknown> = {};
-    for (const { def, index } of customCols) {
-      let raw: unknown = uncsvCell(cells[index] ?? '').trim();
-      // Excel 中的日期为序列号 / Excel stores dates as serial numbers
-      if (excel && def.type === 'DATE' && typeof raw === 'string') raw = excelSerialToDate(raw) ?? raw;
-      if (def.type === 'CHECKBOX' && raw !== '') {
-        const v = String(raw).toLowerCase();
-        raw = ['是', 'yes', 'true', '1'].includes(v) ? true : ['否', 'no', 'false', '0'].includes(v) ? false : raw;
-      }
-      try {
-        const v = normalize(def, raw);
-        if (v !== undefined && lockedKeys.has(def.key)) errors.push({ row: rowNo, field: def.label, reason: 'not_editable' });
-        else if (v !== undefined) custom[def.key] = v;
-      } catch {
-        errors.push({ row: rowNo, field: def.label, reason: 'invalid_value' });
-      }
-    }
+    const custom = customValues(cells, customCols, { excel, lockedKeys, rowNo, errors });
     // 重复处理为“更新”且匹配到已有记录：更新该记录（必填的自定义字段不要求，已有值保留）
     // duplicate policy "update" with a matching existing record: update it (required custom fields are not required; existing values stay)
     const rowKey = entity === 'leads' ? raw.email?.trim().toLowerCase() || undefined : raw.name?.trim().toLowerCase() || undefined;

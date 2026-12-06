@@ -10,10 +10,11 @@ import { LayoutScope } from '@/components/LayoutScope';
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { App, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
-import { PlusOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
+import { PlusOutlined, StarFilled, StarOutlined, UploadOutlined } from '@ant-design/icons';
 import { usePermissions } from '@/components/AuthProvider';
 import { EmailLink, PhoneLink } from '@/components/PhoneLink';
 import { ExportButton } from '@/components/ExportButton';
+import { ImportModal } from '@/components/ImportModal';
 import { ScoreDetail, ScoreFilters, ScoreTag, ScoringRulesModal, useScoring } from '@/components/Scoring';
 import { RecordSelect } from '@/components/RecordSelect';
 import { t } from '@/i18n';
@@ -36,6 +37,7 @@ export default function ContactsPage() {
   const owners = useOwners();
   const search = useSearch();
   const [accountId, setAccountId] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const [ownerId, setOwnerId] = useState<string>();
   const [primary, setPrimary] = useState<Primary>();
   const [grade, setGrade] = useState<string>();
@@ -109,6 +111,11 @@ export default function ContactsPage() {
           <Button icon={<StarOutlined />} onClick={() => setScoringOpen(true)}>
             {t('scoring.title')}
           </Button>
+          {perm.canCreate && (
+            <Button icon={<UploadOutlined />} onClick={() => setImporting(true)}>
+              {t('import.button')}
+            </Button>
+          )}
           <ExportButton excel resource="contacts" filters={filters} />
           {perm.canCreate && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm('new')}>
@@ -249,6 +256,15 @@ export default function ContactsPage() {
           </div>
         )}
       </Drawer>
+      <ImportModal
+        resource="contacts"
+        open={importing}
+        onClose={() => setImporting(false)}
+        onImported={() => {
+          setImporting(false);
+          void reload();
+        }}
+      />
       <ScoringRulesModal entity="contact" open={scoringOpen} onClose={() => setScoringOpen(false)} config={scoring.config} canManage={perm.can('scoring.manage')} onSaved={() => { scoring.reload(); void reload(); }} />
 
       <Modal

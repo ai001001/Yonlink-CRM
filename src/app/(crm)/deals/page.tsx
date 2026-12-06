@@ -8,7 +8,7 @@ import { LayoutScope } from '@/components/LayoutScope';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
-import { PlusOutlined, StarOutlined } from '@ant-design/icons';
+import { PlusOutlined, StarOutlined, UploadOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { AuditTrail } from '@/components/AuditTrail';
 import { DealBoard } from '@/components/DealBoard';
@@ -26,6 +26,7 @@ import { CampaignSelect } from '@/components/CampaignSelect';
 import { SavedViews } from '@/components/SavedViews';
 import { TagEditor, TagFilter, TagList, tagsOf } from '@/components/Tags';
 import { ExportButton } from '@/components/ExportButton';
+import { ImportModal } from '@/components/ImportModal';
 import { RecordSelect } from '@/components/RecordSelect';
 import { RelatedActivities } from '@/components/RelatedActivities';
 import { t, tEnum } from '@/i18n';
@@ -67,6 +68,7 @@ export default function DealsPage() {
   const search = useSearch();
   const q = search.q;
   const [campaignId, setCampaignId] = useState<string>();
+  const [importing, setImporting] = useState(false);
   const [tagId, setTagId] = useState<string>();
   const [view, setView] = useState<'list' | 'board'>('list');
   const [boardVersion, setBoardVersion] = useState(0);
@@ -191,6 +193,11 @@ export default function DealsPage() {
           <Button icon={<StarOutlined />} onClick={() => setScoringOpen(true)}>
             {t('scoring.title')}
           </Button>
+          {perm.canCreate && (
+            <Button icon={<UploadOutlined />} onClick={() => setImporting(true)}>
+              {t('import.button')}
+            </Button>
+          )}
           <ExportButton excel resource="deals" filters={{ q, stage, campaignId, grade, territoryId }} />
           {perm.canCreate && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm('new')}>
@@ -515,6 +522,15 @@ export default function DealsPage() {
           />
         )}
       </Drawer>
+      <ImportModal
+        resource="deals"
+        open={importing}
+        onClose={() => setImporting(false)}
+        onImported={() => {
+          setImporting(false);
+          refresh();
+        }}
+      />
       <ScoringRulesModal entity="deal" open={scoringOpen} onClose={() => setScoringOpen(false)} config={scoring.config} canManage={perm.can('scoring.manage')} onSaved={() => { scoring.reload(); refresh(); }} />
     </Card>
   );

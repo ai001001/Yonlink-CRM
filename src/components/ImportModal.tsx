@@ -71,13 +71,34 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   'contact.title': 'import.contactTitle',
   'contact.phone': 'import.contactPhone',
   'contact.email': 'import.contactEmail',
+  isPrimary: 'contacts.isPrimary',
+  amount: 'deals.amount',
+  currency: 'deals.currency',
+  stage: 'deals.stage',
+  pipelineName: 'pipelines.pipeline',
+  expectedCloseDate: 'deals.expectedCloseDate',
 };
 
-/** 客户导入中与线索含义不同的字段 / account fields whose labels differ from leads */
-const ACCOUNT_FIELD_LABELS: Record<string, MessageKey> = { name: 'accounts.name', phone: 'accounts.phone' };
+/** 与线索含义不同的字段（按导入对象）/ fields whose labels differ from leads, per import entity */
+const ENTITY_FIELD_LABELS: Partial<Record<ImportResource, Record<string, MessageKey>>> = {
+  accounts: { name: 'accounts.name', phone: 'accounts.phone' },
+  contacts: { name: 'contacts.name', title: 'contacts.title', phone: 'contacts.phone', email: 'contacts.email', accountName: 'contacts.account' },
+  deals: { name: 'deals.name', accountName: 'deals.account' },
+};
+
+/** 导入对象 / import entity */
+export type ImportResource = 'leads' | 'accounts' | 'contacts' | 'deals';
+
+/** 各对象的标题与重复说明 / title and duplicate wording per entity */
+const TEXTS: Record<ImportResource, { title: MessageKey; duplicates: MessageKey }> = {
+  leads: { title: 'import.titleLeads', duplicates: 'import.duplicatesLeads' },
+  accounts: { title: 'import.titleAccounts', duplicates: 'import.duplicatesAccounts' },
+  contacts: { title: 'import.titleContacts', duplicates: 'import.duplicatesContacts' },
+  deals: { title: 'import.titleDeals', duplicates: 'import.duplicatesDeals' },
+};
 
 interface Props {
-  resource: 'leads' | 'accounts';
+  resource: ImportResource;
   open: boolean;
   onClose: () => void;
   onImported: () => void;
@@ -161,7 +182,9 @@ export function ImportModal({ resource, open, onClose, onImported }: Props) {
     }
   };
 
-  const title = resource === 'leads' ? t('import.titleLeads') : t('import.titleAccounts');
+  const title = t(TEXTS[resource].title);
+  // 联系人与商机按客户名称挂接，不支持“更新已有记录” / contacts and deals attach by account name; no "update existing"
+  const related = resource === 'contacts' || resource === 'deals';
 
   return (
     <Modal
@@ -189,6 +212,7 @@ export function ImportModal({ resource, open, onClose, onImported }: Props) {
         />
         <div>
           <Typography.Paragraph style={{ marginBottom: 8 }}>{t('import.step1')}</Typography.Paragraph>
+          {related && <Typography.Paragraph type="secondary">{t('import.relatedHint')}</Typography.Paragraph>}
           <Button
             icon={<DownloadOutlined />}
             onClick={() => apiDownload(`/api/${resource}/import/template?lang=${getLocale()}`, `${resource}-import-template.csv`).catch((e: Error) => message.error(e.message))}
@@ -261,7 +285,7 @@ export function ImportModal({ resource, open, onClose, onImported }: Props) {
           </div>
         )}
         <div>
-          <Typography.Text>{resource === 'leads' ? t('import.duplicatesLeads') : t('import.duplicatesAccounts')}
+          <Typography.Text>{t(TEXTS[resource].duplicates)}
             {t('common.colon')}
           </Typography.Text>
           <Radio.Group
@@ -273,7 +297,7 @@ export function ImportModal({ resource, open, onClose, onImported }: Props) {
             options={[
               { value: 'skip', label: t('import.skip') },
               { value: 'create', label: t('import.create') },
-              { value: 'update', label: t('import.update') },
+              ...(related ? [] : [{ value: 'update' as const, label: t('import.update') }]),
             ]}
           />
         </div>
@@ -317,7 +341,7 @@ export function ImportModal({ resource, open, onClose, onImported }: Props) {
                     title: t('import.field'),
                     dataIndex: 'field',
                     render: (f: string) => {
-                      const key = (resource === 'accounts' ? ACCOUNT_FIELD_LABELS[f] : undefined) ?? FIELD_LABELS[f];
+                      const key = ENTITY_FIELD_LABELS[resource]?.[f] ?? FIELD_LABELS[f];
                       return key ? t(key) : f;
                     },
                   },
