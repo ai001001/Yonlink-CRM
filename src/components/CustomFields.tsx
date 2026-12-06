@@ -91,7 +91,7 @@ export function CustomFieldItems({ defs }: { defs: CustomFieldDef[] }) {
           case 'PICKLIST':
             return (
               <Form.Item key={d.key} name={name} label={d.label} rules={rules}>
-                <Select allowClear options={d.options.map((o) => ({ value: o, label: o }))} disabled={disabled} />
+                <Select allowClear options={(layout?.options.get(`custom.${d.key}`) ?? d.options).filter((o) => d.options.includes(o)).map((o) => ({ value: o, label: o }))} disabled={disabled} />
               </Form.Item>
             );
           case 'CHECKBOX':

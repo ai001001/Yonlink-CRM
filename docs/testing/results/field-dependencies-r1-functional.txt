@@ -1,0 +1,23 @@
+
+ RUN  v5.1.0 /home/ai/Desktop/CRM/Yonlink-CRM/.claude/worktrees/yonlink-crm-mvp-f11420
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+86 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+ ✓ tests/field-dependencies/field-dependencies.r1-functional.test.ts > field dependencies R1 > 校验、权限、审计、字段目录 / validation, permissions, audit, catalogue 1060ms
+ ✓ tests/field-dependencies/field-dependencies.r1-functional.test.ts > field dependencies R1 > 客户行业 → 细分行业：新建与修改 / account industry → sub-industry 528ms
+(node:431650) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/field-dependencies/field-dependencies.r1-functional.test.ts > field dependencies R1 > 自定义父字段、线索与商机、联系人；只读子字段不检查 / custom parents, leads, deals, contacts; read-only children 680ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  02:57:40
+   Duration  4.80s (tests 79%, import 15%, transform 5%)
+

@@ -58,6 +58,7 @@ import {
   EllipsisOutlined,
   MailOutlined,
   LayoutOutlined,
+  BranchesOutlined,
 } from '@ant-design/icons';
 import { t, tEnum } from '@/i18n';
 import { api } from '@/lib/api';
@@ -159,6 +160,7 @@ const NAV_GROUPS: { key: string; label: string | null; icon?: React.ReactNode; i
       { key: '/custom-fields', icon: <FormOutlined />, label: t('nav.customFields'), permission: 'customfield.manage' },
       { key: '/custom-modules', icon: <ProfileOutlined />, label: t('nav.customModules'), permission: 'customfield.manage' },
       { key: '/picklists', icon: <UnorderedListOutlined />, label: t('nav.picklists'), permission: 'customfield.manage' },
+      { key: '/field-dependencies', icon: <BranchesOutlined />, label: t('nav.fieldDependencies'), permission: 'customfield.manage' },
       { key: '/pipelines', icon: <NodeIndexOutlined />, label: t('nav.pipelines'), permission: 'customfield.manage' },
       { key: '/territories', icon: <GlobalOutlined />, label: t('nav.territories'), permission: 'territory.manage' },
       { key: '/blueprints', icon: <ApartmentOutlined />, label: t('nav.blueprints'), permission: 'blueprint.manage' },

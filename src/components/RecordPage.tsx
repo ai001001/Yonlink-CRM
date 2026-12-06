@@ -20,7 +20,7 @@ import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, qs } from '@/lib/api';
 import { fieldHidden, fieldReadOnly } from '@/lib/field-access';
 import { fmtDate, fmtDateTime } from '@/lib/format';
-import { layoutState, useLayoutRules } from '@/lib/layout-rules';
+import { layoutState, useFieldDependencies, useLayoutRules } from '@/lib/layout-rules';
 import { useOwners } from '@/lib/hooks';
 
 /** 字段编辑器类型 / editor kinds */
@@ -244,6 +244,7 @@ export function RecordPage<R extends BaseRecord>({
   const perm = usePermissions();
   const customDefs = useCustomFields(customEntity);
   const layoutRules = useLayoutRules(customEntity);
+  const dependencies = useFieldDependencies(customEntity);
   const [record, setRecord] = useState<R | null | 'missing'>(null);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => {
@@ -273,7 +274,7 @@ export function RecordPage<R extends BaseRecord>({
   };
   const tag = `${record.updatedAt ?? ''}:${version}`;
   // 布局规则（#78）：按记录当前的值隐藏未满足条件的“显示”字段 / layout rules (#78): hide "show" fields whose conditions do not hold
-  const layout = layoutState(layoutRules, record as unknown as Record<string, unknown>);
+  const layout = layoutState(layoutRules, record as unknown as Record<string, unknown>, dependencies);
   const timelineEntity: TimelineEntity = timeline ?? (path.endsWith('leads') ? 'lead' : path.endsWith('accounts') ? 'account' : 'deal');
   return (
     <div data-testid="record-page">
@@ -314,7 +315,9 @@ export function RecordPage<R extends BaseRecord>({
             {customDefs.filter((d) => !layout.hidden.has(`custom.${d.key}`)).map((d) => {
               const raw = record.custom?.[d.key];
               const display = raw === undefined || raw === null || raw === '' ? null : d.type === 'CHECKBOX' ? (raw ? t('common.yes') : t('common.no')) : d.type === 'DATE' ? fmtDate(String(raw)) : String(raw);
-              const options = d.type === 'CHECKBOX' ? [{ value: 'true', label: t('common.yes') }, { value: 'false', label: t('common.no') }] : d.options.map((o) => ({ value: o, label: o }));
+              // 字段依赖（#79）：按父字段当前的值限制选项 / field dependencies (#79): options follow the parent's current value
+              const allowed = layout.options.get(`custom.${d.key}`) ?? d.options;
+              const options = d.type === 'CHECKBOX' ? [{ value: 'true', label: t('common.yes') }, { value: 'false', label: t('common.no') }] : d.options.filter((o) => allowed.includes(o)).map((o) => ({ value: o, label: o }));
               return (
                 <InlineField
                   key={`${d.key}-${tag}`}

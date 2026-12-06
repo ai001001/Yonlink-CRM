@@ -50,6 +50,8 @@ for (const role of ROLES) {
     const labels = (await menu.locator('.ant-menu-item').allInnerTexts()).map((x) => x.trim());
     expect(labels.length).toBeGreaterThan(10);
     await page.keyboard.press('Escape');
+    // 等抽屉完全关闭：关闭动画期间点链接会落空，而用例会误以为已跳转 / wait until the drawer is closed: clicks during its closing animation miss
+    await expect(menu).toBeHidden();
     for (const label of labels) {
       // 从抽屉菜单进入，按结果重试（抽屉打开动画期间点击可能落空）/ open from the drawer, retrying by outcome
       await expect(async () => {
@@ -65,6 +67,7 @@ for (const role of ROLES) {
       await page.getByTestId('mobile-menu-toggle').click();
       await expect(menu.locator('.ant-menu-item-selected'), label).toHaveText(label);
       await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
     }
     expect(errors).toEqual([]);
   });

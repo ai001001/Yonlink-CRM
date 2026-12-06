@@ -97,6 +97,7 @@ model Organization {
   emailMessages        EmailMessage[]
   emailTemplates       EmailTemplate[]
   layoutRules          LayoutRule[]
+  fieldDependencies    FieldDependency[]
   picklistValues       PicklistValue[]
   customReports        CustomReport[]
   customRoles          CustomRole[]
@@ -156,6 +157,7 @@ model User {
   emailsSent           EmailMessage[]        @relation("EmailMessageSender")
   emailTemplates       EmailTemplate[]       @relation("EmailTemplateCreator")
   layoutRules          LayoutRule[]          @relation("LayoutRuleCreator")
+  fieldDependencies    FieldDependency[]     @relation("FieldDependencyCreator")
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
   isDemo               Boolean                 @default(false) @map("is_demo")
@@ -3023,4 +3025,29 @@ model LayoutRule {
 
   @@index([organizationId, entity, isActive])
   @@map("layout_rules")
+}
+
+/// 字段依赖（#79，对标 Zoho Field Dependency）：父字段取某值时，子字段（自定义下拉）只能选指定的选项。
+/// A field dependency (#79, cf. Zoho Field Dependency): for a parent value, the child (a custom picklist) may only take
+/// the listed options.
+model FieldDependency {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  entity         CustomEntity
+  /// 父字段（标准下拉或 custom.<键>）/ parent field (a standard picklist or custom.<key>)
+  parentField    String       @map("parent_field") @db.VarChar(40)
+  /// 子字段（custom.<键>，自定义下拉）/ child field (custom.<key>, a custom picklist)
+  childField     String       @map("child_field") @db.VarChar(40)
+  /// 父值 → 子字段可选项 / parent value → allowed child options
+  mapping        Json
+  isActive       Boolean      @default(true) @map("is_active")
+  createdById    String?      @map("created_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User?        @relation("FieldDependencyCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([organizationId, entity, childField])
+  @@index([organizationId, entity, isActive])
+  @@map("field_dependencies")
 }
