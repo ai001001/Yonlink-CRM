@@ -140,3 +140,16 @@
 - `e2e/helpers.ts`：新增 `dropdownsClosed`、`pickOption`、`readOptions`。
 - 改用共用函数：`custom-fields`、`custom-modules`、`custom-reports`、`field-dependencies`、`formula-fields`、`module-workflows`、`scheduled-workflows`、`validation-rules`、`workflow-entities`、`workflows`、`picklists`。
 - `account-contact-scoring.spec.ts`：切换页面后确认网址，按结果打开评分规则弹窗。
+
+## 线上检查（2026-12-06）
+部署 `c536ce0`：服务器迁移状态为最新，演示数据已重建（含 3 个公式字段）；Pages 流水线成功，部署的提交为 `c536ce0`。以演示账号林管理一键登录做只读检查，结束后退出：
+- **自定义字段页（商机）**：
+  - 两个演示公式显示为“公式（数字）”。
+  - 表达式按字段名称显示：`ROUND({商机金额} * 0.13, 2)`、`DAYS({预计成交日期}, TODAY())`。
+- **商机详情**（【演示】波罗的海卡车，金额 369900，预计成交 2026-12-14）：
+  - 税额显示 48087.00（= 369900 × 0.13）。
+  - 距预计成交天数显示 8（当天为 2026-12-06）。
+- **客户详情**（【演示】海西进出口贸易公司，年采购预算 260 万元）：采购规模显示“普通客户”（预算低于 300）。
+- **服务端检查**：提交错误公式 `{amount} *` 返回 400 `formulaExpression: syntax:11`，商机字段数前后都是 3，没有写入。
+- **检查中的误点**：退出时一次点击落在客户详情的“编辑”按钮上，打开了编辑表单；已点“取消”关闭，没有保存。顺带确认编辑表单中没有公式字段。
+- **未在线上验证**：新建或修改公式字段（会写入演示数据），已由三轮测试与端到端覆盖。
