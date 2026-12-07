@@ -27,7 +27,9 @@ test('报表数字与接口一致，可切换币种与负责人 / figures match 
   await expect(page.getByTestId('kpi-win-rate')).toContainText(pct(data.summary.winRate));
   await expect(page.getByTestId('kpi-lead-conversion')).toContainText(pct(data.summary.leadConversionRate));
   await expect(page.getByTestId('kpi-quote-acceptance')).toContainText(pct(data.summary.quoteAcceptanceRate));
-  await expect(page.getByTestId('chart-funnel').getByRole('listitem')).toHaveCount(4);
+  // 漏斗阶段数与接口一致（演示数据自 #84 起含一个自定义阶段）/ funnel stages match the API (demo data has a custom stage since #84)
+  await expect(page.getByTestId('chart-funnel').getByRole('listitem')).toHaveCount(data.funnel.length);
+  expect(data.funnel.length).toBe(5);
   await expect(page.getByTestId('chart-monthly').locator('g[data-key]')).toHaveCount(data.monthly.length);
   await expect(page.getByTestId('table-owners').locator('tbody tr.ant-table-row')).toHaveCount(data.owners.length);
   await expect(reports).toContainText('销售漏斗（进行中商机）');

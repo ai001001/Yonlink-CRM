@@ -20,7 +20,9 @@ import { matchTerritory } from '../src/server/modules/territory-rules';
 import { Prisma } from '../src/generated/prisma/client';
 import { INDUSTRIES, LEAD_SOURCES } from '../src/server/modules/dictionaries';
 import { compileFormula, formulaFieldTypes } from '../src/lib/formula';
-import { buildDemoData, dealCreatedDaysAgo, demoStagePath, demoAttachments, demoDuplicates, DEMO_CAMPAIGNS, demoCampaignFor, demoContactRoles, demoDealCompetitors, demoTickets, DEMO_TICKET_COMMENTS, DEMO_SLA_HOURS, DEMO_KB_ARTICLES, DEMO_PRICE_BOOKS, DEMO_PURCHASE_ORDERS, DEMO_SCORING, DEMO_ACCOUNT_SCORING, DEMO_CONTACT_SCORING, DEMO_DEAL_SCORING, DEMO_ASSIGNMENT_RULES, DEMO_WEB_FORMS, DEMO_WORKFLOWS, DEMO_APPROVAL, DEMO_WEBHOOK, DEMO_VALIDATION_RULES, DEMO_CUSTOM_FIELDS, DEMO_FORMULA_FIELDS, DEMO_TERRITORIES, DEMO_MODULES, DEMO_MODULE_REPORT, DEMO_MODULE_WORKFLOW, DEMO_PICKLISTS, DEMO_REPORTS, DEMO_ROLES, DEMO_FIELD_PERMISSIONS, DEMO_REPORTS_TO, DEMO_SHARING, DEMO_RECORD_SHARE, DEMO_PIPELINES, inDemoRenewal, DEMO_DASHBOARD, DEMO_MACROS, DEMO_BLUEPRINT, DEMO_CADENCES, DEMO_CADENCE_ENROLL, DEMO_PORTAL, DEMO_TRANSFERS, DEMO_WAREHOUSES, DEMO_VENDORS, DEMO_RATES, demoRateOn, demoInvoices, demoNotifications, demoOrders, DEMO_ORG_NAME, DEMO_TAGS, DEMO_TARGET_MONTHS, DEMO_TARGETS, demoTagAssignments, demoTagId, demoTargetAmount, DEMO_USERS, LEGACY_DEMO_ORG_NAMES, type OwnerKey } from './demo-data';
+import { DealStage } from '../src/generated/prisma/enums';
+import { DEFAULT_PROBABILITY } from '../src/server/modules/picklists';
+import { buildDemoData, dealCreatedDaysAgo, demoStagePath, demoAttachments, demoDuplicates, DEMO_CAMPAIGNS, demoCampaignFor, demoContactRoles, demoDealCompetitors, demoTickets, DEMO_TICKET_COMMENTS, DEMO_SLA_HOURS, DEMO_KB_ARTICLES, DEMO_PRICE_BOOKS, DEMO_PURCHASE_ORDERS, DEMO_SCORING, DEMO_ACCOUNT_SCORING, DEMO_CONTACT_SCORING, DEMO_DEAL_SCORING, DEMO_ASSIGNMENT_RULES, DEMO_WEB_FORMS, DEMO_WORKFLOWS, DEMO_APPROVAL, DEMO_WEBHOOK, DEMO_VALIDATION_RULES, DEMO_CUSTOM_FIELDS, DEMO_FORMULA_FIELDS, DEMO_TERRITORIES, DEMO_MODULES, DEMO_MODULE_REPORT, DEMO_MODULE_WORKFLOW, DEMO_PICKLISTS, DEMO_REPORTS, DEMO_ROLES, DEMO_FIELD_PERMISSIONS, DEMO_REPORTS_TO, DEMO_SHARING, DEMO_RECORD_SHARE, DEMO_PIPELINES, DEMO_CUSTOM_STAGE, inDemoRenewal, DEMO_DASHBOARD, DEMO_MACROS, DEMO_BLUEPRINT, DEMO_CADENCES, DEMO_CADENCE_ENROLL, DEMO_PORTAL, DEMO_TRANSFERS, DEMO_WAREHOUSES, DEMO_VENDORS, DEMO_RATES, demoRateOn, demoInvoices, demoNotifications, demoOrders, DEMO_ORG_NAME, DEMO_TAGS, DEMO_TARGET_MONTHS, DEMO_TARGETS, demoTagAssignments, demoTagId, demoTargetAmount, DEMO_USERS, LEGACY_DEMO_ORG_NAMES, type OwnerKey } from './demo-data';
 
 export { DEMO_ORG_NAME };
 
@@ -247,6 +249,20 @@ export async function seedDemo(options: { reset?: boolean } = {}): Promise<void>
       }
 
       const dealIds: Record<string, string> = {};
+      // 自定义商机阶段（#84）须先启用才能用于管道 / custom deal stage (#84), enabled before the pipeline uses it
+      {
+        const stages: DealStage[] = Object.values(DealStage).filter((s) => s !== DEMO_CUSTOM_STAGE.value);
+        stages.splice(stages.indexOf(DEMO_CUSTOM_STAGE.after) + 1, 0, DEMO_CUSTOM_STAGE.value);
+        await tx.picklistValue.deleteMany({ where: { organizationId: o, field: 'DEAL_STAGE' } });
+        await tx.picklistValue.createMany({
+          data: stages.map((value, position) => {
+            const custom = value === DEMO_CUSTOM_STAGE.value;
+            const open = value !== 'CLOSED_WON' && value !== 'CLOSED_LOST';
+            const probability = custom ? DEMO_CUSTOM_STAGE.probability : open ? (DEFAULT_PROBABILITY[value] ?? null) : null;
+            return { organizationId: o, field: 'DEAL_STAGE' as const, value, position, label: custom ? DEMO_CUSTOM_STAGE.label : null, isActive: custom || !value.startsWith('CUSTOM_'), probability };
+          }),
+        });
+      }
       const renewal = await tx.pipeline.create({ data: { organizationId: o, name: DEMO_PIPELINES[0]!.name, stages: [...DEMO_PIPELINES[0]!.stages], position: 1 } });
       for (const [index, d] of data.deals.entries()) {
         const created = await tx.deal.create({

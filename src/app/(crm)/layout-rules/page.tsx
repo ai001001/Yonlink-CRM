@@ -11,6 +11,7 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { clearLayoutRules, type LayoutEntity, type LayoutRule } from '@/lib/layout-rules';
+import { pickValues } from '@/lib/picklists';
 
 const ENTITIES: LayoutEntity[] = ['LEAD', 'ACCOUNT', 'CONTACT', 'DEAL'];
 /** 枚举值的翻译前缀 / enum translation prefixes */
@@ -192,7 +193,11 @@ export default function LayoutRulesPage() {
                       </Form.Item>
                       {def && (c?.op === 'EQUALS' || c?.op === 'NOT_EQUALS') && (
                         <Form.Item name={[row.name, 'value']} style={{ width: 200 }} rules={[{ required: true, message: t('common.required', { field: t('layoutRules.value') }) }]}>
-                          <Select aria-label={`${t('layoutRules.value')} ${label}`} options={(def.values ?? []).map((v) => ({ value: v, label: valueLabel(c.field, v) }))} />
+                          <Select
+                            aria-label={`${t('layoutRules.value')} ${label}`}
+                            // 下拉字段按组织配置显示（从未配置的自定义阶段不列出，#84）/ picklists follow the organization's setup (never-configured custom stages hidden, #84)
+                            options={(ENUM_PREFIX[c.field] ? pickValues(ENUM_PREFIX[c.field]!, def.values ?? [], 'all', c.value) : (def.values ?? [])).map((v) => ({ value: v, label: valueLabel(c.field, v) }))}
+                          />
                         </Form.Item>
                       )}
                       <Button icon={<DeleteOutlined />} disabled={rows.length === 1} aria-label={`${t('layoutRules.removeCondition')} ${label}`} onClick={() => remove(row.name)} />

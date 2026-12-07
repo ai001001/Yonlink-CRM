@@ -12,6 +12,7 @@ import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from
 import { t, tEnumBuiltin, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { FIELD_PREFIX, PICKLISTS_CHANGED, type PicklistField, type PicklistOption } from '@/lib/picklists';
+import { CLOSED_STAGES } from '@/lib/pipelines';
 
 const FIELDS: PicklistField[] = ['LEAD_SOURCE', 'INDUSTRY', 'LEAD_STATUS', 'DEAL_STAGE', 'ACTIVITY_TYPE'];
 /** 可新增选项、调整顺序的字段 / fields accepting new options and reordering */
@@ -51,6 +52,9 @@ export default function PicklistsPage() {
   useEffect(() => setRows(all ? toRows(all[field]) : []), [all, field]);
 
   const extensible = EXTENSIBLE.has(field);
+  // 商机阶段（#84）可调整进行中阶段的顺序，赢单、输单固定在最后 / deal stages (#84): open stages move, won and lost stay last
+  const reorderable = extensible || field === 'DEAL_STAGE';
+  const fixedRow = (r: Row) => field === 'DEAL_STAGE' && CLOSED_STAGES.includes(r.value ?? '');
   const update = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const move = (index: number, delta: number) =>
     setRows((rs) => {
@@ -96,6 +100,8 @@ export default function PicklistsPage() {
     >
       <Typography.Paragraph type="secondary">{t('picklists.hint')}</Typography.Paragraph>
       <Segmented style={{ marginBottom: 16 }} value={field} onChange={(v) => setField(v as PicklistField)} options={FIELDS.map((f) => ({ value: f, label: t(`picklists.field.${f}` as MessageKey) }))} />
+      {/* 自定义阶段（#84）的用法 / how custom stages (#84) work */}
+      {field === 'DEAL_STAGE' && <Typography.Paragraph type="secondary" data-testid="custom-stages-hint">{t('picklists.customStagesHint')}</Typography.Paragraph>}
       <Table<Row>
         rowKey="key"
         dataSource={rows}
@@ -148,14 +154,20 @@ export default function PicklistsPage() {
                 },
               ]
             : []),
-          ...(extensible
+          ...(reorderable
             ? [
                 {
                   title: t('common.actions'),
                   render: (_: unknown, r: Row, index: number) => (
                     <Space>
-                      <Button size="small" icon={<ArrowUpOutlined />} disabled={index === 0} aria-label={`${t('picklists.up')} ${defaultName(r) || r.label}`} onClick={() => move(index, -1)} />
-                      <Button size="small" icon={<ArrowDownOutlined />} disabled={index === rows.length - 1} aria-label={`${t('picklists.down')} ${defaultName(r) || r.label}`} onClick={() => move(index, 1)} />
+                      <Button size="small" icon={<ArrowUpOutlined />} disabled={index === 0 || fixedRow(r)} aria-label={`${t('picklists.up')} ${defaultName(r) || r.label}`} onClick={() => move(index, -1)} />
+                      <Button
+                        size="small"
+                        icon={<ArrowDownOutlined />}
+                        disabled={index === rows.length - 1 || fixedRow(r) || fixedRow(rows[index + 1]!)}
+                        aria-label={`${t('picklists.down')} ${defaultName(r) || r.label}`}
+                        onClick={() => move(index, 1)}
+                      />
                       {(r.isCustom || !r.value) && <Button size="small" danger icon={<DeleteOutlined />} aria-label={`${t('picklists.remove')} ${r.label}`} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} />}
                     </Space>
                   ),

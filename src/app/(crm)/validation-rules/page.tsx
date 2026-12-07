@@ -14,6 +14,7 @@ import { ConditionRows, conditionText, fieldLabel, type Condition, type FieldDef
 import { t } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { useOwners } from '@/lib/hooks';
+import { DEAL_STAGES } from '@/lib/pipelines';
 
 type Entity = 'LEAD' | 'DEAL';
 
@@ -33,7 +34,7 @@ const FIELDS: Record<Entity, Record<string, FieldDef>> = {
     campaignId: { type: 'id' },
   },
   DEAL: {
-    stage: { type: 'enum', enumPrefix: 'dealStage', values: ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] },
+    stage: { type: 'enum', enumPrefix: 'dealStage', values: DEAL_STAGES },
     currency: { type: 'enum', values: ['CNY', 'USD', 'EUR', 'HKD', 'JPY'] },
     name: { type: 'text' },
     description: { type: 'text' },

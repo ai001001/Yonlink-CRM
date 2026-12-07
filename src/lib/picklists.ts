@@ -7,6 +7,7 @@
  * and rule editors list every option, inactive included. Built-ins apply until the configuration is loaded.
  */
 import { setEnumOverrides, tEnum } from '@/i18n';
+import { CUSTOM_STAGES } from './pipelines';
 
 /** 配置修改后通知外壳重新读取的事件名 / event telling the shell to reload the configuration */
 export const PICKLISTS_CHANGED = 'yonlink:picklists-changed';
@@ -57,10 +58,12 @@ export const picklistOf = (field: PicklistField): PicklistOption[] | undefined =
 export function pickValues(prefix: string, builtins: readonly string[], mode: 'all' | 'active' = 'all', keep?: string | null): string[] {
   const field = PREFIX_FIELD[prefix];
   const list = field ? store[field] : undefined;
-  if (!list) return [...builtins];
+  // 自定义商机阶段（#84）从未启用、也没有名称时不列出（筛选与规则中也不显示）/ custom deal stages (#84) never enabled or named are not listed, even in filters and rules
+  const unused = (o: { value: string; isActive: boolean; label: string | null }) => field === 'DEAL_STAGE' && CUSTOM_STAGES.includes(o.value) && !o.isActive && !o.label && o.value !== keep;
+  if (!list) return builtins.filter((v) => !(field === 'DEAL_STAGE' && CUSTOM_STAGES.includes(v) && v !== keep));
   // 可扩展字段包含自定义选项；其他字段限定在给定的内置值内 / extensible fields include custom options; others stay within the given built-ins
   const extensible = field === 'LEAD_SOURCE' || field === 'INDUSTRY';
-  return list.filter((o) => (extensible || builtins.includes(o.value)) && (mode === 'all' || o.isActive || o.value === keep)).map((o) => o.value);
+  return list.filter((o) => (extensible || builtins.includes(o.value)) && !unused(o) && (mode === 'all' || o.isActive || o.value === keep)).map((o) => o.value);
 }
 
 /**

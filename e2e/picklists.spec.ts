@@ -85,13 +85,15 @@ test('管理员：线索来源与商机阶段的配置在各页面生效 / admin
   const headers = { Authorization: `Bearer ${token}` };
   const fields = (await (await page.request.get('/api/picklists', { headers })).json()).fields as Record<string, { value: string; isCustom: boolean; probability: number | null }[]>;
   const reset = (field: string) =>
-    fields[field]!.map((o) => ({ value: o.value, label: null, isActive: !o.isCustom, ...(o.probability !== null ? { probability: null } : {}) }));
+    // 自定义商机阶段（#84）默认停用 / custom deal stages (#84) are inactive by default
+    fields[field]!.map((o) => ({ value: o.value, label: null, isActive: !o.isCustom && !o.value.startsWith('CUSTOM_'), ...(o.probability !== null ? { probability: null } : {}) }));
   for (const field of ['LEAD_SOURCE', 'DEAL_STAGE']) {
     const res = await page.request.put(`/api/picklists/${field}`, { headers, data: { values: reset(field) } });
     expect(res.ok(), field).toBe(true);
   }
   const after = (await (await page.request.get('/api/picklists', { headers })).json()).fields;
-  expect(after.DEAL_STAGE.map((o: { probability: number | null }) => o.probability)).toEqual([10, 20, 40, 70, null, null]);
+  expect(after.DEAL_STAGE.map((o: { probability: number | null }) => o.probability)).toEqual([10, 20, 40, 70, 50, 50, 50, 50, 50, 50, null, null]);
+  expect(after.DEAL_STAGE.filter((o: { isActive: boolean }) => !o.isActive)).toHaveLength(6);
   expect(after.LEAD_SOURCE.filter((o: { isActive: boolean }) => !o.isActive)).toHaveLength(1);
 });
 

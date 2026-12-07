@@ -413,6 +413,14 @@ enum DealStage {
   NEEDS_ANALYSIS
   PROPOSAL
   NEGOTIATION
+  /// 自定义阶段（#84）：进行中阶段，默认停用；组织在下拉选项中启用、命名并在管道中排序
+  /// custom stages (#84): open stages, inactive by default; organizations enable, name and place them in pipelines
+  CUSTOM_1
+  CUSTOM_2
+  CUSTOM_3
+  CUSTOM_4
+  CUSTOM_5
+  CUSTOM_6
   CLOSED_WON
   CLOSED_LOST
 

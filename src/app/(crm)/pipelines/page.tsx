@@ -14,14 +14,15 @@ import { usePermissions } from '@/components/AuthProvider';
 import { t, tEnum } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { toFormErrors } from '@/lib/hooks';
-import { CLOSED_STAGES, usePipelines, type Pipeline } from '@/lib/pipelines';
-import { pickValues } from '@/lib/picklists';
+import { CLOSED_STAGES, CUSTOM_STAGES, DEAL_STAGES, usePipelines, type Pipeline } from '@/lib/pipelines';
+import { pickValues, picklistOf } from '@/lib/picklists';
 
-const ALL = ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'];
+const ALL = DEAL_STAGES;
 
 /** 错误提示 / error text */
 function errorText(err: unknown): string {
   const d = err instanceof ClientApiError ? err.details : undefined;
+  if (d?.stages?.some((x) => x.startsWith('inactive_stage:'))) return t('pipelines.inactiveStage', { list: d.stages.map((x) => tEnum('dealStage', x.slice('inactive_stage:'.length))).join(t('common.listSep')) });
   if (d?.stages?.some((x) => x.startsWith('in_use:'))) return t('pipelines.stagesInUse', { list: d.stages.map((x) => tEnum('dealStage', x.slice(7))).join(t('common.listSep')) });
   if (d?.pipeline?.[0] === 'in_use') return t('pipelines.inUse');
   if (d?.pipeline?.[0] === 'default') return t('pipelines.defaultLocked');
@@ -143,7 +144,14 @@ export default function PipelinesPage() {
             extra={t('pipelines.stagesHint')}
             rules={[{ validator: (_, v: string[] = []) => (v.filter((s) => !CLOSED_STAGES.includes(s)).length >= 1 ? Promise.resolve() : Promise.reject(new Error(t('pipelines.needOpen')))) }]}
           >
-            <Checkbox.Group options={order.map((s) => ({ value: s, label: tEnum('dealStage', s), disabled: CLOSED_STAGES.includes(s) }))} />
+            <Checkbox.Group
+              options={order.map((s) => ({
+                value: s,
+                label: tEnum('dealStage', s),
+                // 结束阶段必选；未启用的自定义阶段不能加入（#84）/ closed stages are required; disabled custom stages cannot join (#84)
+                disabled: CLOSED_STAGES.includes(s) || (CUSTOM_STAGES.includes(s) && !picklistOf('DEAL_STAGE')?.find((o) => o.value === s)?.isActive),
+              }))}
+            />
           </Form.Item>
           <Form.Item name="isActive" label={t('pipelines.active')} valuePropName="checked" extra={editing !== 'new' && editing?.isDefault ? t('pipelines.defaultActive') : undefined}>
             <Switch disabled={editing !== 'new' && !!editing?.isDefault} />

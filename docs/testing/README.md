@@ -112,6 +112,7 @@
 | 公式字段（#81） | ✅ | ✅ | ✅ | [formula-fields.md](formula-fields.md) |
 | 单条记录共享（#82） | ✅ | ✅ | ✅ | [record-shares.md](record-shares.md) |
 | 隐私与合规（#83） | ✅ | ✅ | ✅ | [privacy.md](privacy.md) |
+| 销售管道自定义阶段（#84） | ✅ | ✅ | ✅ | [custom-stages.md](custom-stages.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

@@ -10,7 +10,7 @@ import type { Dayjs } from 'dayjs';
 import { t } from '@/i18n';
 import { pickOptions, pickValues } from '@/lib/picklists';
 import { api, ClientApiError } from '@/lib/api';
-import { CLOSED_STAGES, usePipelines } from '@/lib/pipelines';
+import { CLOSED_STAGES, usePipelines, DEAL_STAGES, OPEN_DEAL_STAGES } from '@/lib/pipelines';
 import type { Ref } from '@/lib/types';
 import { RecordSelect } from './RecordSelect';
 
@@ -40,7 +40,7 @@ interface FormValues {
   expectedCloseDate?: Dayjs | null;
 }
 
-const STAGES = ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'];
+const STAGES = DEAL_STAGES;
 
 interface Props {
   lead: ConvertibleLead | null;
@@ -110,7 +110,7 @@ export function ConvertLeadModal({ lead, onClose, onConverted }: Props) {
       zIndex={1100}
     >
       {lead && <Alert type="info" showIcon style={{ marginBottom: 16 }} title={t('convert.intro', { name: lead.name })} />}
-      <Form form={form} name="convert" layout="vertical" initialValues={{ accountMode: 'new', createDeal: false, currency: 'CNY', stage: pickValues('dealStage', STAGES.slice(0, 4), 'active')[0] ?? 'QUALIFICATION' }}>
+      <Form form={form} name="convert" layout="vertical" initialValues={{ accountMode: 'new', createDeal: false, currency: 'CNY', stage: pickValues('dealStage', OPEN_DEAL_STAGES, 'active')[0] ?? 'QUALIFICATION' }}>
         <Form.Item name="accountMode" label={t('convert.account')}>
           <Radio.Group
             options={[

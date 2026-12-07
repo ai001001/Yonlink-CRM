@@ -15,6 +15,7 @@
  * view.share holders; ≤ 50 per user; unique names per user; writes and exports are audited.
  */
 import { z } from 'zod';
+import { DealStage } from '@/generated/prisma/enums';
 import { Prisma } from '@/generated/prisma/client';
 import { ReportEntity } from '@/generated/prisma/enums';
 import { DEFAULT_LOCALE, LOCALES, tEnumIn, translate, type Locale, type MessageKey } from '@/i18n';
@@ -85,7 +86,7 @@ export const REPORT_FIELDS: Record<BuiltinEntity, Record<string, ReportField>> =
     accountId: { type: 'account', label: 'deals.account' },
     amount: { type: 'amount', label: 'deals.amount' },
     currency: { type: 'enum', label: 'deals.currency', values: CURRENCIES },
-    stage: { type: 'enum', label: 'deals.stage', prefix: 'dealStage', values: ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] },
+    stage: { type: 'enum', label: 'deals.stage', prefix: 'dealStage', values: Object.values(DealStage) },
     pipelineId: { type: 'pipeline', label: 'pipelines.pipeline' },
     expectedCloseDate: { type: 'date', label: 'deals.expectedCloseDate' },
     score: { type: 'number', label: 'scoring.score' },

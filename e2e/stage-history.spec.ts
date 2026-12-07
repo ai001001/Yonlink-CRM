@@ -51,9 +51,11 @@ test('经理：阶段历史页签与阶段停留时长报表 / manager: stage hi
   const card = page.getByTestId('stage-duration');
   await expect(card).toContainText('阶段停留时长');
   const stageRows = card.getByTestId('table-stage-duration').locator('tr.ant-table-row');
-  await expect(stageRows).toHaveCount(4);
+  // 演示数据自 #84 起在需求分析之后有自定义阶段“【演示】样品试用”/ since #84 the demo has a custom stage after needs analysis
+  await expect(stageRows).toHaveCount(5);
   await expect(stageRows.nth(0)).toContainText('资格确认');
-  await expect(stageRows.nth(3)).toContainText('商务谈判');
+  await expect(stageRows.nth(2)).toContainText('【演示】样品试用');
+  await expect(stageRows.nth(4)).toContainText('商务谈判');
   await expect(card).toContainText(/平均成交周期（赢单 \d+ 个）/);
   await expect(card).toContainText(/\d+(\.\d)? 天/);
 });

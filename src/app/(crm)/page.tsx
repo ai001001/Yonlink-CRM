@@ -18,6 +18,7 @@ import { t, tEnum } from '@/i18n';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format';
 import type { Activity } from '@/lib/types';
+import { DEAL_STAGES } from '@/lib/pipelines';
 
 interface Sum {
   currency: string;
@@ -65,7 +66,7 @@ interface Dashboard {
   myTickets: { items: MyTicket[]; total: number; overdue: number } | null;
 }
 
-const STAGE_ORDER = ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'];
+const STAGE_ORDER = DEAL_STAGES;
 
 /**
  * 多币种金额显示（无数据时显示 ¥0.00）。

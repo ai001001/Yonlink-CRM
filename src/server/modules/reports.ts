@@ -19,8 +19,8 @@ import { ApiError } from '../errors';
 import { teamOwners } from '../permissions';
 import { CURRENCIES, dateOnly } from './deals';
 import { BASE_CURRENCY, ratesOn, sumInBase } from './exchange-rates';
+import { reportOpenStages } from './picklists';
 
-const OPEN_STAGES = ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION'] as const;
 const QUOTE_STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED'] as const;
 /** 时间段最多 24 个月 / the period spans at most 24 months */
 const MAX_MONTHS = 24;
@@ -89,6 +89,8 @@ export async function salesReport(ctx: AuthContext, query: z.infer<typeof report
   const created = { gte: period.start, lt: period.endExclusive };
   const closeDate = { gte: period.start, lt: period.endExclusive };
 
+  // 进行中阶段：内置的与启用的自定义阶段（#84）/ open stages: built-in plus enabled custom ones (#84)
+  const OPEN_STAGES = await reportOpenStages(org);
   const [pipeline, closed, monthly, openByOwner, closedByOwner, activities, leadsBySource, quotes, currencies] = await Promise.all([
     prisma.deal.groupBy({ by: ['stage'], where: { ...deal, stage: { in: [...OPEN_STAGES] } }, _count: { _all: true }, _sum: { amount: true }, orderBy: { stage: 'asc' } }),
     prisma.deal.groupBy({

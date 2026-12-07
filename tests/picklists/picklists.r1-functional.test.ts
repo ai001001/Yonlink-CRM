@@ -48,7 +48,7 @@ describe('picklists R1 setup', () => {
     const f = await get(sales.token);
     expect(f.LEAD_SOURCE.map((o: { value: string }) => o.value)).toEqual(['WEBSITE', 'REFERRAL', 'EXHIBITION', 'COLD_CALL', 'ADVERTISEMENT', 'SOCIAL_MEDIA', 'OTHER']);
     expect(f.LEAD_STATUS.filter((o: { locked: boolean }) => o.locked).map((o: { value: string }) => o.value)).toEqual(['NEW', 'CONVERTED']);
-    expect(f.DEAL_STAGE.map((o: { probability: number | null }) => o.probability)).toEqual([10, 20, 40, 70, null, null]);
+    expect(f.DEAL_STAGE.map((o: { probability: number | null }) => o.probability)).toEqual([10, 20, 40, 70, 50, 50, 50, 50, 50, 50, null, null]);
     expect(f.ACTIVITY_TYPE).toHaveLength(4);
     expect(f.INDUSTRY.every((o: { isActive: boolean; isCustom: boolean; label: null }) => o.isActive && !o.isCustom && o.label === null)).toBe(true);
   });
@@ -86,6 +86,7 @@ describe('picklists R1 setup', () => {
     expect(logs[0]!.changes).toMatchObject({ field: 'LEAD_SOURCE', before: expect.any(Array), after: expect.any(Array) });
   });
 
+  // 商机阶段自 #84 起可调整进行中阶段的顺序（赢单、输单在最后），并含 6 个自定义阶段 / since #84 open deal stages reorder (won and lost last) and six custom stages exist
   it('状态、阶段、类型：只能改名与停用，顺序固定，锁定项不能停用；概率 / fixed lists: rename, deactivate, probability', async () => {
     const stages = asBody((await get()).DEAL_STAGE);
     const ok = await put('DEAL_STAGE', stages.map((o) => (o.value === 'NEEDS_ANALYSIS' ? { ...o, isActive: false, label: '需求调研' } : o.value === 'PROPOSAL' ? { ...o, probability: 55 } : o)));
@@ -93,12 +94,12 @@ describe('picklists R1 setup', () => {
     expect(ok.json.items.find((o: { value: string }) => o.value === 'PROPOSAL').probability).toBe(55);
     expect(ok.json.items.find((o: { value: string }) => o.value === 'NEEDS_ANALYSIS')).toMatchObject({ label: '需求调研', isActive: false });
     // 未填概率时用默认 / missing probability falls back to the default
-    expect((await put('DEAL_STAGE', stages.map((o) => ({ ...o, probability: null })))).json.items.map((o: { probability: number | null }) => o.probability)).toEqual([10, 20, 40, 70, null, null]);
+    expect((await put('DEAL_STAGE', stages.map((o) => ({ ...o, probability: null })))).json.items.map((o: { probability: number | null }) => o.probability)).toEqual([10, 20, 40, 70, 50, 50, 50, 50, 50, 50, null, null]);
     const bad: [string, Opt[], string][] = [
       ['DEAL_STAGE', [...stages.slice(1), stages[0]!], 'values'],
-      ['DEAL_STAGE', [...stages, { label: '新阶段', isActive: true }], 'values.6.value'],
-      ['DEAL_STAGE', stages.map((o) => (o.value === 'CLOSED_WON' ? { ...o, isActive: false } : o)), 'values.4.isActive'],
-      ['DEAL_STAGE', stages.map((o) => (o.value === 'CLOSED_LOST' ? { ...o, probability: 5 } : o)), 'values.5.probability'],
+      ['DEAL_STAGE', [...stages, { label: '新阶段', isActive: true }], 'values.12.value'],
+      ['DEAL_STAGE', stages.map((o) => (o.value === 'CLOSED_WON' ? { ...o, isActive: false } : o)), 'values.10.isActive'],
+      ['DEAL_STAGE', stages.map((o) => (o.value === 'CLOSED_LOST' ? { ...o, probability: 5 } : o)), 'values.11.probability'],
       ['DEAL_STAGE', stages.map((o, i) => (i === 0 ? { ...o, probability: 101 } : o)), 'values'],
     ];
     for (const [field, values, key] of bad) {

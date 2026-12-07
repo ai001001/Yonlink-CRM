@@ -11,6 +11,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { clearLayoutRules, type FieldDependency, type LayoutEntity } from '@/lib/layout-rules';
+import { pickValues } from '@/lib/picklists';
 
 const ENTITIES: LayoutEntity[] = ['LEAD', 'ACCOUNT', 'CONTACT', 'DEAL'];
 /** 标准父字段的翻译前缀 / translation prefixes of standard parents */
@@ -85,7 +86,9 @@ export default function FieldDependenciesPage() {
       message.error((err as Error).message);
     }
   };
-  const parentValues = parentField ? (cat?.parents[parentField]?.values ?? []) : [];
+  // 父字段的取值按组织配置（从未配置的自定义阶段不列出，#84）/ parent values follow the setup (never-configured custom stages hidden, #84)
+  const rawParentValues = parentField ? (cat?.parents[parentField]?.values ?? []) : [];
+  const parentValues = parentField && ENUM_PREFIX[parentField] ? pickValues(ENUM_PREFIX[parentField]!, rawParentValues) : rawParentValues;
   const childOptions = childField ? (cat?.children[childField]?.options ?? []) : [];
 
   return (

@@ -30,8 +30,9 @@ import { t, tEnum } from '@/i18n';
 import { fmtDate, fmtMoney } from '@/lib/format';
 import { pickOptions } from '@/lib/picklists';
 import type { Deal } from '@/lib/types';
+import { DEAL_STAGES } from '@/lib/pipelines';
 
-const STAGES = ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] as const;
+const STAGES = DEAL_STAGES;
 const CURRENCIES = ['CNY', 'USD', 'EUR', 'HKD', 'JPY'];
 
 function DealView({ id }: { id: string }) {

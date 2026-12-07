@@ -13,7 +13,7 @@ import * as salesExport from '@/app/api/reports/sales/export/route';
 import * as accounts from '@/app/api/accounts/route';
 import * as deals from '@/app/api/deals/route';
 import { prisma } from '@/server/db';
-import { DEMO_ORG_NAME, DEMO_PICKLISTS } from '../../prisma/demo-data';
+import { DEMO_CUSTOM_STAGE, DEMO_ORG_NAME, DEMO_PICKLISTS } from '../../prisma/demo-data';
 import { seedDemo } from '../../prisma/seed-demo';
 import { addUser, call, createTenant, resetDb } from '../helpers';
 
@@ -123,12 +123,15 @@ describe('picklists R2', () => {
     await seedDemo();
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
     const rows = await prisma.picklistValue.findMany({ where: { organizationId: org.id, label: { not: null } } });
-    expect(rows.map((r) => [r.field, r.value, r.label]).sort()).toEqual(DEMO_PICKLISTS.map((p) => [p.field, p.value, p.label]).sort());
+    // 演示自定义选项与演示自定义阶段（#84）/ demo custom options and the demo custom stage (#84)
+    const expected = [...DEMO_PICKLISTS.map((p) => [p.field, p.value, p.label]), ['DEAL_STAGE', DEMO_CUSTOM_STAGE.value, DEMO_CUSTOM_STAGE.label]];
+    expect(rows.map((r) => [r.field, r.value, r.label]).sort()).toEqual(expected.sort());
     for (const p of DEMO_PICKLISTS) expect(p.label).toContain('【演示】');
-    // 内置选项全部保留且启用；其他字段使用默认 / built-ins kept and active; other fields use defaults
-    expect(await prisma.picklistValue.count({ where: { organizationId: org.id, isActive: false } })).toBe(0);
-    expect(await prisma.picklistValue.count({ where: { organizationId: org.id, field: { in: ['LEAD_STATUS', 'DEAL_STAGE', 'ACTIVITY_TYPE'] } } })).toBe(0);
+    expect(DEMO_CUSTOM_STAGE.label).toContain('【演示】');
+    // 内置选项全部保留且启用（未用的 5 个自定义阶段停用）；状态与类型使用默认 / built-ins kept and active (the 5 unused custom stages inactive); status and type use defaults
+    expect((await prisma.picklistValue.findMany({ where: { organizationId: org.id, isActive: false }, orderBy: { value: 'asc' } })).map((r) => r.value)).toEqual(['CUSTOM_2', 'CUSTOM_3', 'CUSTOM_4', 'CUSTOM_5', 'CUSTOM_6']);
+    expect(await prisma.picklistValue.count({ where: { organizationId: org.id, field: { in: ['LEAD_STATUS', 'ACTIVITY_TYPE'] } } })).toBe(0);
     await seedDemo({ reset: true });
-    expect(await prisma.picklistValue.count({ where: { organizationId: org.id, label: { not: null } } })).toBe(DEMO_PICKLISTS.length);
+    expect(await prisma.picklistValue.count({ where: { organizationId: org.id, label: { not: null } } })).toBe(DEMO_PICKLISTS.length + 1);
   });
 });

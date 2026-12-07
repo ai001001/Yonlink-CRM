@@ -36,7 +36,7 @@ import { api, ClientApiError } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format';
 import { toFormErrors, useOpenFromUrl, useOwners, usePagedList, useSearch, useSelection, type PageResult } from '@/lib/hooks';
 import type { Deal } from '@/lib/types';
-import { CLOSED_STAGES, usePipelines } from '@/lib/pipelines';
+import { CLOSED_STAGES, usePipelines, DEAL_STAGES, CUSTOM_STAGES, OPEN_DEAL_STAGES } from '@/lib/pipelines';
 import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/components/CustomFields';
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 import { TerritoryFilter, useTerritoryOptions } from '@/components/Territories';
@@ -44,12 +44,12 @@ import { MacroRunner } from '@/components/Macros';
 import { BlueprintPanel, useBlueprintStatus } from '@/components/Blueprint';
 import { CadenceEnroller, CadencePanel } from '@/components/Cadences';
 
-const DEAL_STAGES = ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] as const;
 const STAGE_COLOR: Record<string, string> = {
   QUALIFICATION: 'default',
   NEEDS_ANALYSIS: 'blue',
   PROPOSAL: 'cyan',
   NEGOTIATION: 'orange',
+  ...Object.fromEntries(CUSTOM_STAGES.map((s) => [s, 'purple'])),
   CLOSED_WON: 'green',
   CLOSED_LOST: 'red',
 };
@@ -328,7 +328,7 @@ export default function DealsPage() {
         forceRender
         zIndex={1100}
       >
-        <Form form={form} name="deal" layout="vertical" initialValues={{ stage: pickValues('dealStage', DEAL_STAGES.slice(0, 4), 'active')[0] ?? 'QUALIFICATION', currency: 'CNY' }}>
+        <Form form={form} name="deal" layout="vertical" initialValues={{ stage: pickValues('dealStage', OPEN_DEAL_STAGES, 'active')[0] ?? 'QUALIFICATION', currency: 'CNY' }}>
           <LayoutScope entity="DEAL">
             <Form.Item
               name="name"

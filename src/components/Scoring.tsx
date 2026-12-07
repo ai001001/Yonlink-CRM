@@ -13,6 +13,7 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { t, type MessageKey } from '@/i18n';
 import { pickOptions } from '@/lib/picklists';
 import { api, ClientApiError } from '@/lib/api';
+import { DEAL_STAGES } from '@/lib/pipelines';
 
 /** 评分对象 / scored entity */
 export type ScoreEntity = 'lead' | 'account' | 'contact' | 'deal';
@@ -44,7 +45,7 @@ export type Grade = 'hot' | 'warm' | 'cold';
 const GRADE_COLOR: Record<Grade, string> = { hot: 'red', warm: 'orange', cold: 'blue' };
 const SOURCES = ['WEBSITE', 'REFERRAL', 'EXHIBITION', 'COLD_CALL', 'ADVERTISEMENT', 'SOCIAL_MEDIA', 'OTHER'];
 const STATUSES = ['NEW', 'CONTACTED', 'QUALIFIED', 'UNQUALIFIED', 'CONVERTED'];
-const STAGES = ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'];
+const STAGES = DEAL_STAGES;
 const INDUSTRIES = ['MANUFACTURING', 'IT', 'FINANCE', 'RETAIL', 'EDUCATION', 'HEALTHCARE', 'CONSTRUCTION', 'LOGISTICS', 'GOVERNMENT', 'OTHER'];
 
 /**

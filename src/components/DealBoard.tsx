@@ -12,6 +12,7 @@ import { ScoreTag, type ScoringConfig } from './Scoring';
 import { fmtDate, fmtMoney } from '@/lib/format';
 import type { Deal } from '@/lib/types';
 import { usePermissions } from './AuthProvider';
+import { CUSTOM_STAGES } from '@/lib/pipelines';
 
 interface Column {
   stage: Deal['stage'];
@@ -26,6 +27,7 @@ const STAGE_COLOR: Record<string, string> = {
   NEEDS_ANALYSIS: '#1677ff',
   PROPOSAL: '#13a8a8',
   NEGOTIATION: '#fa8c16',
+  ...Object.fromEntries(CUSTOM_STAGES.map((s) => [s, '#722ed1'])),
   CLOSED_WON: '#52c41a',
   CLOSED_LOST: '#f5222d',
 };

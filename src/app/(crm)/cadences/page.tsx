@@ -12,11 +12,12 @@ import { CADENCE_STATE_PREFIX, stepText, useCadences, type Cadence, type Cadence
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { pickOptions } from '@/lib/picklists';
 import { api, ClientApiError } from '@/lib/api';
+import { DEAL_STAGES } from '@/lib/pipelines';
 
 /** 各对象可作为退出条件的状态（与服务端一致）/ exit states per module (same as the server) */
 const EXIT_STATES: Record<CadenceEntity, string[]> = {
   LEAD: ['NEW', 'CONTACTED', 'QUALIFIED', 'UNQUALIFIED'],
-  DEAL: ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'],
+  DEAL: DEAL_STAGES,
 };
 const STEP_TYPES = ['CALL', 'MEETING', 'VISIT', 'TASK'] as const;
 

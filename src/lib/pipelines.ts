@@ -34,3 +34,9 @@ export function usePipelines(version = 0): Pipeline[] {
 
 /** 已关闭的阶段 / closed stages */
 export const CLOSED_STAGES = ['CLOSED_WON', 'CLOSED_LOST'];
+/** 自定义阶段（#84，在下拉选项中启用并命名）/ custom stages (#84, enabled and named in pick lists) */
+export const CUSTOM_STAGES = ['CUSTOM_1', 'CUSTOM_2', 'CUSTOM_3', 'CUSTOM_4', 'CUSTOM_5', 'CUSTOM_6'];
+/** 进行中阶段（内置在前，自定义在后）/ open stages (built-in first, then custom) */
+export const OPEN_DEAL_STAGES = ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', ...CUSTOM_STAGES];
+/** 全部商机阶段（与数据库枚举顺序一致）/ every deal stage (in database enum order) */
+export const DEAL_STAGES = [...OPEN_DEAL_STAGES, ...CLOSED_STAGES];

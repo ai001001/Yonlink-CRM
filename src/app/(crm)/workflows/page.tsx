@@ -23,6 +23,7 @@ import { pickOptions, pickValues } from '@/lib/picklists';
 import { api, ClientApiError } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useOwners, usePagedList } from '@/lib/hooks';
+import { DEAL_STAGES } from '@/lib/pipelines';
 
 type BuiltinEntity = 'LEAD' | 'DEAL' | 'ACCOUNT' | 'TICKET';
 type Entity = BuiltinEntity | 'CUSTOM';
@@ -57,7 +58,7 @@ const FIELDS: Record<BuiltinEntity, Record<string, FieldMeta>> = {
     campaignId: { type: 'id' },
   },
   DEAL: {
-    stage: { type: 'enum', enumPrefix: 'dealStage', values: ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] },
+    stage: { type: 'enum', enumPrefix: 'dealStage', values: DEAL_STAGES },
     currency: { type: 'enum', values: ['CNY', 'USD', 'EUR', 'HKD', 'JPY'] },
     name: { type: 'text' },
     description: { type: 'text' },

@@ -103,7 +103,8 @@ export interface Deal {
   account: Ref;
   amount: string;
   currency: string;
-  stage: 'QUALIFICATION' | 'NEEDS_ANALYSIS' | 'PROPOSAL' | 'NEGOTIATION' | 'CLOSED_WON' | 'CLOSED_LOST';
+  /** 商机阶段（含 #84 的自定义阶段）/ deal stage (#84 custom stages included) */
+  stage: 'QUALIFICATION' | 'NEEDS_ANALYSIS' | 'PROPOSAL' | 'NEGOTIATION' | `CUSTOM_${1 | 2 | 3 | 4 | 5 | 6}` | 'CLOSED_WON' | 'CLOSED_LOST';
   /** 产品明细数量 / number of line items */
   _count?: { lineItems: number };
   tags?: RecordTags;

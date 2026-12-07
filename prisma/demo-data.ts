@@ -1869,7 +1869,14 @@ export const DEMO_RECORD_SHARE = { entity: 'DEAL', owner: 'sales1', target: 'sal
  * [Demo] pipelines: renewals use fewer stages; every fourth deal (when its stage belongs to it) joins the renewal
  * pipeline, the rest stay in the default standard pipeline.
  */
-export const DEMO_PIPELINES = [{ name: '【演示】续约管道', stages: ['QUALIFICATION', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] as const }];
+export const DEMO_PIPELINES = [{ name: '【演示】续约管道', stages: ['QUALIFICATION', 'CUSTOM_1', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] as const }];
+
+/**
+ * 【演示】自定义商机阶段（#84）：启用“样品试用”（CUSTOM_1），排在需求分析之后，赢单概率 30%，并用于续约管道。
+ * [Demo] custom deal stage (#84): "sample trial" (CUSTOM_1) enabled after needs analysis with a 30% win probability,
+ * used by the renewal pipeline.
+ */
+export const DEMO_CUSTOM_STAGE = { value: 'CUSTOM_1', label: '【演示】样品试用', after: 'NEEDS_ANALYSIS', probability: 30 } as const;
 /** 是否归入演示续约管道 / whether a deal joins the demo renewal pipeline */
 export const inDemoRenewal = (index: number, stage: string): boolean => index % 4 === 3 && (DEMO_PIPELINES[0]!.stages as readonly string[]).includes(stage);
 

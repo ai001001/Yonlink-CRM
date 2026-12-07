@@ -11,11 +11,12 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { BLUEPRINT_FIELD_LABELS, stateLabel, type BlueprintEntity } from '@/components/Blueprint';
 import { t, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
+import { DEAL_STAGES } from '@/lib/pipelines';
 
 /** 各对象的状态与可要求的字段（与服务端一致）/ states and requirable fields per module (same as the server) */
 const STATES: Record<BlueprintEntity, string[]> = {
   LEAD: ['NEW', 'CONTACTED', 'QUALIFIED', 'UNQUALIFIED'],
-  DEAL: ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'],
+  DEAL: DEAL_STAGES,
 };
 const FIELDS: Record<BlueprintEntity, string[]> = { LEAD: ['company', 'title', 'phone', 'email', 'description'], DEAL: ['amount', 'expectedCloseDate', 'description'] };
 const ROLES = ['ADMIN', 'MANAGER', 'SALES'] as const;

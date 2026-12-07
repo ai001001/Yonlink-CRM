@@ -10,6 +10,7 @@ import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { useOwners } from '@/lib/hooks';
 import { useTags } from './Tags';
+import { DEAL_STAGES } from '@/lib/pipelines';
 
 /** 适用对象 / module */
 export type MacroEntity = 'LEAD' | 'DEAL';
@@ -52,7 +53,7 @@ export const MACRO_UPDATE_FIELDS: Record<MacroEntity, Record<string, { enumPrefi
     status: { enumPrefix: 'leadStatus', values: ['NEW', 'CONTACTED', 'QUALIFIED', 'UNQUALIFIED'] },
     source: { enumPrefix: 'leadSource', values: ['WEBSITE', 'REFERRAL', 'EXHIBITION', 'COLD_CALL', 'ADVERTISEMENT', 'SOCIAL_MEDIA', 'OTHER'] },
   },
-  DEAL: { stage: { enumPrefix: 'dealStage', values: ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST'] } },
+  DEAL: { stage: { enumPrefix: 'dealStage', values: DEAL_STAGES } },
 };
 
 /**

@@ -41,6 +41,10 @@ export const BUILTIN: Record<PicklistField, readonly string[]> = {
 };
 /** 可新增自定义选项、可调整顺序的字段 / fields accepting custom options and reordering */
 export const EXTENSIBLE = new Set<PicklistField>([PicklistField.LEAD_SOURCE, PicklistField.INDUSTRY]);
+/** 可调整顺序（不能新增）的字段：商机阶段（#84，进行中阶段可调序，赢单、输单固定在最后）/ reorderable but not extensible: deal stages (#84; open stages move, won and lost stay last) */
+export const REORDERABLE = new Set<PicklistField>([...EXTENSIBLE, PicklistField.DEAL_STAGE]);
+/** 商机的结束阶段（排在最后）/ closed deal stages (always last) */
+const CLOSED_DEAL_STAGES: readonly string[] = [DealStage.CLOSED_WON, DealStage.CLOSED_LOST];
 /** 不能停用的选项 / options that must stay active */
 export const LOCKED: Record<PicklistField, readonly string[]> = {
   LEAD_SOURCE: [],
@@ -49,8 +53,10 @@ export const LOCKED: Record<PicklistField, readonly string[]> = {
   DEAL_STAGE: [DealStage.CLOSED_WON, DealStage.CLOSED_LOST],
   ACTIVITY_TYPE: [],
 };
-/** 进行中商机阶段的默认赢单概率（%）/ default win probability of open deal stages (%) */
-export const DEFAULT_PROBABILITY: Record<string, number> = { QUALIFICATION: 10, NEEDS_ANALYSIS: 20, PROPOSAL: 40, NEGOTIATION: 70 };
+/** 自定义商机阶段（#84，默认停用）/ custom deal stages (#84, inactive by default) */
+export const CUSTOM_DEAL_STAGES: readonly string[] = Object.values(DealStage).filter((s) => s.startsWith('CUSTOM_'));
+/** 进行中商机阶段的默认赢单概率（%；自定义阶段默认 50）/ default win probability of open deal stages (%; custom stages 50) */
+export const DEFAULT_PROBABILITY: Record<string, number> = { QUALIFICATION: 10, NEEDS_ANALYSIS: 20, PROPOSAL: 40, NEGOTIATION: 70, ...Object.fromEntries(CUSTOM_DEAL_STAGES.map((s) => [s, 50])) };
 /** 已结束阶段的固定概率 / fixed probability of closed stages */
 const CLOSED_PROBABILITY: Record<string, number> = { CLOSED_WON: 100, CLOSED_LOST: 0 };
 /** 每个字段最多选项数 / max options per field */
@@ -88,14 +94,48 @@ export const picklistFieldSchema = z.enum(PicklistField);
 
 /** 默认配置 / default configuration */
 function defaults(field: PicklistField): PicklistOption[] {
-  return BUILTIN[field].map((value) => ({
+  return BUILTIN[field].map((value) => defaultOption(field, value));
+}
+
+/** 内置选项的默认配置（自定义商机阶段默认停用）/ default of a built-in option (custom deal stages start inactive) */
+function defaultOption(field: PicklistField, value: string): PicklistOption {
+  return {
     value,
     label: null,
-    isActive: true,
+    isActive: !(field === PicklistField.DEAL_STAGE && CUSTOM_DEAL_STAGES.includes(value)),
     isCustom: false,
     locked: LOCKED[field].includes(value),
     probability: field === PicklistField.DEAL_STAGE ? (DEFAULT_PROBABILITY[value] ?? null) : null,
-  }));
+  };
+}
+
+/**
+ * 已保存的配置 → 生效配置：补上后来新增、尚未保存的内置选项（如 #84 的自定义阶段）。顺序固定的字段按内置顺序，
+ * 可扩展字段补在最后。
+ * Saved rows → effective options: built-ins added later and never saved (such as the #84 custom stages) are filled in.
+ * Fixed-order fields follow the built-in order; extensible fields get them appended.
+ */
+function effective(field: PicklistField, rows: { value: string; label: string | null; isActive: boolean; probability: number | null }[]): PicklistOption[] {
+  if (!rows.length) return defaults(field);
+  const toOption = (r: (typeof rows)[number]): PicklistOption => ({
+    value: r.value,
+    label: r.label,
+    isActive: r.isActive,
+    isCustom: !BUILTIN[field].includes(r.value),
+    locked: LOCKED[field].includes(r.value),
+    probability: r.probability,
+  });
+  if (!REORDERABLE.has(field)) {
+    return BUILTIN[field].map((value) => {
+      const row = rows.find((r) => r.value === value);
+      return row ? toOption(row) : defaultOption(field, value);
+    });
+  }
+  const missing = BUILTIN[field].filter((value) => !rows.some((r) => r.value === value)).map((value) => defaultOption(field, value));
+  const saved = rows.map(toOption);
+  // 商机阶段：补上的自定义阶段放在结束阶段之前 / deal stages: filled-in custom stages go before the closed ones
+  const at = field === PicklistField.DEAL_STAGE ? saved.findIndex((o) => CLOSED_DEAL_STAGES.includes(o.value)) : -1;
+  return at < 0 ? [...saved, ...missing] : [...saved.slice(0, at), ...missing, ...saved.slice(at)];
 }
 
 /**
@@ -104,15 +144,7 @@ function defaults(field: PicklistField): PicklistOption[] {
  */
 export async function getPicklist(organizationId: string, field: PicklistField, client: Prisma.TransactionClient = prisma): Promise<PicklistOption[]> {
   const rows = await client.picklistValue.findMany({ where: { organizationId, field }, orderBy: [{ position: 'asc' }, { value: 'asc' }] });
-  if (!rows.length) return defaults(field);
-  return rows.map((r) => ({
-    value: r.value,
-    label: r.label,
-    isActive: r.isActive,
-    isCustom: !BUILTIN[field].includes(r.value),
-    locked: LOCKED[field].includes(r.value),
-    probability: r.probability,
-  }));
+  return effective(field, rows);
 }
 
 /**
@@ -123,10 +155,10 @@ export async function listPicklists(ctx: AuthContext): Promise<{ fields: Record<
   const rows = await prisma.picklistValue.findMany({ where: { organizationId: ctx.organizationId }, orderBy: [{ position: 'asc' }, { value: 'asc' }] });
   const fields = {} as Record<PicklistField, PicklistOption[]>;
   for (const field of Object.values(PicklistField)) {
-    const mine = rows.filter((r) => r.field === field);
-    fields[field] = mine.length
-      ? mine.map((r) => ({ value: r.value, label: r.label, isActive: r.isActive, isCustom: !BUILTIN[field].includes(r.value), locked: LOCKED[field].includes(r.value), probability: r.probability }))
-      : defaults(field);
+    fields[field] = effective(
+      field,
+      rows.filter((r) => r.field === field),
+    );
   }
   return { fields };
 }
@@ -168,10 +200,12 @@ export async function updatePicklist(ctx: AuthContext, field: PicklistField, inp
   }
   // 内置选项不能删除；没有扩展能力的字段顺序固定 / built-ins stay; fixed order for non-extensible fields
   for (const b of builtin) if (!seen.has(b)) add('values', `missing:${b}`);
-  if (!EXTENSIBLE.has(field)) {
+  if (!REORDERABLE.has(field)) {
     const order = input.values.map((v) => v.value);
     if (order.join() !== builtin.join()) add('values', 'order_fixed');
   }
+  // 商机阶段：赢单、输单必须排在最后 / deal stages: won and lost must come last
+  if (field === PicklistField.DEAL_STAGE && input.values.slice(-CLOSED_DEAL_STAGES.length).some((v) => !CLOSED_DEAL_STAGES.includes(v.value ?? ''))) add('values', 'closed_last');
   if (!input.values.some((v) => v.isActive)) add('values', 'none_active');
   if (Object.keys(errors).length) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid options', errors);
 
@@ -228,6 +262,17 @@ export async function openStageProbabilities(organizationId: string): Promise<Re
  */
 export async function stageProbabilities(organizationId: string): Promise<Record<string, number>> {
   return { ...(await openStageProbabilities(organizationId)), ...CLOSED_PROBABILITY };
+}
+
+/**
+ * 报表中的进行中阶段（按下拉选项顺序）：内置的进行中阶段，加上启用过或命名过的自定义阶段（#84；从未配置的不显示空行，
+ * 停用后仍有名称的照常显示，其商机不会从报表中消失）。
+ * Open stages for reports in pick-list order: the built-in open stages plus custom stages that are enabled or named
+ * (#84; never-configured ones add no empty rows, while disabled but named ones stay so their deals remain counted).
+ */
+export async function reportOpenStages(organizationId: string): Promise<DealStage[]> {
+  const list = await getPicklist(organizationId, PicklistField.DEAL_STAGE);
+  return list.filter((o) => o.value in DEFAULT_PROBABILITY && (!CUSTOM_DEAL_STAGES.includes(o.value) || o.isActive || !!o.label)).map((o) => o.value as DealStage);
 }
 
 /**

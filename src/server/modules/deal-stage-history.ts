@@ -24,10 +24,11 @@ import { notFound } from '../errors';
 import { teamOwners } from '../permissions';
 import { readableDeals, territoryReadScope } from './territory-rules';
 import { dateOnly } from './deals';
-import { stageProbabilities } from './picklists';
+import { reportOpenStages, stageProbabilities } from './picklists';
 import { resolvePeriod } from './reports';
 
 /** 进行中阶段（按销售流程顺序）/ open stages in pipeline order */
+/** 内置的进行中阶段（报表另加启用的自定义阶段，见 reportOpenStages）/ built-in open stages (reports add enabled custom stages; see reportOpenStages) */
 export const OPEN_STAGES = ['QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION'] as const;
 const CLOSED = new Set(['CLOSED_WON', 'CLOSED_LOST']);
 
@@ -78,6 +79,8 @@ const days = (seconds: number | null) => (seconds === null ? null : Math.round((
  */
 export async function stageDurationReport(ctx: AuthContext, query: z.infer<typeof stageDurationQuerySchema>, now = new Date()) {
   const period = resolvePeriod(query.from, query.to, now);
+  // 内置的与启用的自定义阶段（#84）/ built-in plus enabled custom stages (#84)
+  const openStages: string[] = await reportOpenStages(ctx.organizationId);
   const org = ctx.organizationId;
   // 可见范围强制的团队（自己及下属）与筛选的负责人同时生效 / the forced team (self and reports) AND the requested owner
   const team = teamOwners(ctx);
@@ -98,11 +101,11 @@ export async function stageDurationReport(ctx: AuthContext, query: z.infer<typeo
     )
     SELECT stage::text AS stage, 'done' AS kind, count(*)::int AS count, avg(extract(epoch FROM ended_at - started_at))::float8 AS avg_seconds
       FROM stays WHERE ended_at IS NOT NULL AND started_at >= ${period.start} AND started_at < ${period.endExclusive}
-        AND stage::text IN ('QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION')
+        AND stage::text = ANY(${openStages}::text[])
       GROUP BY stage
     UNION ALL
     SELECT stage::text, 'current', count(*)::int, avg(extract(epoch FROM ${now}::timestamptz - started_at))::float8
-      FROM stays WHERE ended_at IS NULL AND stage::text IN ('QUALIFICATION', 'NEEDS_ANALYSIS', 'PROPOSAL', 'NEGOTIATION')
+      FROM stays WHERE ended_at IS NULL AND stage::text = ANY(${openStages}::text[])
       GROUP BY stage
     UNION ALL
     SELECT stage::text, 'cycle', count(*)::int, avg(extract(epoch FROM started_at - first_at))::float8
@@ -116,7 +119,7 @@ export async function stageDurationReport(ctx: AuthContext, query: z.infer<typeo
   return {
     from: period.from,
     to: period.to,
-    stages: OPEN_STAGES.map((stage) => ({ stage, completed: pick(stage, 'done'), current: pick(stage, 'current') })),
+    stages: openStages.map((stage) => ({ stage, completed: pick(stage, 'done'), current: pick(stage, 'current') })),
     cycle: { won: pick('CLOSED_WON', 'cycle'), lost: pick('CLOSED_LOST', 'cycle') },
   };
 }
