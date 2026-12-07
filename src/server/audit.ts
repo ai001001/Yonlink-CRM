@@ -17,7 +17,7 @@ export interface RequestMeta {
 }
 
 /** 审计对象类型 / Audited entity types */
-export type AuditEntity = 'lead' | 'account' | 'contact' | 'deal' | 'activity' | 'note' | 'product' | 'quote' | 'order' | 'invoice' | 'report' | 'rate' | 'campaign' | 'ticket' | 'sla' | 'scoring' | 'assignment' | 'workflow' | 'approval' | 'apikey' | 'webhook' | 'validation' | 'customfield' | 'territory' | 'macro' | 'blueprint' | 'cadence' | 'portal' | 'warehouse' | 'module' | 'customrecord' | 'picklist' | 'role' | 'fieldpermission' | 'sharing' | 'security' | 'pipeline' | 'dashboard' | 'article' | 'vendor' | 'purchase' | 'pricebook' | 'webform' | 'tag' | 'view' | 'attachment' | 'target' | 'user' | 'auth' | 'ai' | 'emailtemplate' | 'layoutrule' | 'fielddependency';
+export type AuditEntity = 'lead' | 'account' | 'contact' | 'deal' | 'activity' | 'note' | 'product' | 'quote' | 'order' | 'invoice' | 'report' | 'rate' | 'campaign' | 'ticket' | 'sla' | 'scoring' | 'assignment' | 'workflow' | 'approval' | 'apikey' | 'webhook' | 'validation' | 'customfield' | 'territory' | 'macro' | 'blueprint' | 'cadence' | 'portal' | 'warehouse' | 'module' | 'customrecord' | 'picklist' | 'role' | 'fieldpermission' | 'sharing' | 'security' | 'pipeline' | 'dashboard' | 'article' | 'vendor' | 'purchase' | 'pricebook' | 'webform' | 'tag' | 'view' | 'attachment' | 'target' | 'user' | 'auth' | 'ai' | 'emailtemplate' | 'layoutrule' | 'fielddependency' | 'privacy';
 
 /** 字段策略 / Field policy */
 type Policy = 'plain' | 'mask' | 'redact';
@@ -26,13 +26,13 @@ type Policy = 'plain' | 'mask' | 'redact';
 export const AUDIT_FIELDS: Record<Exclude<AuditEntity, 'auth'>, Record<string, Policy>> = {
   lead: {
     name: 'plain', company: 'plain', title: 'plain', phone: 'mask', mobile: 'mask', email: 'mask',
-    source: 'plain', status: 'plain', description: 'redact', ownerId: 'plain', campaignId: 'plain',
+    source: 'plain', status: 'plain', description: 'redact', ownerId: 'plain', campaignId: 'plain', emailOptOut: 'plain',
   },
   account: {
     name: 'plain', industry: 'plain', phone: 'mask', website: 'plain', address: 'redact', description: 'redact', ownerId: 'plain',
     territoryId: 'plain', territoryManual: 'plain',
   },
-  contact: { name: 'plain', title: 'plain', phone: 'mask', email: 'mask', isPrimary: 'plain', accountId: 'plain' },
+  contact: { name: 'plain', title: 'plain', phone: 'mask', email: 'mask', isPrimary: 'plain', accountId: 'plain', emailOptOut: 'plain' },
   deal: {
     name: 'plain', accountId: 'plain', amount: 'plain', currency: 'plain', stage: 'plain',
     expectedCloseDate: 'plain', description: 'redact', ownerId: 'plain', campaignId: 'plain',
@@ -62,6 +62,7 @@ export const AUDIT_FIELDS: Record<Exclude<AuditEntity, 'auth'>, Record<string, P
   ai: {},
   layoutrule: {},
   fielddependency: {},
+  privacy: {},
   emailtemplate: { name: 'plain', subject: 'plain', isActive: 'plain' },
   // 管道的变更按名称与阶段记录 / pipeline changes record names and stages
   pipeline: {},

@@ -24,6 +24,8 @@ model Organization {
   aiEnabled            Boolean                 @default(false) @map("ai_enabled")
   /// 每人每日 AI 调用次数上限 / AI calls per user per day
   aiDailyLimit         Int                     @default(20) @map("ai_daily_limit")
+  /// 线索保留期限（天，#83）：未转化且不合格的线索超过期限后可匿名化；null 为不启用 / lead retention days (#83); null = off
+  leadRetentionDays    Int?                    @map("lead_retention_days")
   createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   users                User[]
@@ -274,6 +276,11 @@ model Lead {
   convertedContactId String?        @map("converted_contact_id") @db.Uuid
   convertedDealId    String?        @map("converted_deal_id") @db.Uuid
   convertedAt        DateTime?      @map("converted_at") @db.Timestamptz(6)
+  /// 退订邮件（#83）：已退订的记录不能发信 / email opt-out (#83): no email to opted-out records
+  emailOptOut        Boolean        @default(false) @map("email_opt_out")
+  emailOptOutAt      DateTime?      @map("email_opt_out_at") @db.Timestamptz(6)
+  /// 匿名化时间（#83，个人信息已清除，不可恢复）/ anonymised at (#83; personal data removed, irreversible)
+  anonymizedAt       DateTime?      @map("anonymized_at") @db.Timestamptz(6)
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization       Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -373,6 +380,11 @@ model Contact {
   phone          String?           @db.VarChar(50)
   email          String?           @db.VarChar(254)
   isPrimary      Boolean           @default(false) @map("is_primary")
+  /// 退订邮件（#83）/ email opt-out (#83)
+  emailOptOut    Boolean           @default(false) @map("email_opt_out")
+  emailOptOutAt  DateTime?         @map("email_opt_out_at") @db.Timestamptz(6)
+  /// 匿名化时间（#83）/ anonymised at (#83)
+  anonymizedAt   DateTime?         @map("anonymized_at") @db.Timestamptz(6)
   /// 联系人评分（由数据库触发器按评分规则计算）/ contact score (computed by a database trigger from the scoring rules)
   score          Int               @default(0)
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)

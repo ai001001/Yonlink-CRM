@@ -40,6 +40,9 @@ export interface Activity {
 export interface Contact {
   /** 自定义字段的值 / custom field values */
   custom?: Record<string, unknown>;
+  /** 退订邮件与匿名化（#83）/ email opt-out and anonymisation (#83) */
+  emailOptOut?: boolean;
+  anonymizedAt?: string | null;
   id: string;
   accountId: string;
   name: string;

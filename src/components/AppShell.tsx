@@ -173,6 +173,7 @@ const NAV_GROUPS: { key: string; label: string | null; icon?: React.ReactNode; i
       { key: '/duplicates', icon: <BlockOutlined />, label: t('nav.duplicates') },
       { key: '/imports', icon: <ImportOutlined />, label: t('nav.imports'), permission: 'record.create' },
       { key: '/recycle-bin', icon: <DeleteOutlined />, label: t('nav.recycleBin'), permission: 'record.delete' },
+      { key: '/privacy', icon: <EyeInvisibleOutlined />, label: t('nav.privacy'), permission: 'privacy.manage' },
       { key: '/audit-logs', icon: <AuditOutlined />, label: t('nav.audit'), permission: 'audit.read' },
     ],
   },

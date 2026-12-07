@@ -158,6 +158,10 @@ export function ContactsPanel({ accountId, editable, contacts, onChanged }: Prop
             <Form.Item name="isPrimary" valuePropName="checked">
               <Checkbox>{t('contacts.isPrimary')}</Checkbox>
             </Form.Item>
+            {/* 退订邮件（#83）/ email opt-out (#83) */}
+            <Form.Item name="emailOptOut" valuePropName="checked">
+              <Checkbox>{t('privacy.emailOptOut')}</Checkbox>
+            </Form.Item>
           </LayoutScope>
         </Form>
       </Modal>

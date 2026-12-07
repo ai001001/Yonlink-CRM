@@ -46,6 +46,8 @@ const fields = {
   status: z.enum(LeadStatus).exclude([LeadStatus.CONVERTED]).default(LeadStatus.NEW),
   description: optionalText(5000),
   ownerId: optionalUuid.optional(),
+  /** 退订邮件（#83；退订时间由数据库记录）/ email opt-out (#83; the database records the time) */
+  emailOptOut: z.boolean().optional(),
   /** 自定义字段的值 / custom field values */
   custom: customInput,
   /** 来源市场活动 / source campaign */

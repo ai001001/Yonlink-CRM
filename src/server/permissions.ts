@@ -42,11 +42,12 @@ export type Permission =
   | 'kb.manage' // 发布、归档、修改与删除知识库文章 / publish, archive, edit and delete knowledge-base articles
   | 'rate.manage' // 维护汇率（影响发票快照与本币汇总，仅管理员）/ maintain exchange rates (invoice snapshots and base totals; admins only)
   | 'data.export' // 导出 CSV（批量带走客户数据，仅管理员与经理）/ CSV export (bulk data egress; admins and managers only)
+  | 'privacy.manage' // 隐私与合规：匿名化与保留期限（不可恢复，仅管理员）/ privacy: anonymisation and retention (irreversible; admins only)
   | 'user.manage';
 
 /** 角色 → 权限 / Role → permissions */
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
-  ADMIN: ['record.read.all', 'record.create', 'record.update.all', 'record.update.own', 'record.delete', 'owner.assign', 'audit.read', 'user.manage', 'data.export', 'product.manage', 'tag.manage', 'recycle.purge', 'view.share', 'forecast.manage', 'rate.manage', 'campaign.manage', 'sla.manage', 'scoring.manage', 'assignment.manage', 'workflow.manage', 'approval.manage', 'quote.approve', 'integration.manage', 'validation.manage', 'customfield.manage', 'territory.manage', 'macro.manage', 'emailtemplate.manage', 'blueprint.manage', 'cadence.manage', 'portal.manage', 'kb.manage', 'purchase.read', 'purchase.manage'],
+  ADMIN: ['record.read.all', 'record.create', 'record.update.all', 'record.update.own', 'record.delete', 'owner.assign', 'audit.read', 'user.manage', 'data.export', 'product.manage', 'tag.manage', 'recycle.purge', 'view.share', 'forecast.manage', 'rate.manage', 'campaign.manage', 'sla.manage', 'scoring.manage', 'assignment.manage', 'workflow.manage', 'approval.manage', 'quote.approve', 'integration.manage', 'validation.manage', 'customfield.manage', 'territory.manage', 'macro.manage', 'emailtemplate.manage', 'blueprint.manage', 'cadence.manage', 'portal.manage', 'kb.manage', 'purchase.read', 'purchase.manage', 'privacy.manage'],
   MANAGER: ['record.read.all', 'record.create', 'record.update.all', 'record.update.own', 'record.delete', 'owner.assign', 'data.export', 'product.manage', 'tag.manage', 'view.share', 'forecast.manage', 'campaign.manage', 'sla.manage', 'scoring.manage', 'assignment.manage', 'workflow.manage', 'approval.manage', 'quote.approve', 'validation.manage', 'territory.manage', 'macro.manage', 'emailtemplate.manage', 'blueprint.manage', 'cadence.manage', 'portal.manage', 'kb.manage', 'purchase.read', 'purchase.manage'],
   SALES: ['record.create', 'record.update.own'],
   READONLY: ['record.read.all', 'purchase.read'],
@@ -57,7 +58,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
  * Whether the context has a permission.
  */
 /** 只属于系统管理员、不能授予自定义角色的权限（否则持有者可提升自己为管理员）/ admin-only permissions never granted to custom roles (holders could promote themselves) */
-export const ADMIN_ONLY: readonly Permission[] = ['user.manage', 'integration.manage'];
+export const ADMIN_ONLY: readonly Permission[] = ['user.manage', 'integration.manage', 'privacy.manage'];
 /** 可授予自定义角色的权限（系统管理员拥有的全部，去掉只属于管理员的）/ permissions grantable to custom roles */
 export const GRANTABLE: readonly Permission[] = ROLE_PERMISSIONS.ADMIN.filter((p) => !ADMIN_ONLY.includes(p));
 

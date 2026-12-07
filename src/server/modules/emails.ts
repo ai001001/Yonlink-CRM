@@ -160,11 +160,11 @@ async function recipientOf(ctx: AuthContext, entity: 'lead' | 'contact', id: str
   if (entity === 'lead') {
     const raw = await getLead(ctx, id);
     const r = maskRecord(ctx, 'LEAD', raw) as typeof raw & Record<string, unknown>;
-    return { hidden: !('email' in r), email: (r.email as string | null | undefined) ?? null, values: { name: r.name, company: (r.company as string | null) ?? '', account: '', title: (r.title as string | null | undefined) ?? '', owner: r.owner?.name ?? '' } };
+    return { hidden: !('email' in r), optOut: raw.emailOptOut, email: (r.email as string | null | undefined) ?? null, values: { name: r.name, company: (r.company as string | null) ?? '', account: '', title: (r.title as string | null | undefined) ?? '', owner: r.owner?.name ?? '' } };
   }
   const raw = await getContact(ctx, id);
   const r = maskRecord(ctx, 'CONTACT', raw) as typeof raw & Record<string, unknown>;
-  return { hidden: !('email' in r), email: (r.email as string | null | undefined) ?? null, values: { name: r.name, company: r.account.name, account: r.account.name, title: (r.title as string | null | undefined) ?? '', owner: r.account.owner?.name ?? '' } };
+  return { hidden: !('email' in r), optOut: raw.emailOptOut, email: (r.email as string | null | undefined) ?? null, values: { name: r.name, company: r.account.name, account: r.account.name, title: (r.title as string | null | undefined) ?? '', owner: r.account.owner?.name ?? '' } };
 }
 
 /**
@@ -178,7 +178,7 @@ export function renderMerge(text: string, values: Record<string, string>): strin
 /**
  * 从记录发送邮件（写入 Outbox，由定时任务投递）。
  * Send an email from a record (queued in the outbox; the timer job delivers it).
- * @throws ApiError 503 未配置 / not configured；403 邮箱隐藏 / email hidden；400 没有邮箱 / no email；429 超过上限 / daily cap
+ * @throws ApiError 503 未配置 / not configured；403 邮箱隐藏 / email hidden；409 已退订 / opted out；400 没有邮箱 / no email；429 超过上限 / daily cap
  */
 export async function sendEmail(ctx: AuthContext, input: z.infer<typeof emailSendSchema>) {
   requirePermission(ctx, 'record.update.own');
@@ -186,6 +186,8 @@ export async function sendEmail(ctx: AuthContext, input: z.infer<typeof emailSen
   if (!smtpConfig() || !ring) throw new ApiError(503, 'NOT_CONFIGURED', 'Email is not configured', { email: ['not_configured'] });
   const rec = await recipientOf(ctx, input.entity, input.id);
   if (rec.hidden) throw new ApiError(403, 'FORBIDDEN', 'The email field is hidden', { email: ['field_hidden'] });
+  // 已退订（#83）：不发信 / opted out (#83): no email
+  if (rec.optOut) throw new ApiError(409, 'CONFLICT', 'The recipient opted out of email', { email: ['opted_out'] });
   if (!rec.email || !z.email().safeParse(rec.email).success) throw new ApiError(400, 'VALIDATION_ERROR', 'The record has no valid email', { email: ['no_email'] });
   const sender = await prisma.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { name: true, email: true } });
   const template = input.templateId ? await prisma.emailTemplate.findFirst({ where: { id: input.templateId, organizationId: ctx.organizationId, isActive: true }, select: { id: true, name: true } }) : null;

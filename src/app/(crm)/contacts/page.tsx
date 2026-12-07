@@ -25,6 +25,7 @@ import type { ContactRow } from '@/lib/types';
 import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/components/CustomFields';
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 import { ContactPortal } from '@/components/ContactPortal';
+import { PrivacyControls } from '@/components/PrivacyControls';
 
 type Primary = 'true' | 'false';
 
@@ -68,7 +69,7 @@ export default function ContactsPage() {
   const openForm = (c: ContactRow | 'new') => {
     form.resetFields();
     if (c === 'new') form.setFieldsValue({ accountId: accountId ?? undefined, isPrimary: false });
-    else form.setFieldsValue({ name: c.name, title: c.title, phone: c.phone, email: c.email, isPrimary: c.isPrimary, custom: c.custom ?? {} });
+    else form.setFieldsValue({ name: c.name, title: c.title, phone: c.phone, email: c.email, isPrimary: c.isPrimary, emailOptOut: !!c.emailOptOut, custom: c.custom ?? {} });
     setEditing(c);
   };
 
@@ -216,6 +217,17 @@ export default function ContactsPage() {
         size={560} open={detail !== null} onClose={() => setDetail(null)}>
         {detail && (
           <div data-testid="contact-detail">
+            {/* 隐私标记与匿名化（#83）/ privacy markers and anonymisation (#83) */}
+            <div style={{ marginBottom: 12 }}>
+              <PrivacyControls
+                entity="CONTACT"
+                record={detail}
+                onDone={() => {
+                  void api<ContactRow>(`/api/contacts/${detail.id}`).then(setDetail);
+                  void reload();
+                }}
+              />
+            </div>
             {canEdit(detail) && (
               <Space style={{ marginBottom: 16 }}>
                 <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>
@@ -310,6 +322,10 @@ export default function ContactsPage() {
             <CustomFieldItems defs={customDefs} />
             <Form.Item name="isPrimary" valuePropName="checked">
               <Checkbox>{t('contacts.isPrimary')}</Checkbox>
+            </Form.Item>
+            {/* 退订邮件（#83）/ email opt-out (#83) */}
+            <Form.Item name="emailOptOut" valuePropName="checked">
+              <Checkbox>{t('privacy.emailOptOut')}</Checkbox>
             </Form.Item>
           </LayoutScope>
         </Form>

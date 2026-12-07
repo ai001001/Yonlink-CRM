@@ -6,7 +6,7 @@
 
 import { LayoutScope } from '@/components/LayoutScope';
 import { Fragment, useCallback, useState } from 'react';
-import { App, Button, Card, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import Link from 'next/link';
 import { ApartmentOutlined, PlusOutlined, StarOutlined, SwapOutlined, UploadOutlined } from '@ant-design/icons';
 import { t, tEnum, type MessageKey } from '@/i18n';
@@ -28,6 +28,7 @@ import { TagEditor, TagFilter, TagList, tagsOf } from '@/components/Tags';
 import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
+import { PrivacyControls } from '@/components/PrivacyControls';
 import { ScoreDetail, ScoreFilters, ScoreTag, ScoringRulesModal, useScoring } from '@/components/Scoring';
 import { NotesPanel } from '@/components/NotesPanel';
 import { AttachmentsPanel } from '@/components/AttachmentsPanel';
@@ -41,6 +42,9 @@ import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 interface Lead {
   /** 自定义字段的值 / custom field values */
   custom?: Record<string, unknown>;
+  /** 退订邮件与匿名化（#83）/ email opt-out and anonymisation (#83) */
+  emailOptOut?: boolean;
+  anonymizedAt?: string | null;
   id: string;
   name: string;
   company: string | null;
@@ -349,6 +353,10 @@ export default function LeadsPage() {
                 <Input.TextArea rows={3} maxLength={5000} />
               </Form.Item>
             </FieldGuard>
+            {/* 退订邮件（#83）/ email opt-out (#83) */}
+            <Form.Item name="emailOptOut" valuePropName="checked">
+              <Checkbox>{t('privacy.emailOptOut')}</Checkbox>
+            </Form.Item>
           </LayoutScope>
         </Form>
       </Modal>
@@ -385,7 +393,16 @@ export default function LeadsPage() {
       >
         {/* 单条共享（#82）：放在内容顶部，标题栏放不下时会挡住关闭按钮 / manual sharing (#82): at the top of the body; in the header it would cover the close button */}
         {detail && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+            {/* 隐私标记与匿名化（#83）/ privacy markers and anonymisation (#83) */}
+            <PrivacyControls
+              entity="LEAD"
+              record={detail}
+              onDone={() => {
+                void refreshDetail(detail.id);
+                void reload();
+              }}
+            />
             <RecordShareButton entity="LEAD" recordId={detail.id} />
           </div>
         )}
