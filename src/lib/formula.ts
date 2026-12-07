@@ -727,6 +727,8 @@ export function customFieldFormulaType(type: string): FormulaType | null {
     case 'CHECKBOX':
       return 'BOOLEAN';
     case 'FORMULA':
+    case 'LOOKUP':
+      // 公式与查找字段不可引用 / formulas and lookups cannot be referenced
       return null;
     default:
       return 'TEXT';

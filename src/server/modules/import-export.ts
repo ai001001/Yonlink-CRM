@@ -20,6 +20,7 @@ import { excelSerialToDate, readXlsx } from '../xlsx-read';
 import type { PicklistField } from '@/generated/prisma/enums';
 import { prisma } from '../db';
 import { formulaFieldTypes, formulaValue, isCustomKey } from '@/lib/formula';
+import { lookupNames, type LookupEntity } from './lookups';
 import { hiddenCustomKeys, hiddenFields, lockedCustomKeys, lockedFields, type FieldEntity } from '../field-security';
 import { ApiError } from '../errors';
 import { assertCanUpdate, can, requirePermission } from '../permissions';
@@ -145,6 +146,12 @@ async function finish(
     const hiddenStd = new Set(hiddenFields(ctx, custom.entity));
     const hidden = (name: string) => (isCustomKey(name) ? hiddenKeys.has(name) : hiddenStd.has(name));
     const today = new Date().toISOString().slice(0, 10);
+    // 查找字段（#85）导出为可见记录的名称 / lookups (#85) export the names of visible records
+    const lookupName: Record<string, Record<string, string>> = {};
+    for (const d of defs.filter((x) => x.type === 'LOOKUP')) {
+      const ids = custom.records.map((r) => ((r.custom ?? {}) as Record<string, unknown>)[d.key]).filter((v): v is string => typeof v === 'string');
+      lookupName[d.key] = await lookupNames(ctx, d.lookupEntity as LookupEntity, [...new Set(ids)]);
+    }
     header = [...header, ...defs.map((d) => d.label)];
     rows = rows.map((r, i) => {
       const rec = (custom.records[i] ?? { custom: {} }) as Record<string, unknown>;
@@ -152,7 +159,7 @@ async function finish(
       return [
         ...r,
         ...defs.map((d) => {
-          const x = d.type === 'FORMULA' ? formulaValue(d, rec, fieldTypes, { today, hidden }) : v[d.key];
+          const x = d.type === 'FORMULA' ? formulaValue(d, rec, fieldTypes, { today, hidden }) : d.type === 'LOOKUP' ? (typeof v[d.key] === 'string' ? (lookupName[d.key]?.[v[d.key] as string] ?? null) : null) : v[d.key];
           return typeof x === 'boolean' ? translate(locale, x ? 'common.yes' : 'common.no') : (x ?? null);
         }),
       ];
@@ -704,7 +711,7 @@ export async function analyzeImport(ctx: AuthContext, entity: ImportEntity, inpu
   if (!table.length) throw new ApiError(400, 'VALIDATION_ERROR', 'No data rows', { csv: ['no_rows'] });
   const header = table[0]!.map((h) => h.trim());
   const defs = COLUMNS[entity];
-  const customDefs = (await fieldsOf(ctx.organizationId, FIELD_ENTITY[entity])).filter((d) => d.isActive && d.type !== 'FORMULA');
+  const customDefs = (await fieldsOf(ctx.organizationId, FIELD_ENTITY[entity])).filter((d) => d.isActive && d.type !== 'FORMULA' && d.type !== 'LOOKUP');
   const locale = input.lang ?? DEFAULT_LOCALE;
   return {
     headers: header,
@@ -739,7 +746,7 @@ export async function importCsv(ctx: AuthContext, entity: BaseImportEntity, inpu
   const defs = COLUMNS[entity];
   const fieldEntity = FIELD_ENTITY[entity];
   // 公式字段不能导入 / formula fields cannot be imported
-  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive && d.type !== 'FORMULA');
+  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive && d.type !== 'FORMULA' && d.type !== 'LOOKUP');
   const lockedKeys = lockedCustomKeys(ctx, fieldEntity);
   const { indexOf, customCols, unknownColumns } = mapColumns(header, defs, customDefs, input.mapping);
   const missing = defs.filter((d) => d.required && indexOf[d.field] === undefined);

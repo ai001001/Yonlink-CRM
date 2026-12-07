@@ -42,6 +42,7 @@ interface FormValues {
   formulaExpression?: string;
   formulaResultType?: 'NUMBER' | 'TEXT' | 'DATE' | 'BOOLEAN';
   formulaDecimals?: number;
+  lookupEntity?: 'LEAD' | 'ACCOUNT' | 'CONTACT' | 'DEAL';
 }
 
 interface Props {
@@ -68,7 +69,8 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
   const [form] = Form.useForm<FormValues>();
   const type = Form.useWatch('type', form);
   const resultType = Form.useWatch('formulaResultType', form);
-  const types = formulaEntity ? [...TYPES, 'FORMULA' as const] : TYPES;
+  // 公式（#81）与查找（#85）只用于四个标准对象 / formulas (#81) and lookups (#85) only for the four standard entities
+  const types = formulaEntity ? [...TYPES, 'FORMULA' as const, 'LOOKUP' as const] : TYPES;
   // 可插入公式的字段：标准字段与启用的非公式自定义字段 / insertable fields: standard ones and active non-formula custom fields
   const insertable = formulaEntity
     ? [
@@ -92,7 +94,7 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
       form.resetFields();
       form.setFieldsValue(
         f === 'new'
-          ? { label: '', type: 'TEXT', options: [], required: false, isActive: true, formulaExpression: '', formulaResultType: 'NUMBER', formulaDecimals: 2 }
+          ? { label: '', type: 'TEXT', options: [], required: false, isActive: true, formulaExpression: '', formulaResultType: 'NUMBER', formulaDecimals: 2, lookupEntity: 'ACCOUNT' }
           : {
               label: f.label,
               type: f.type,
@@ -102,6 +104,7 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
               formulaExpression: f.formulaExpression ?? '',
               formulaResultType: f.formulaResultType ?? 'NUMBER',
               formulaDecimals: f.formulaDecimals ?? 2,
+              lookupEntity: f.lookupEntity ?? undefined,
             },
       );
       setEditing(f);
@@ -138,7 +141,7 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
     const required = v.type === 'CHECKBOX' || formula ? false : !!v.required;
     const ok = await run(() =>
       editing === 'new'
-        ? api(createUrl, { method: 'POST', body: { ...createExtra, label: v.label, type: v.type, options, required, ...formulaBody } })
+        ? api(createUrl, { method: 'POST', body: { ...createExtra, label: v.label, type: v.type, options, required, ...formulaBody, ...(v.type === 'LOOKUP' ? { lookupEntity: v.lookupEntity } : {}) } })
         : api(itemUrl((editing as FieldDef).id), {
             method: 'PATCH',
             body: { label: v.label, ...(formula ? {} : { required }), isActive: v.isActive, ...(v.type === 'PICKLIST' ? { options } : {}), ...formulaBody },
@@ -172,7 +175,9 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
           {
             title: t('customFields.options'),
             render: (_, r) =>
-              r.type === 'FORMULA' ? (
+              r.type === 'LOOKUP' && r.lookupEntity ? (
+                t('lookup.linksTo', { entity: t(`customFields.entity.${r.lookupEntity}`) })
+              ) : r.type === 'FORMULA' ? (
                 <Typography.Text code data-testid="formula-expression">
                   {readable(r.formulaExpression ?? '')}
                 </Typography.Text>
@@ -212,6 +217,15 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
           <Form.Item name="type" label={t('customFields.type')}>
             <Select disabled={editing !== 'new'} options={types.map((x) => ({ value: x, label: t(`customFields.type.${x}`) }))} />
           </Form.Item>
+          {type === 'LOOKUP' && (
+            <Form.Item name="lookupEntity" label={t('lookup.entity')} extra={editing === 'new' ? t('lookup.entityHint') : undefined}>
+              <Select
+                disabled={editing !== 'new'}
+                aria-label={t('lookup.entity')}
+                options={(['LEAD', 'ACCOUNT', 'CONTACT', 'DEAL'] as const).map((e) => ({ value: e, label: t(`customFields.entity.${e}`) }))}
+              />
+            </Form.Item>
+          )}
           {type === 'FORMULA' && (
             <>
               <Space align="start" wrap>

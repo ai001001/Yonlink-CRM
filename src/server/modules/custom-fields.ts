@@ -9,6 +9,8 @@
  * - 维护需 customfield.manage（管理员）并写审计；所有用户可读取定义。记录审计中文本类的值脱敏。
  * - 公式字段（#81）：只读，不保存值，按表达式由 src/lib/formula.ts 计算（详情与导出）；保存时检查语法、引用与结果类型；
  *   不能引用其他公式字段；不能必填、没有选项；被公式引用的字段不能删除；自定义模块不支持公式字段。
+ * - 查找字段（#85）：关联一条线索、客户、联系人或商机（对象创建后不可改），值为记录 ID；写入时检查记录属于本组织且
+ *   当前用户可见（系统写入只检查组织）；显示时按可见范围解析名称（lookups.ts）；自定义模块不支持查找字段。
  * Custom fields (cf. Zoho Custom Fields): admins add fields to leads, accounts, contacts and deals; values live in the
  * record's custom column. Types: text (≤255), text area (≤5000), number (≤16 integer and 4 decimal digits, kept as a
  * string), date, picklist (1–50 options), checkbox, URL (http/https) and email; at most 30 fields per entity; keys are
@@ -21,6 +23,9 @@
  * Formula fields (#81) are read-only, store no values and are computed from their expression by src/lib/formula.ts
  * (details and exports); saving checks syntax, references and the result type; they cannot reference other formula
  * fields, be required or have options; fields used by a formula cannot be deleted; custom modules have no formulas.
+ * Lookup fields (#85) link one lead, account, contact or deal (the entity is fixed after creation) and store its id;
+ * writes check the record belongs to the organization and is visible to the user (system writes check the
+ * organization only); display resolves names within visibility (lookups.ts); custom modules have no lookups.
  */
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -34,6 +39,7 @@ import { assertCustomWrites, CUSTOM_PREFIX, lockedCustomKeys } from '../field-se
 import { requirePermission } from '../permissions';
 import { requiredText } from '../validation';
 import { compileFormula, FORMULA_MAX_LENGTH, formulaFieldTypes, FormulaError, type FormulaType } from '@/lib/formula';
+import { LOOKUP_ENTITIES, lookupNames, type LookupEntity } from './lookups';
 
 /** 每个对象最多字段数 / max fields per entity */
 export const MAX_CUSTOM_FIELDS = 30;
@@ -93,9 +99,14 @@ export const customFieldCreateSchema = z
     formulaExpression: formulaExpression.optional(),
     formulaResultType: formulaResultType.optional(),
     formulaDecimals: formulaDecimals.optional(),
+    /** 查找字段关联的对象（仅 LOOKUP）/ linked entity (LOOKUP only) */
+    lookupEntity: z.enum(LOOKUP_ENTITIES).optional(),
   })
   .superRefine(checkFieldDef)
-  .superRefine(checkFormulaParts);
+  .superRefine(checkFormulaParts)
+  .superRefine((v, ctx) => {
+    if ((v.type === CustomFieldType.LOOKUP) !== (v.lookupEntity !== undefined)) ctx.addIssue({ code: 'custom', path: ['lookupEntity'], message: v.type === CustomFieldType.LOOKUP ? 'required' : 'not_allowed' });
+  });
 /** 修改字段（类型与对象不可改；自定义模块字段共用）/ update a field (type and entity are fixed; shared with module fields) */
 export const customFieldUpdateSchema = z.strictObject({ label: requiredText(50), options: fieldOptions, required: z.boolean(), isActive: z.boolean() }).partial();
 /** 修改公式字段（另可改表达式、结果类型与小数位数）/ update a formula field (expression, result type and decimals too) */
@@ -116,6 +127,7 @@ const select = {
   formulaExpression: true,
   formulaResultType: true,
   formulaDecimals: true,
+  lookupEntity: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.CustomFieldSelect;
@@ -314,6 +326,11 @@ export function normalize(field: Pick<Field, 'type' | 'options'>, raw: unknown):
     case CustomFieldType.FORMULA:
       // 公式字段的值由表达式计算，不能填写 / formula values are computed and cannot be written
       throw 'read_only';
+    case CustomFieldType.LOOKUP: {
+      // 记录 ID；是否存在与可见在 resolveCustom 中检查 / a record id; existence and visibility are checked in resolveCustom
+      if (typeof raw !== 'string' || !z.uuid().safeParse(raw.trim()).success) throw 'invalid';
+      return raw.trim().toLowerCase();
+    }
   }
 }
 
@@ -342,7 +359,28 @@ export async function resolveCustom(organizationId: string, entity: CustomEntity
     const cur = current && typeof current === 'object' && !Array.isArray(current) ? (current as Record<string, unknown>) : {};
     assertCustomWrites(ctx, entity, normalized, cur);
   }
-  return mergeCustom(defs, input, current, ctx ? lockedCustomKeys(ctx, entity) : undefined);
+  const merged = mergeCustom(defs, input, current, ctx ? lockedCustomKeys(ctx, entity) : undefined);
+  await assertLookups(organizationId, defs, input, current, merged.values, ctx);
+  return merged;
+}
+
+/**
+ * 查找字段：新填或改变的值须为本组织中当前用户可见的记录（没有身份时只检查组织）；未改变的旧值不再检查。
+ * Lookups: new or changed values must be records of the organization visible to the user (organization only without an
+ * identity); unchanged old values are not re-checked.
+ * @throws ApiError 400 custom.键 lookup_not_found / custom.<key> lookup_not_found
+ */
+async function assertLookups(organizationId: string, defs: Field[], input: Record<string, unknown> | undefined, current: Prisma.JsonValue | null, values: Record<string, unknown>, ctx?: AuthContext) {
+  const cur = current && typeof current === 'object' && !Array.isArray(current) ? (current as Record<string, unknown>) : {};
+  const errors: Record<string, string[]> = {};
+  for (const d of defs) {
+    if (d.type !== CustomFieldType.LOOKUP || !input || !(d.key in input)) continue;
+    const v = values[d.key];
+    if (typeof v !== 'string' || v === cur[d.key]) continue;
+    const found = await lookupNames(ctx ?? { organizationId }, d.lookupEntity as LookupEntity, [v]);
+    if (!found[v]) errors[`custom.${d.key}`] = ['lookup_not_found'];
+  }
+  if (Object.keys(errors).length) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid lookup', errors);
 }
 
 /**

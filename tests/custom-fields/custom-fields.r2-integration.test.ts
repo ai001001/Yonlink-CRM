@@ -4,7 +4,7 @@
  * Custom fields round 2: integration tests.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEMO_CUSTOM_FIELDS, DEMO_FORMULA_FIELDS, DEMO_ORG_NAME } from '../../prisma/demo-data';
+import { DEMO_CUSTOM_FIELDS, DEMO_FORMULA_FIELDS, DEMO_LOOKUP_FIELD, DEMO_ORG_NAME } from '../../prisma/demo-data';
 import { seedDemo } from '../../prisma/seed-demo';
 import * as accounts from '@/app/api/accounts/route';
 import * as fieldItem from '@/app/api/custom-fields/[id]/route';
@@ -77,7 +77,9 @@ describe('custom fields R2', () => {
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
     const defs = await prisma.customField.findMany({ where: { organizationId: org.id }, orderBy: { position: 'asc' } });
     // 公式字段（#81）排在后面，不保存值 / formula fields (#81) come last and store no values
-    const stored = defs.filter((d) => d.type !== 'FORMULA');
+    // 查找字段（#85）的值是记录 ID，另由查找字段测试核对 / lookup values (#85) are ids, checked by the lookup tests
+    const stored = defs.filter((d) => d.type !== 'FORMULA' && d.type !== 'LOOKUP');
+    expect(defs.filter((d) => d.type === 'LOOKUP').map((d) => [d.entity, d.label, d.lookupEntity])).toEqual([[DEMO_LOOKUP_FIELD.entity, DEMO_LOOKUP_FIELD.label, DEMO_LOOKUP_FIELD.lookupEntity]]);
     expect(stored.map((d) => [d.entity, d.label, d.type])).toEqual(DEMO_CUSTOM_FIELDS.map((d) => [d.entity, d.label, d.type]));
     expect(defs.filter((d) => d.type === 'FORMULA').map((d) => [d.entity, d.label, d.formulaResultType])).toEqual(DEMO_FORMULA_FIELDS.map((d) => [d.entity, d.label, d.resultType]));
     for (const d of stored) {

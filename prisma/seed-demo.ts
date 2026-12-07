@@ -22,7 +22,7 @@ import { INDUSTRIES, LEAD_SOURCES } from '../src/server/modules/dictionaries';
 import { compileFormula, formulaFieldTypes } from '../src/lib/formula';
 import { DealStage } from '../src/generated/prisma/enums';
 import { DEFAULT_PROBABILITY } from '../src/server/modules/picklists';
-import { buildDemoData, dealCreatedDaysAgo, demoStagePath, demoAttachments, demoDuplicates, DEMO_CAMPAIGNS, demoCampaignFor, demoContactRoles, demoDealCompetitors, demoTickets, DEMO_TICKET_COMMENTS, DEMO_SLA_HOURS, DEMO_KB_ARTICLES, DEMO_PRICE_BOOKS, DEMO_PURCHASE_ORDERS, DEMO_SCORING, DEMO_ACCOUNT_SCORING, DEMO_CONTACT_SCORING, DEMO_DEAL_SCORING, DEMO_ASSIGNMENT_RULES, DEMO_WEB_FORMS, DEMO_WORKFLOWS, DEMO_APPROVAL, DEMO_WEBHOOK, DEMO_VALIDATION_RULES, DEMO_CUSTOM_FIELDS, DEMO_FORMULA_FIELDS, DEMO_TERRITORIES, DEMO_MODULES, DEMO_MODULE_REPORT, DEMO_MODULE_WORKFLOW, DEMO_PICKLISTS, DEMO_REPORTS, DEMO_ROLES, DEMO_FIELD_PERMISSIONS, DEMO_REPORTS_TO, DEMO_SHARING, DEMO_RECORD_SHARE, DEMO_PIPELINES, DEMO_CUSTOM_STAGE, inDemoRenewal, DEMO_DASHBOARD, DEMO_MACROS, DEMO_BLUEPRINT, DEMO_CADENCES, DEMO_CADENCE_ENROLL, DEMO_PORTAL, DEMO_TRANSFERS, DEMO_WAREHOUSES, DEMO_VENDORS, DEMO_RATES, demoRateOn, demoInvoices, demoNotifications, demoOrders, DEMO_ORG_NAME, DEMO_TAGS, DEMO_TARGET_MONTHS, DEMO_TARGETS, demoTagAssignments, demoTagId, demoTargetAmount, DEMO_USERS, LEGACY_DEMO_ORG_NAMES, type OwnerKey } from './demo-data';
+import { buildDemoData, dealCreatedDaysAgo, demoStagePath, demoAttachments, demoDuplicates, DEMO_CAMPAIGNS, demoCampaignFor, demoContactRoles, demoDealCompetitors, demoTickets, DEMO_TICKET_COMMENTS, DEMO_SLA_HOURS, DEMO_KB_ARTICLES, DEMO_PRICE_BOOKS, DEMO_PURCHASE_ORDERS, DEMO_SCORING, DEMO_ACCOUNT_SCORING, DEMO_CONTACT_SCORING, DEMO_DEAL_SCORING, DEMO_ASSIGNMENT_RULES, DEMO_WEB_FORMS, DEMO_WORKFLOWS, DEMO_APPROVAL, DEMO_WEBHOOK, DEMO_VALIDATION_RULES, DEMO_CUSTOM_FIELDS, DEMO_FORMULA_FIELDS, DEMO_LOOKUP_FIELD, DEMO_TERRITORIES, DEMO_MODULES, DEMO_MODULE_REPORT, DEMO_MODULE_WORKFLOW, DEMO_PICKLISTS, DEMO_REPORTS, DEMO_ROLES, DEMO_FIELD_PERMISSIONS, DEMO_REPORTS_TO, DEMO_SHARING, DEMO_RECORD_SHARE, DEMO_PIPELINES, DEMO_CUSTOM_STAGE, inDemoRenewal, DEMO_DASHBOARD, DEMO_MACROS, DEMO_BLUEPRINT, DEMO_CADENCES, DEMO_CADENCE_ENROLL, DEMO_PORTAL, DEMO_TRANSFERS, DEMO_WAREHOUSES, DEMO_VENDORS, DEMO_RATES, demoRateOn, demoInvoices, demoNotifications, demoOrders, DEMO_ORG_NAME, DEMO_TAGS, DEMO_TARGET_MONTHS, DEMO_TARGETS, demoTagAssignments, demoTagId, demoTargetAmount, DEMO_USERS, LEGACY_DEMO_ORG_NAMES, type OwnerKey } from './demo-data';
 
 export { DEMO_ORG_NAME };
 
@@ -893,6 +893,20 @@ export async function seedDemo(options: { reset?: boolean } = {}): Promise<void>
         }
       }
 
+      // 查找字段（#85）：商机关联所属客户的第一个联系人 / lookup field (#85): each deal links its account's first contact
+      {
+        const key = `cf_${createHash('sha256').update(`${o}:${DEMO_LOOKUP_FIELD.label}`).digest('hex').slice(0, 8)}`;
+        await tx.customField.create({
+          data: { organizationId: o, entity: DEMO_LOOKUP_FIELD.entity, key, label: DEMO_LOOKUP_FIELD.label, type: 'LOOKUP', lookupEntity: DEMO_LOOKUP_FIELD.lookupEntity, position: DEMO_CUSTOM_FIELDS.length + DEMO_FORMULA_FIELDS.length },
+        });
+        const firstContact = new Map<string, string>();
+        for (const c of await tx.contact.findMany({ where: { organizationId: o }, select: { id: true, accountId: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })) if (!firstContact.has(c.accountId)) firstContact.set(c.accountId, c.id);
+        for (const d of await tx.deal.findMany({ where: { organizationId: o }, select: { id: true, accountId: true, custom: true } })) {
+          const contactId = firstContact.get(d.accountId);
+          if (contactId) await tx.deal.update({ where: { id: d.id }, data: { custom: { ...(d.custom as Record<string, unknown>), [key]: contactId } as Prisma.InputJsonValue } });
+        }
+      }
+
       // 退订邮件（#83）：第一条“不合格”线索与第一个联系人 / email opt-out (#83): the first unqualified lead and the first contact
       const optOutLead = await tx.lead.findFirst({ where: { organizationId: o, status: 'UNQUALIFIED' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } });
       if (optOutLead) await tx.lead.update({ where: { id: optOutLead.id }, data: { emailOptOut: true } });
@@ -1188,7 +1202,7 @@ export async function seedDemo(options: { reset?: boolean } = {}): Promise<void>
 
   console.log(
     `演示数据已${options.reset ? '重建' : '创建'}：${data.accounts.length + 1} 客户（含 1 条重复）、${data.accounts.reduce((n, a) => n + a.contacts.length, 0) + 2} 联系人、` +
-      `${data.leads.length + 2} 线索（含 2 条重复）、${data.deals.length} 商机、${data.activities.length} 跟进、${data.notes.length} 备注、${data.products.length} 产品、${data.items.length} 产品明细、${data.quotes.length} 报价单、${demoOrders(data).length} 销售订单、${demoInvoices(data).length} 发票、${DEMO_RATES.length} 条汇率、${DEMO_CAMPAIGNS.length} 个市场活动、${demoDealCompetitors(data).length} 个竞争对手、${demoContactRoles(data).length} 个联系人角色、${demoTickets(data).length} 个服务工单（${Object.values(DEMO_TICKET_COMMENTS).flat().length} 条处理记录）、${DEMO_KB_ARTICLES.length} 篇知识库文章、${DEMO_VENDORS.length} 个供应商、${DEMO_PURCHASE_ORDERS.length} 张采购单、${DEMO_PRICE_BOOKS.length} 张价格表、${DEMO_WEB_FORMS.length} 个网页表单、${DEMO_ASSIGNMENT_RULES.length} 条分配规则、${DEMO_WORKFLOWS.length + 1} 条工作流规则（含 1 条自定义模块规则）、${DEMO_TERRITORIES.length} 个区域、${DEMO_MACROS.length} 个宏、1 个流程蓝图（停用）、${DEMO_CADENCES.length} 个销售节奏、客户门户（已启用）、${DEMO_WAREHOUSES.length} 个仓库、${DEMO_PICKLISTS.length} 个自定义下拉选项、${DEMO_FORMULA_FIELDS.length} 个公式字段、${DEMO_REPORTS.length + 1} 个自定义报表（含 1 个自定义模块报表）、${DEMO_ROLES.length} 个自定义角色、${DEMO_FIELD_PERMISSIONS.length} 条字段权限、${DEMO_PIPELINES.length + 1} 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、${DEMO_MODULES.length} 个自定义模块（${DEMO_MODULES.reduce((n, m) => n + m.records.length, 0)} 条记录）、${DEMO_SCORING.rules.length + DEMO_ACCOUNT_SCORING.rules.length + DEMO_CONTACT_SCORING.rules.length + DEMO_DEAL_SCORING.rules.length} 条评分规则、${DEMO_TAGS.length} 标签、${files.length} 附件、${DEMO_TARGETS.length * DEMO_TARGET_MONTHS.length} 条销售目标、${demoNotifications(data).length} 条通知 / demo data ready`,
+      `${data.leads.length + 2} 线索（含 2 条重复）、${data.deals.length} 商机、${data.activities.length} 跟进、${data.notes.length} 备注、${data.products.length} 产品、${data.items.length} 产品明细、${data.quotes.length} 报价单、${demoOrders(data).length} 销售订单、${demoInvoices(data).length} 发票、${DEMO_RATES.length} 条汇率、${DEMO_CAMPAIGNS.length} 个市场活动、${demoDealCompetitors(data).length} 个竞争对手、${demoContactRoles(data).length} 个联系人角色、${demoTickets(data).length} 个服务工单（${Object.values(DEMO_TICKET_COMMENTS).flat().length} 条处理记录）、${DEMO_KB_ARTICLES.length} 篇知识库文章、${DEMO_VENDORS.length} 个供应商、${DEMO_PURCHASE_ORDERS.length} 张采购单、${DEMO_PRICE_BOOKS.length} 张价格表、${DEMO_WEB_FORMS.length} 个网页表单、${DEMO_ASSIGNMENT_RULES.length} 条分配规则、${DEMO_WORKFLOWS.length + 1} 条工作流规则（含 1 条自定义模块规则）、${DEMO_TERRITORIES.length} 个区域、${DEMO_MACROS.length} 个宏、1 个流程蓝图（停用）、${DEMO_CADENCES.length} 个销售节奏、客户门户（已启用）、${DEMO_WAREHOUSES.length} 个仓库、${DEMO_PICKLISTS.length} 个自定义下拉选项、${DEMO_FORMULA_FIELDS.length} 个公式字段、1 个查找字段、${DEMO_REPORTS.length + 1} 个自定义报表（含 1 个自定义模块报表）、${DEMO_ROLES.length} 个自定义角色、${DEMO_FIELD_PERMISSIONS.length} 条字段权限、${DEMO_PIPELINES.length + 1} 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、${DEMO_MODULES.length} 个自定义模块（${DEMO_MODULES.reduce((n, m) => n + m.records.length, 0)} 条记录）、${DEMO_SCORING.rules.length + DEMO_ACCOUNT_SCORING.rules.length + DEMO_CONTACT_SCORING.rules.length + DEMO_DEAL_SCORING.rules.length} 条评分规则、${DEMO_TAGS.length} 标签、${files.length} 附件、${DEMO_TARGETS.length * DEMO_TARGET_MONTHS.length} 条销售目标、${demoNotifications(data).length} 条通知 / demo data ready`,
   );
 }
 

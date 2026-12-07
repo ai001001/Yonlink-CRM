@@ -15,6 +15,7 @@ import { api } from '@/lib/api';
 import { fieldHidden, fieldReadOnly } from '@/lib/field-access';
 import { LayoutContext } from '@/lib/layout-rules';
 import { formulaFieldTypes, formulaValue } from '@/lib/formula';
+import { LookupInput, LookupName, type LookupEntity } from './Lookup';
 
 /** 对象 / entity */
 export type CustomEntity = 'LEAD' | 'ACCOUNT' | 'CONTACT' | 'DEAL';
@@ -24,7 +25,7 @@ export interface CustomFieldDef {
   entity: CustomEntity;
   key: string;
   label: string;
-  type: 'TEXT' | 'TEXTAREA' | 'NUMBER' | 'DATE' | 'PICKLIST' | 'CHECKBOX' | 'URL' | 'EMAIL' | 'FORMULA';
+  type: 'TEXT' | 'TEXTAREA' | 'NUMBER' | 'DATE' | 'PICKLIST' | 'CHECKBOX' | 'URL' | 'EMAIL' | 'FORMULA' | 'LOOKUP';
   options: string[];
   required: boolean;
   isActive: boolean;
@@ -32,6 +33,8 @@ export interface CustomFieldDef {
   formulaExpression?: string | null;
   formulaResultType?: 'NUMBER' | 'TEXT' | 'DATE' | 'BOOLEAN' | null;
   formulaDecimals?: number | null;
+  /** 查找字段关联的对象（仅 LOOKUP，#85）/ linked entity (LOOKUP only, #85) */
+  lookupEntity?: LookupEntity | null;
   /** 当前用户只读（字段权限）/ read-only for the current user (field permissions) */
   readOnly?: boolean;
 }
@@ -101,6 +104,12 @@ export function CustomFieldItems({ defs }: { defs: CustomFieldDef[] }) {
                 <Select allowClear options={(layout?.options.get(`custom.${d.key}`) ?? d.options).filter((o) => d.options.includes(o)).map((o) => ({ value: o, label: o }))} disabled={disabled} />
               </Form.Item>
             );
+          case 'LOOKUP':
+            return (
+              <Form.Item key={d.key} name={name} label={d.label} rules={rules}>
+                <LookupInput entity={d.lookupEntity ?? 'ACCOUNT'} disabled={disabled} label={d.label} />
+              </Form.Item>
+            );
           case 'CHECKBOX':
             return (
               <Form.Item key={d.key} name={name} label={d.label} valuePropName="checked">
@@ -157,6 +166,7 @@ export function customValue(d: CustomFieldDef, record: { custom?: unknown } | nu
 function show(d: CustomFieldDef, v: unknown): React.ReactNode {
   if (v === undefined || v === null || v === '') return '—';
   if (d.type === 'CHECKBOX' || typeof v === 'boolean') return v ? t('common.yes') : t('common.no');
+  if (d.type === 'LOOKUP') return <LookupName entity={d.lookupEntity ?? 'ACCOUNT'} id={String(v)} />;
   if (d.type === 'URL')
     return (
       <a href={String(v)} target="_blank" rel="noopener noreferrer">

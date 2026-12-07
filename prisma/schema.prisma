@@ -2252,6 +2252,8 @@ enum CustomFieldType {
   EMAIL
   /// 公式（只读，按表达式计算；仅线索、客户、联系人、商机）/ formula (read-only, computed; leads, accounts, contacts and deals only)
   FORMULA
+  /// 查找（#85）：关联本组织的一条线索、客户、联系人或商机，值为记录 ID / lookup (#85): links one lead, account, contact or deal; the value is its id
+  LOOKUP
 
   @@map("custom_field_type")
 }
@@ -2279,6 +2281,8 @@ model CustomField {
   formulaResultType String?      @map("formula_result_type") @db.VarChar(10)
   /// 数字结果的小数位数 0–4（仅数字结果）/ decimals of a number result, 0–4 (number results only)
   formulaDecimals   Int?         @map("formula_decimals") @db.SmallInt
+  /// 查找字段关联的对象：LEAD、ACCOUNT、CONTACT、DEAL（仅 LOOKUP，创建后不可改）/ linked entity of a lookup (LOOKUP only, fixed after creation)
+  lookupEntity      String?      @map("lookup_entity") @db.VarChar(10)
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)

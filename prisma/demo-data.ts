@@ -1482,6 +1482,12 @@ export const DEMO_CUSTOM_FIELDS: { entity: 'LEAD' | 'ACCOUNT' | 'CONTACT' | 'DEA
 ];
 
 /**
+ * 演示查找字段（#85，演示数据）：商机的“技术对接人”关联联系人，取所属客户的第一个联系人。
+ * Demo lookup field (#85, demo data): a deal's "technical contact" links a contact, the account's first contact.
+ */
+export const DEMO_LOOKUP_FIELD = { entity: 'DEAL', label: '【演示】技术对接人', lookupEntity: 'CONTACT' } as const;
+
+/**
  * 演示公式字段（#81，演示数据）：表达式中的自定义字段用 keyOf(名称) 取得键。
  * Demo formula fields (#81, demo data): custom fields in expressions are looked up with keyOf(label).
  */

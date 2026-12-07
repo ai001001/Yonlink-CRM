@@ -51,7 +51,7 @@ export const moduleFieldCreateSchema = z
   .strictObject({
     label: requiredText(50),
     // 自定义模块不支持公式字段（#81）/ custom modules have no formula fields (#81)
-    type: z.enum(CustomFieldType).refine((v) => v !== CustomFieldType.FORMULA, 'not_allowed'),
+    type: z.enum(CustomFieldType).refine((v) => v !== CustomFieldType.FORMULA && v !== CustomFieldType.LOOKUP, 'not_allowed'),
     options: fieldOptions.default([]),
     required: z.boolean().default(false),
   })

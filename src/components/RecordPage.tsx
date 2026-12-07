@@ -17,6 +17,7 @@ import { RecordShareButton } from './RecordShareButton';
 import { AuditChanges, actionLabel, type AuditLogEntry } from '@/components/AuditChanges';
 import { usePermissions } from '@/components/AuthProvider';
 import { computeFormula, useCustomFields, type CustomEntity, type CustomFieldDef } from '@/components/CustomFields';
+import { LookupName } from '@/components/Lookup';
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, qs } from '@/lib/api';
 import { fieldHidden, fieldReadOnly } from '@/lib/field-access';
@@ -318,6 +319,21 @@ export function RecordPage<R extends BaseRecord>({
             {customDefs.filter((d) => !layout.hidden.has(`custom.${d.key}`)).map((d) => {
               // 公式字段（#81）按记录计算，只读 / formula fields (#81) are computed from the record and read-only
               const formula = d.type === 'FORMULA';
+              // 查找字段（#85）显示为链接，在编辑表单中修改 / lookups (#85) show as links and are edited in the form
+              if (d.type === 'LOOKUP') {
+                const id = record.custom?.[d.key];
+                return (
+                  <InlineField
+                    key={`${d.key}-${tag}`}
+                    label={d.label}
+                    display={typeof id === 'string' ? <LookupName entity={d.lookupEntity ?? 'ACCOUNT'} id={id} /> : null}
+                    editor="text"
+                    initial={null}
+                    canEdit={false}
+                    onSave={async () => false}
+                  />
+                );
+              }
               const raw = formula ? computeFormula(d, record, customDefs) : record.custom?.[d.key];
               const display =
                 raw === undefined || raw === null || raw === ''

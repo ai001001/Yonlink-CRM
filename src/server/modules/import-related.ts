@@ -78,7 +78,7 @@ export async function importRelated(ctx: AuthContext, entity: RelatedImportEntit
   const defs = COLUMNS[entity];
   const fieldEntity = FIELD_ENTITY[entity];
   // 公式字段不能导入 / formula fields cannot be imported
-  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive && d.type !== 'FORMULA');
+  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive && d.type !== 'FORMULA' && d.type !== 'LOOKUP');
   const lockedKeys = lockedCustomKeys(ctx, fieldEntity);
   const locked = lockedFields(ctx, fieldEntity);
   const { indexOf, customCols, unknownColumns } = mapColumns(header, defs, customDefs, input.mapping);

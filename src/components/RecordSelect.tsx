@@ -1,6 +1,6 @@
 /**
- * 远程搜索选择器（客户/线索/商机），只显示本组织数据（服务端过滤）。
- * Remote-search select for accounts / leads / deals (server filters by organization).
+ * 远程搜索选择器（客户/线索/商机/联系人），只显示本组织数据（服务端过滤）。
+ * Remote-search select for accounts / leads / deals / contacts (server filters by organization).
  */
 'use client';
 
@@ -11,7 +11,7 @@ import type { Ref } from '@/lib/types';
 
 interface Props {
   /** 资源路径，如 /api/accounts / resource path */
-  resource: '/api/accounts' | '/api/leads' | '/api/deals';
+  resource: '/api/accounts' | '/api/leads' | '/api/deals' | '/api/contacts';
   value?: string | null;
   onChange?: (value: string | null) => void;
   /** 当前值的显示名（编辑时）/ label for the current value when editing */
