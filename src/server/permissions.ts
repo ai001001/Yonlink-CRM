@@ -97,31 +97,55 @@ export function teamOwners(ctx: AuthContext): string[] | null {
   return can(ctx, 'record.read.all') ? null : (ctx.access?.owners ?? [ctx.userId]);
 }
 
+/** 访问条件（任一满足即可见）/ an access condition (any one makes a record visible) */
+export type AccessCondition = { ownerId: OwnerFilter } | { id: { in: string[] } };
+
 /**
- * 可见范围条件：组织隔离 +（无全量查看权限时）只看自己及下属负责的记录；指定对象（线索、客户、商机）时
- * 另含共享给自己的记录。用于按负责人控制可见的对象。
- * Visibility filter: organization scope plus, without read-all, records owned by the user or their reports; with an
- * entity (lead, account, deal) records shared with the user are included too. Used for owner-scoped entities.
+ * 访问条件（不含组织）：负责人是自己、下属或按共享规则共享给自己的人；指定对象时另含单独共享给自己的记录（#82）。
+ * 有查看全部权限时为 null（不受限）。
+ * Access conditions (organization excluded): owned by the user, a report or an owner shared by a sharing rule; with an
+ * entity, records shared one by one (#82) too. null with read-all (unrestricted).
  */
-export function visible(ctx: AuthContext, entity?: SharedEntity): { organizationId: string; ownerId?: OwnerFilter } {
+export function accessConditions(ctx: AuthContext, entity?: SharedEntity): AccessCondition[] | null {
   const team = teamOwners(ctx);
-  if (!team) return { organizationId: ctx.organizationId };
+  if (!team) return null;
   const shared = entity ? ctx.access?.shared[entity] : undefined;
   const owners = shared ? [...new Set([...team, ...shared.read, ...shared.write])] : team;
-  return { organizationId: ctx.organizationId, ownerId: ownerFilter(owners) };
+  const conditions: AccessCondition[] = [{ ownerId: ownerFilter(owners) }];
+  const records = entity ? ctx.access?.records?.[entity] : undefined;
+  const ids = records ? [...new Set([...records.read, ...records.write])] : [];
+  if (ids.length) conditions.push({ id: { in: ids } });
+  return conditions;
+}
+
+/**
+ * 可见范围条件：组织隔离 +（无全量查看权限时）只看自己及下属负责的记录；指定对象（线索、客户、商机）时
+ * 另含共享给自己的记录（共享规则与单条共享）。没有单条共享时只有负责人条件；有时用 AND 包住 OR，
+ * 调用方在同一对象中另写的 OR 不会覆盖它。
+ * Visibility filter: organization scope plus, without read-all, records owned by the user or their reports; with an
+ * entity (lead, account, deal) records shared with the user (sharing rules and manual shares) too. Without manual
+ * shares only the owner condition is set; with them an OR is wrapped in AND so a caller's own OR does not replace it.
+ */
+export function visible(ctx: AuthContext, entity?: SharedEntity): { organizationId: string; ownerId?: OwnerFilter; AND?: { OR: AccessCondition[] }[] } {
+  const conditions = accessConditions(ctx, entity);
+  if (!conditions) return { organizationId: ctx.organizationId };
+  if (conditions.length === 1) return { organizationId: ctx.organizationId, ...(conditions[0] as { ownerId: OwnerFilter }) };
+  return { organizationId: ctx.organizationId, AND: [{ OR: conditions }] };
 }
 
 /**
  * 确认可以编辑某条可见记录：需全量编辑权限；或有编辑自己记录的权限，且负责人是自己或下属，或（指定对象时）
- * 记录以读写方式共享给自己。
+ * 记录以读写方式共享给自己（共享规则按负责人；单条共享按记录 ID，#82）。
  * Ensure a visible record may be edited: update-all; or update-own with the owner being the user or one of their
- * reports, or (with an entity) the record shared with the user read/write.
+ * reports, or (with an entity) the record shared with the user read/write (sharing rules by owner, manual shares by
+ * record id, #82).
  */
-export function assertCanUpdate(ctx: AuthContext, record: { ownerId: string | null }, entity?: SharedEntity): void {
+export function assertCanUpdate(ctx: AuthContext, record: { ownerId: string | null; id?: string }, entity?: SharedEntity): void {
   if (can(ctx, 'record.update.all')) return;
-  if (can(ctx, 'record.update.own') && record.ownerId) {
-    if ((ctx.access?.owners ?? [ctx.userId]).includes(record.ownerId)) return;
-    if (entity && ctx.access?.shared[entity]?.write.includes(record.ownerId)) return;
+  if (can(ctx, 'record.update.own')) {
+    if (record.ownerId && (ctx.access?.owners ?? [ctx.userId]).includes(record.ownerId)) return;
+    if (record.ownerId && entity && ctx.access?.shared[entity]?.write.includes(record.ownerId)) return;
+    if (record.id && entity && ctx.access?.records?.[entity]?.write.includes(record.id)) return;
   }
   throw new ApiError(403, 'FORBIDDEN', 'Permission denied', { permission: ['record.update'] });
 }

@@ -1859,6 +1859,12 @@ export const DEMO_REPORTS_TO: Partial<Record<(typeof DEMO_USERS)[number]['key'],
 export const DEMO_SHARING = { name: '【演示】陈静的客户共享给王芳（只读）', entity: 'ACCOUNT', source: 'sales2', target: 'sales1', access: 'READ', isActive: false } as const;
 
 /**
+ * 【演示】单条记录共享（#82）：王芳负责、陈静按区域看不到的第一条商机，单独共享给陈静，只读。
+ * [Demo] manual record share (#82): 王芳's first deal outside 陈静's territories, shared with 陈静 read-only.
+ */
+export const DEMO_RECORD_SHARE = { entity: 'DEAL', owner: 'sales1', target: 'sales2', access: 'READ' } as const;
+
+/**
  * 【演示】销售管道：续约业务用较短的阶段；按商机顺序每 4 条中的第 4 条（阶段属于该管道时）归入续约管道，其余在默认的标准管道。
  * [Demo] pipelines: renewals use fewer stages; every fourth deal (when its stage belongs to it) joins the renewal
  * pipeline, the rest stay in the default standard pipeline.

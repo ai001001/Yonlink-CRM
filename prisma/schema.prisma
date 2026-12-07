@@ -103,6 +103,7 @@ model Organization {
   customRoles          CustomRole[]
   fieldPermissions     FieldPermission[]
   sharingRules         SharingRule[]
+  recordShares         RecordShare[]
   pipelines            Pipeline[]
   dashboards           Dashboard[]
   importBatches        ImportBatch[]
@@ -143,6 +144,8 @@ model User {
   directReports        User[]                  @relation("UserReportsTo")
   sharingFrom          SharingRule[]           @relation("SharingSourceUser")
   sharingTo            SharingRule[]           @relation("SharingTargetUser")
+  recordSharesTo       RecordShare[]           @relation("RecordShareUser")
+  recordSharesBy       RecordShare[]           @relation("RecordShareBy")
   /// 两步验证密钥（AES-256-GCM 加密，密钥在环境变量中；未启用时为设置中的待确认密钥）/ TOTP secret (AES-256-GCM encrypted with a key from the environment; while not enabled, the pending secret)
   mfaSecretEnc         String?                 @map("mfa_secret_enc") @db.VarChar(200)
   /// 两步验证启用时间（为空表示未启用）/ when two-step verification was enabled (null = off)
@@ -937,6 +940,8 @@ enum NotificationType {
   APPROVAL_DECIDED
   /// 产品库存降到再订货水平以下 / a product fell to its reorder level
   LOW_STOCK
+  /// 有记录单独共享给我 / a record was shared with me
+  RECORD_SHARED
 
   @@map("notification_type")
 }
@@ -2769,6 +2774,32 @@ model SharingRule {
   @@index([organizationId, targetUserId])
   @@index([organizationId, targetRole])
   @@map("sharing_rules")
+}
+
+/// 单条记录手动共享（#82，对标 Zoho 的 Share Records）：把一条线索、客户或商机共享给某个用户，只读或读写；
+/// 联系人随客户。record_id 不设外键（三种对象），记录删除时由触发器删除其共享。
+/// Manual sharing of one record (#82, cf. Zoho Share Records): a lead, account or deal shared with a user, read-only or
+/// read/write; contacts follow accounts. record_id has no FK (three entities); a trigger removes shares with the record.
+model RecordShare {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  /// 对象：LEAD、ACCOUNT、DEAL / entity: LEAD, ACCOUNT or DEAL
+  entity         CustomEntity
+  recordId       String        @map("record_id") @db.Uuid
+  /// 共享给的用户 / the user the record is shared with
+  userId         String        @map("user_id") @db.Uuid
+  access         SharingAccess @default(READ)
+  /// 共享人 / who shared it
+  sharedById     String?       @map("shared_by_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User          @relation("RecordShareUser", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  sharedBy       User?         @relation("RecordShareBy", fields: [organizationId, sharedById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([organizationId, entity, recordId, userId])
+  @@index([organizationId, userId, entity])
+  @@map("record_shares")
 }
 
 /// 两步验证恢复码（只存 SHA-256 哈希，每个只能用一次）/ recovery codes (SHA-256 hashes only, single use)

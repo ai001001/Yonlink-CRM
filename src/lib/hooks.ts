@@ -73,6 +73,8 @@ export interface UserOption {
   id: string;
   name: string;
   email: string;
+  /** 是否启用（停用的用户不能被指派或共享）/ active (inactive users cannot be assigned or shared with) */
+  isActive?: boolean;
 }
 
 /**

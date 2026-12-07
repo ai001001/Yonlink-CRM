@@ -18,6 +18,7 @@ import { SavedViews } from '@/components/SavedViews';
 import { TagEditor, TagFilter, TagList, tagsOf } from '@/components/Tags';
 import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
+import { RecordShareButton } from '@/components/RecordShareButton';
 import { NotesPanel } from '@/components/NotesPanel';
 import { AccountModuleRecords } from '@/components/AccountModuleRecords';
 import { AttachmentsPanel } from '@/components/AttachmentsPanel';
@@ -288,6 +289,12 @@ export default function AccountsPage() {
         onClose={() => setDetail(null)}
         extra={detail && perm.canEdit(detail, 'ACCOUNT') && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
       >
+        {/* 单条共享（#82）：放在内容顶部，标题栏放不下时会挡住关闭按钮 / manual sharing (#82): at the top of the body; in the header it would cover the close button */}
+        {detail && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+            <RecordShareButton entity="ACCOUNT" recordId={detail.id} />
+          </div>
+        )}
         {detail && (
           <Tabs
             items={[

@@ -597,9 +597,9 @@ export function readTable(input: { csv?: string; xlsx?: string }): { table: stri
 }
 
 /** 当前用户能否编辑该负责人的记录（汇报关系与读写共享）/ whether the user may edit a record with this owner (reports and read/write sharing) */
-export function canEditRecord(ctx: AuthContext, ownerId: string | null, entity: 'LEAD' | 'ACCOUNT'): boolean {
+export function canEditRecord(ctx: AuthContext, ownerId: string | null, entity: 'LEAD' | 'ACCOUNT', id?: string): boolean {
   try {
-    assertCanUpdate(ctx, { ownerId }, entity);
+    assertCanUpdate(ctx, { ownerId, id }, entity);
     return true;
   } catch {
     return false;
@@ -846,7 +846,7 @@ export async function importCsv(ctx: AuthContext, entity: BaseImportEntity, inpu
     if (target) {
       // 只能更新自己可编辑的记录；没有指派权限时不能改负责人 / only records the importer may edit; no owner change without owner.assign
       const field = entity === 'leads' ? 'email' : 'name';
-      if (!canEditRecord(ctx, target.ownerId, fieldEntity as 'LEAD' | 'ACCOUNT')) errors.push({ row: rowNo, field, reason: 'record_not_editable' });
+      if (!canEditRecord(ctx, target.ownerId, fieldEntity as 'LEAD' | 'ACCOUNT', target.id)) errors.push({ row: rowNo, field, reason: 'record_not_editable' });
       if (ownerId && ownerId !== target.ownerId && !can(ctx, 'owner.assign')) {
         const i = errors.findIndex((e) => e.field === 'ownerEmail' && e.reason === 'owner_forbidden');
         if (i < 0) errors.push({ row: rowNo, field: 'ownerEmail', reason: 'owner_forbidden' });

@@ -27,6 +27,7 @@ import { SavedViews } from '@/components/SavedViews';
 import { TagEditor, TagFilter, TagList, tagsOf } from '@/components/Tags';
 import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
+import { RecordShareButton } from '@/components/RecordShareButton';
 import { RecordSelect } from '@/components/RecordSelect';
 import { RelatedActivities } from '@/components/RelatedActivities';
 import { t, tEnum } from '@/i18n';
@@ -421,6 +422,12 @@ export default function DealsPage() {
           )
         }
       >
+        {/* 单条共享（#82）：放在内容顶部，标题栏放不下时会挡住关闭按钮 / manual sharing (#82): at the top of the body; in the header it would cover the close button */}
+        {detail && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+            <RecordShareButton entity="DEAL" recordId={detail.id} />
+          </div>
+        )}
         {detail && (
           <Tabs
             key={detailVersion}

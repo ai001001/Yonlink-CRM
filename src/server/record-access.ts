@@ -3,11 +3,13 @@
  * - 汇报关系：用户可查看、编辑自己及全部下属（直接与间接）负责的记录，适用于所有按负责人控制可见的对象。
  * - 共享规则：把某用户（含下属）或某系统角色负责的线索、客户或商机共享给某用户或某系统角色，只读或读写；
  *   联系人随客户。共享只放宽单条记录的访问，不改变统计报表（报表、预测、回款按汇报关系）。
+ * - 单条共享（#82）：某条线索、客户或商机单独共享给某用户，只读或读写；只放宽这一条记录，同样不改变统计报表。
  * - 有“查看全部记录”的角色不受影响；系统管理员不计算。每个请求认证时从数据库读取，修改后立即生效。
  * Record access (cf. Zoho role hierarchy and sharing rules): users see and edit records owned by themselves and all
  * their direct and indirect reports, for every owner-scoped entity. Sharing rules share leads, accounts or deals owned
  * by a user (and their reports) or a system role with a user or a system role, read-only or read/write; contacts follow
- * accounts. Sharing widens record access only, not aggregate reports (which follow reporting lines). Roles with
+ * accounts. Manual shares (#82) give one user read or read/write access to a single lead, account or deal. Sharing
+ * widens record access only, not aggregate reports (which follow reporting lines). Roles with
  * read-all are unaffected; nothing is computed for admins. Loaded with the identity on every request.
  */
 import type { UserRole } from '@/generated/prisma/enums';
@@ -24,6 +26,8 @@ export interface RecordAccess {
   owners: string[];
   /** 共享给当前用户的负责人（按对象，只读与读写）/ owners shared with the user, per entity (read and read/write) */
   shared: Partial<Record<SharedEntity, { read: string[]; write: string[] }>>;
+  /** 单独共享给当前用户的记录 ID（按对象，只读与读写）/ record ids shared with the user one by one (read and read/write) */
+  records?: Partial<Record<SharedEntity, { read: string[]; write: string[] }>>;
 }
 
 /** 汇报关系的最大深度（防御异常数据）/ max depth of reporting lines (defensive) */
@@ -35,7 +39,7 @@ const MAX_DEPTH = 100;
  */
 export async function loadRecordAccess(organizationId: string, userId: string, role: UserRole): Promise<RecordAccess | undefined> {
   if (role === 'ADMIN') return undefined;
-  const [down, shares] = await Promise.all([
+  const [down, shares, records] = await Promise.all([
     prisma.$queryRaw<{ id: string }[]>`
       WITH RECURSIVE down(id, depth) AS (
         SELECT ${userId}::uuid, 0
@@ -57,6 +61,7 @@ export async function loadRecordAccess(organizationId: string, userId: string, r
       SELECT r.entity::text AS entity, r.access::text AS access, t.uid::text AS owner FROM r JOIN tree t ON t.rule_id = r.id
       UNION
       SELECT r.entity::text, r.access::text, u.id::text FROM r JOIN users u ON u.organization_id = ${organizationId}::uuid AND u.role = r.source_role`,
+    prisma.recordShare.findMany({ where: { organizationId, userId }, select: { entity: true, recordId: true, access: true } }),
   ]);
   const shared: RecordAccess['shared'] = {};
   for (const s of shares) {
@@ -64,5 +69,10 @@ export async function loadRecordAccess(organizationId: string, userId: string, r
     const list = s.access === 'READ_WRITE' ? e.write : e.read;
     if (!list.includes(s.owner)) list.push(s.owner);
   }
-  return { owners: down.map((d) => d.id), shared };
+  const byRecord: NonNullable<RecordAccess['records']> = {};
+  for (const r of records) {
+    const e = (byRecord[r.entity as SharedEntity] ??= { read: [], write: [] });
+    (r.access === 'READ_WRITE' ? e.write : e.read).push(r.recordId);
+  }
+  return { owners: down.map((d) => d.id), shared, records: byRecord };
 }

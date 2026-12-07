@@ -100,9 +100,9 @@ const select = {
  * 读取可见的所属记录（含负责人，用于编辑权限判断）。
  * Load the visible parent (with its owner for the edit check).
  */
-async function requireParent(ctx: AuthContext, parent: Parent): Promise<{ ownerId: string | null; entity: SharedEntity }> {
+async function requireParent(ctx: AuthContext, parent: Parent): Promise<{ id: string; ownerId: string | null; entity: SharedEntity }> {
   const where = { ...visible(ctx, 'LEAD') };
-  const sel = { ownerId: true } as const;
+  const sel = { id: true, ownerId: true } as const;
   // 客户、商机按区域只读范围放宽读取（上传另由 assertCanUpdate 判断）/ accounts and deals widen by territory (uploads still checked)
   const territories = await territoryReadScope(ctx);
   const record = parent.leadId
@@ -175,7 +175,7 @@ async function requireAttachment(ctx: AuthContext, id: string, read = false) {
     select: { ...select, uploadedById: true, sha256: true, lead: { select: { ownerId: true } }, account: { select: { ownerId: true } }, deal: { select: { ownerId: true } } },
   });
   if (!row) throw notFound();
-  return { ...row, parentOwnerId: (row.lead ?? row.account ?? row.deal)?.ownerId ?? null, parentEntity: (row.lead ? 'LEAD' : row.account ? 'ACCOUNT' : 'DEAL') as SharedEntity };
+  return { ...row, parentOwnerId: (row.lead ?? row.account ?? row.deal)?.ownerId ?? null, parentId: row.leadId ?? row.accountId ?? row.dealId ?? undefined, parentEntity: (row.lead ? 'LEAD' : row.account ? 'ACCOUNT' : 'DEAL') as SharedEntity };
 }
 
 /**
@@ -197,7 +197,7 @@ export async function deleteAttachment(ctx: AuthContext, id: string): Promise<vo
   const row = await requireAttachment(ctx, id);
   if (!can(ctx, 'record.delete')) {
     if (row.uploadedById !== ctx.userId) throw new ApiError(403, 'FORBIDDEN', 'Only the uploader can delete this attachment');
-    assertCanUpdate(ctx, { ownerId: row.parentOwnerId }, row.parentEntity);
+    assertCanUpdate(ctx, { ownerId: row.parentOwnerId, id: row.parentId }, row.parentEntity);
   }
   await prisma.$transaction(async (tx) => {
     await tx.attachment.delete({ where: { id } });
