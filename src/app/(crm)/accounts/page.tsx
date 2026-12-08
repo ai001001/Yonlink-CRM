@@ -8,7 +8,7 @@ import { LayoutScope } from '@/components/LayoutScope';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { App, Button, Card, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag } from 'antd';
-import { PlusOutlined, StarFilled, StarOutlined, UploadOutlined } from '@ant-design/icons';
+import { PlusOutlined, StarFilled, StarOutlined, UploadOutlined, CopyOutlined } from '@ant-design/icons';
 import { AccountDeals } from '@/components/AccountDeals';
 import { PhoneLink } from '@/components/PhoneLink';
 import { usePermissions } from '@/components/AuthProvider';
@@ -34,6 +34,7 @@ import type { Account } from '@/lib/types';
 import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/components/CustomFields';
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 import { TerritoryFilter, TerritoryFormItem, TerritoryLabel, territoryFormValue, territorySubmitValue, useTerritoryOptions } from '@/components/Territories';
+import { cloneValues } from '@/lib/clone';
 
 const INDUSTRIES = ['MANUFACTURING', 'IT', 'FINANCE', 'RETAIL', 'EDUCATION', 'HEALTHCARE', 'CONSTRUCTION', 'LOGISTICS', 'GOVERNMENT', 'OTHER'];
 
@@ -68,6 +69,8 @@ export default function AccountsPage() {
   const [form] = Form.useForm();
   const customDefs = useCustomFields('ACCOUNT');
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
+  // 复制来源（#86）/ clone source (#86)
+  const [cloneFrom, setCloneFrom] = useState<Account | null>(null);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Account | null>(null);
   const [importing, setImporting] = useState(false);
@@ -87,9 +90,17 @@ export default function AccountsPage() {
 
   const openForm = (account: Account | 'new') => {
     form.resetFields();
+    setCloneFrom(null);
     if (account !== 'new') form.setFieldsValue(account);
     form.setFieldsValue({ territoryId: territoryFormValue(account === 'new' ? null : account) });
     setEditing(account);
+  };
+  /** 复制：预填新建表单，区域按规则自动分配（#86）/ clone: prefill the create form; the territory follows the rules (#86) */
+  const openClone = (account: Account) => {
+    form.resetFields();
+    form.setFieldsValue({ ...cloneValues('ACCOUNT', account as unknown as Record<string, unknown>, perm.canAssign), territoryId: territoryFormValue(null) });
+    setCloneFrom(account);
+    setEditing('new');
   };
 
   const save = async () => {
@@ -99,7 +110,7 @@ export default function AccountsPage() {
     try {
       const saved =
         editing === 'new'
-          ? await api<Account>('/api/accounts', { method: 'POST', body: values })
+          ? await api<Account>('/api/accounts', { method: 'POST', body: { ...values, ...(cloneFrom ? { clonedFrom: cloneFrom.id } : {}) } })
           : await api<Account>(`/api/accounts/${(editing as Account).id}`, { method: 'PATCH', body: values });
       message.success(t('common.saved'));
       setEditing(null);
@@ -215,7 +226,7 @@ export default function AccountsPage() {
       />
 
       <Modal
-        title={editing === 'new' ? t('accounts.new') : t('accounts.edit')}
+        title={editing === 'new' ? (cloneFrom ? t('clone.titleAccount') : t('accounts.new')) : t('accounts.edit')}
         open={editing !== null}
         onOk={save}
         confirmLoading={saving}
@@ -287,7 +298,19 @@ export default function AccountsPage() {
         size={760}
         open={detail !== null}
         onClose={() => setDetail(null)}
-        extra={detail && perm.canEdit(detail, 'ACCOUNT') && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
+        extra={
+          detail && (
+            <Space>
+              {/* 复制（#86）/ clone (#86) */}
+              {perm.canCreate && (
+                <Button icon={<CopyOutlined />} onClick={() => openClone(detail)} data-testid="record-clone">
+                  {t('clone.action')}
+                </Button>
+              )}
+              {perm.canEdit(detail, 'ACCOUNT') && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
+            </Space>
+          )
+        }
       >
         {/* 单条共享（#82）：放在内容顶部，标题栏放不下时会挡住关闭按钮 / manual sharing (#82): at the top of the body; in the header it would cover the close button */}
         {detail && (

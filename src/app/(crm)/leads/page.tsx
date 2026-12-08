@@ -8,7 +8,7 @@ import { LayoutScope } from '@/components/LayoutScope';
 import { Fragment, useCallback, useState } from 'react';
 import { App, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import Link from 'next/link';
-import { ApartmentOutlined, PlusOutlined, StarOutlined, SwapOutlined, UploadOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, PlusOutlined, StarOutlined, SwapOutlined, UploadOutlined, CopyOutlined } from '@ant-design/icons';
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { pickOptions } from '@/lib/picklists';
 import { api, ClientApiError } from '@/lib/api';
@@ -37,6 +37,7 @@ import { RelatedActivities } from '@/components/RelatedActivities';
 import type { RecordTags, Ref } from '@/lib/types';
 import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/components/CustomFields';
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
+import { cloneValues } from '@/lib/clone';
 
 /** 线索 / Lead */
 interface Lead {
@@ -112,6 +113,8 @@ export default function LeadsPage() {
   const [form] = Form.useForm();
   const customDefs = useCustomFields('LEAD');
   const [editing, setEditing] = useState<Lead | 'new' | null>(null);
+  // 复制来源（#86）/ clone source (#86)
+  const [cloneFrom, setCloneFrom] = useState<Lead | null>(null);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Lead | null>(null);
   const blueprint = useBlueprintStatus('LEAD');
@@ -144,8 +147,16 @@ export default function LeadsPage() {
 
   const openForm = (lead: Lead | 'new') => {
     form.resetFields();
+    setCloneFrom(null);
     if (lead !== 'new') form.setFieldsValue(lead);
     setEditing(lead);
+  };
+  /** 复制：预填新建表单（#86）/ clone: prefill the create form (#86) */
+  const openClone = (lead: Lead) => {
+    form.resetFields();
+    form.setFieldsValue(cloneValues('LEAD', lead as unknown as Record<string, unknown>, perm.canAssign));
+    setCloneFrom(lead);
+    setEditing('new');
   };
 
   const save = async () => {
@@ -155,7 +166,7 @@ export default function LeadsPage() {
     try {
       const saved =
         editing === 'new'
-          ? await api<Lead>('/api/leads', { method: 'POST', body: values })
+          ? await api<Lead>('/api/leads', { method: 'POST', body: { ...values, ...(cloneFrom ? { clonedFrom: cloneFrom.id } : {}) } })
           : await api<Lead>(`/api/leads/${(editing as Lead).id}`, { method: 'PATCH', body: values });
       message.success(t('common.saved'));
       setEditing(null);
@@ -277,7 +288,7 @@ export default function LeadsPage() {
       />
 
       <Modal
-        title={editing === 'new' ? t('leads.new') : t('leads.edit')}
+        title={editing === 'new' ? (cloneFrom ? t('clone.titleLead') : t('leads.new')) : t('leads.edit')}
         open={editing !== null}
         onOk={save}
         confirmLoading={saving}
@@ -404,6 +415,12 @@ export default function LeadsPage() {
               }}
             />
             <RecordShareButton entity="LEAD" recordId={detail.id} />
+            {/* 复制（#86）/ clone (#86) */}
+            {perm.canCreate && (
+              <Button icon={<CopyOutlined />} onClick={() => openClone(detail)} data-testid="record-clone">
+                {t('clone.action')}
+              </Button>
+            )}
           </div>
         )}
         {detail && (

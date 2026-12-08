@@ -12,6 +12,13 @@ export const enUS: Record<MessageKey, string> = {
 
   'common.add': 'Add',
   'common.edit': 'Edit',
+  'clone.action': 'Clone',
+  'clone.nameSuffix': ' (copy)',
+  'clone.titleLead': 'Clone lead',
+  'clone.titleAccount': 'Clone account',
+  'clone.titleContact': 'Clone contact',
+  'clone.titleDeal': 'Clone deal',
+  'clone.copyItems': 'Also copy the line items ({n}; the amount becomes their total)',
   'common.delete': 'Delete',
   'common.save': 'Save',
   'common.cancel': 'Cancel',

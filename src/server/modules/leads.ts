@@ -29,6 +29,7 @@ import { assertFieldWrites, searchable } from '../field-security';
 import { assertNotControlled } from './blueprint-rules';
 import { runWorkflows } from './workflows';
 import { containsText, listQuery, optionalEmail, optionalText, optionalUuid, requiredText, resolveOwner, type Page } from '../validation';
+import { assertCloneSource, cloneSource } from './clone';
 
 /** 线索来源（定义见字典模块）/ Lead sources (defined in the dictionaries module) */
 export { LEAD_SOURCES };
@@ -55,7 +56,8 @@ const fields = {
 };
 
 /** 新建线索输入 / Create input */
-export const leadCreateSchema = z.strictObject(fields);
+/** 新建线索输入（可带复制来源，#86）/ Create input (may carry the clone source, #86) */
+export const leadCreateSchema = z.strictObject({ ...fields, ...cloneSource });
 /** 更新线索输入（部分字段）/ Update input (partial) */
 export const leadUpdateSchema = z.strictObject({ ...fields, status: z.enum(LeadStatus).exclude([LeadStatus.CONVERTED]) }).partial();
 /** 列表查询 / List query */
@@ -126,8 +128,9 @@ export async function getLead(ctx: AuthContext, id: string) {
  * Create a lead; the owner defaults to the current user.
  */
 export async function createLead(ctx: AuthContext, input: z.infer<typeof leadCreateSchema>) {
-  const { ownerId, custom, ...data } = input;
+  const { ownerId, custom, clonedFrom, ...data } = input;
   requirePermission(ctx, 'record.create');
+  await assertCloneSource(ctx, 'LEAD', clonedFrom);
   assertFieldWrites(ctx, 'LEAD', data, null);
   assertOwnerAssignable(ctx, ownerId);
   await assertCampaign(ctx.organizationId, data.campaignId);
@@ -146,7 +149,7 @@ export async function createLead(ctx: AuthContext, input: z.infer<typeof leadCre
     await lockCustomOption(tx, ctx.organizationId, 'LEAD_SOURCE', data.source, 'source');
     const lead = await tx.lead.create({ data: { ...data, custom: cf.values as Prisma.InputJsonValue, organizationId: ctx.organizationId, ownerId: owner }, include });
     const customChanges = customDiff(cf.defs, null, cf.values);
-    await audit(tx, { ...by(ctx), action: 'lead.create', entityType: 'lead', entityId: lead.id, changes: { after: snapshot('lead', lead), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}) } });
+    await audit(tx, { ...by(ctx), action: 'lead.create', entityType: 'lead', entityId: lead.id, changes: { after: snapshot('lead', lead), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}), ...(clonedFrom ? { clonedFrom } : {}) } });
     await notifyAssigned(tx, ctx, { entity: 'lead', id: lead.id }, lead.name, lead.ownerId, null);
     // 工作流可能改动记录，执行后返回最新数据 / workflows may change the record; return the latest
     if (await runWorkflows(tx, { entity: 'LEAD', before: null, after: lead, actorId: ctx.userId, meta: ctx.meta })) {

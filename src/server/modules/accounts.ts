@@ -24,6 +24,7 @@ import { recycle } from './recycle-bin';
 import { gradeRange, scoreListFields, scoreOrder } from './scoring-grades';
 import { tagFilter, tagsInclude } from './tags';
 import { containsText, listQuery, optionalEmail, optionalText, optionalUuid, requiredText, resolveOwner, type Page } from '../validation';
+import { assertCloneSource, cloneSource } from './clone';
 
 /** 行业字典（定义在 dictionaries，此处转出以兼容旧引用）/ industry dictionary (re-exported from dictionaries) */
 export { INDUSTRIES };
@@ -44,7 +45,7 @@ const accountFields = {
 };
 
 /** 新建客户 / Create account */
-export const accountCreateSchema = z.strictObject(accountFields);
+export const accountCreateSchema = z.strictObject({ ...accountFields, ...cloneSource });
 /** 更新客户 / Update account */
 export const accountUpdateSchema = accountCreateSchema.partial();
 /** 客户列表查询 / Account list query */
@@ -69,7 +70,7 @@ const contactFields = {
   custom: customInput,
 };
 /** 新建联系人 / Create contact */
-export const contactCreateSchema = z.strictObject(contactFields);
+export const contactCreateSchema = z.strictObject({ ...contactFields, ...cloneSource });
 /** 更新联系人 / Update contact */
 export const contactUpdateSchema = z.strictObject({ ...contactFields, isPrimary: z.boolean() }).partial();
 /** 联系人列表查询（跨客户）；负责人指所属客户的负责人 / Contact list query across accounts; owner = the account owner */
@@ -160,8 +161,9 @@ export async function getAccount(ctx: AuthContext, id: string) {
  * Create an account.
  */
 export async function createAccount(ctx: AuthContext, input: z.infer<typeof accountCreateSchema>) {
-  const { ownerId, custom, territoryId, ...data } = input;
+  const { ownerId, custom, territoryId, clonedFrom, ...data } = input;
   requirePermission(ctx, 'record.create');
+  await assertCloneSource(ctx, 'ACCOUNT', clonedFrom);
   assertFieldWrites(ctx, 'ACCOUNT', data, null);
   await assertOption(ctx.organizationId, 'INDUSTRY', data.industry, null, 'industry');
   assertOwnerAssignable(ctx, ownerId);
@@ -176,7 +178,7 @@ export async function createAccount(ctx: AuthContext, input: z.infer<typeof acco
     await lockCustomOption(tx, ctx.organizationId, 'INDUSTRY', data.industry, 'industry');
     const account = await tx.account.create({ data: { ...data, ...territory, custom: cf.values as Prisma.InputJsonValue, organizationId: ctx.organizationId, ownerId: owner } });
     const customChanges = customDiff(cf.defs, null, cf.values);
-    await audit(tx, { ...by(ctx), action: 'account.create', entityType: 'account', entityId: account.id, changes: { after: snapshot('account', account), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}) } });
+    await audit(tx, { ...by(ctx), action: 'account.create', entityType: 'account', entityId: account.id, changes: { after: snapshot('account', account), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}), ...(clonedFrom ? { clonedFrom } : {}) } });
     await notifyAssigned(tx, ctx, { entity: 'account', id: account.id }, account.name, account.ownerId, null);
     await runWorkflows(tx, { entity: 'ACCOUNT', before: null, after: account, actorId: ctx.userId, meta: ctx.meta });
     return account;
@@ -340,7 +342,8 @@ export async function listContacts(ctx: AuthContext, accountId: string) {
 export async function createContact(ctx: AuthContext, accountId: string, input: z.infer<typeof contactCreateSchema>) {
   // 联系人属于客户资料，按客户编辑权限判断 / contacts are part of the account: account edit rights apply
   assertCanUpdate(ctx, await requireAccount(ctx, accountId), 'ACCOUNT');
-  const { custom, ...data } = input;
+  const { custom, clonedFrom, ...data } = input;
+  await assertCloneSource(ctx, 'CONTACT', clonedFrom);
   assertFieldWrites(ctx, 'CONTACT', data, null);
   const cf = await resolveCustom(ctx.organizationId, 'CONTACT', custom, null, ctx);
   // 布局规则与字段依赖（按写入后的值）/ layout rules and field dependencies on the values as written
@@ -352,7 +355,7 @@ export async function createContact(ctx: AuthContext, accountId: string, input: 
     }
     const contact = await tx.contact.create({ data: { ...data, custom: cf.values as Prisma.InputJsonValue, organizationId: ctx.organizationId, accountId } });
     const customChanges = customDiff(cf.defs, null, cf.values);
-    await audit(tx, { ...by(ctx), action: 'contact.create', entityType: 'contact', entityId: contact.id, changes: { after: snapshot('contact', contact), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}) } });
+    await audit(tx, { ...by(ctx), action: 'contact.create', entityType: 'contact', entityId: contact.id, changes: { after: snapshot('contact', contact), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}), ...(clonedFrom ? { clonedFrom } : {}) } });
     return contact;
   });
 }

@@ -10,7 +10,7 @@ import { LayoutScope } from '@/components/LayoutScope';
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { App, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
-import { PlusOutlined, StarFilled, StarOutlined, UploadOutlined } from '@ant-design/icons';
+import { PlusOutlined, StarFilled, StarOutlined, UploadOutlined, CopyOutlined } from '@ant-design/icons';
 import { usePermissions } from '@/components/AuthProvider';
 import { EmailLink, PhoneLink } from '@/components/PhoneLink';
 import { ExportButton } from '@/components/ExportButton';
@@ -26,6 +26,7 @@ import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/componen
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 import { ContactPortal } from '@/components/ContactPortal';
 import { PrivacyControls } from '@/components/PrivacyControls';
+import { cloneValues } from '@/lib/clone';
 
 type Primary = 'true' | 'false';
 
@@ -49,6 +50,8 @@ export default function ContactsPage() {
   const [scoringOpen, setScoringOpen] = useState(false);
   const [detail, setDetail] = useState<ContactRow | null>(null);
   const [editing, setEditing] = useState<ContactRow | 'new' | null>(null);
+  // 复制来源（#86）/ clone source (#86)
+  const [cloneFrom, setCloneFrom] = useState<ContactRow | null>(null);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
   const customDefs = useCustomFields('CONTACT');
@@ -68,9 +71,18 @@ export default function ContactsPage() {
 
   const openForm = (c: ContactRow | 'new') => {
     form.resetFields();
+    setCloneFrom(null);
     if (c === 'new') form.setFieldsValue({ accountId: accountId ?? undefined, isPrimary: false });
     else form.setFieldsValue({ name: c.name, title: c.title, phone: c.phone, email: c.email, isPrimary: c.isPrimary, emailOptOut: !!c.emailOptOut, custom: c.custom ?? {} });
     setEditing(c);
+  };
+
+  /** 复制：同一客户下预填新建表单，不是主要联系人（#86）/ clone: prefill the create form on the same account, not primary (#86) */
+  const openClone = (c: ContactRow) => {
+    form.resetFields();
+    form.setFieldsValue({ ...cloneValues('CONTACT', c as unknown as Record<string, unknown>, false), accountId: c.accountId, isPrimary: false });
+    setCloneFrom(c);
+    setEditing('new');
   };
 
   const save = async () => {
@@ -79,7 +91,7 @@ export default function ContactsPage() {
     try {
       const saved =
         editing === 'new'
-          ? await api<{ id: string }>(`/api/accounts/${target}/contacts`, { method: 'POST', body: values })
+          ? await api<{ id: string }>(`/api/accounts/${target}/contacts`, { method: 'POST', body: { ...values, ...(cloneFrom ? { clonedFrom: cloneFrom.id } : {}) } })
           : await api<{ id: string }>(`/api/contacts/${(editing as ContactRow).id}`, { method: 'PATCH', body: values });
       message.success(t('common.saved'));
       setEditing(null);
@@ -228,9 +240,15 @@ export default function ContactsPage() {
                 }}
               />
             </div>
-            {canEdit(detail) && (
+            {(canEdit(detail) || perm.canCreate) && (
               <Space style={{ marginBottom: 16 }}>
-                <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>
+                {canEdit(detail) && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
+                {/* 复制（同一客户下，不是主要联系人，#86）/ clone (same account, not primary, #86) */}
+                {perm.canCreate && (
+                  <Button icon={<CopyOutlined />} onClick={() => openClone(detail)} data-testid="record-clone">
+                    {t('clone.action')}
+                  </Button>
+                )}
               </Space>
             )}
             <Descriptions column={1} bordered size="small">
@@ -280,7 +298,7 @@ export default function ContactsPage() {
       <ScoringRulesModal entity="contact" open={scoringOpen} onClose={() => setScoringOpen(false)} config={scoring.config} canManage={perm.can('scoring.manage')} onSaved={() => { scoring.reload(); void reload(); }} />
 
       <Modal
-        title={editing === 'new' ? t('contacts.new') : t('contacts.edit')}
+        title={editing === 'new' ? (cloneFrom ? t('clone.titleContact') : t('contacts.new')) : t('contacts.edit')}
         open={editing !== null}
         onOk={save}
         confirmLoading={saving}
@@ -293,7 +311,7 @@ export default function ContactsPage() {
           <LayoutScope entity="CONTACT">
             {editing === 'new' ? (
               <Form.Item name="accountId" label={t('contacts.account')} rules={[{ required: true, message: t('common.required', { field: t('contacts.account') }) }]}>
-                <RecordSelect resource="/api/accounts" placeholder={t('contacts.account')} />
+                <RecordSelect resource="/api/accounts" placeholder={t('contacts.account')} initialLabel={cloneFrom?.account.name} />
               </Form.Item>
             ) : (
               // 所属客户创建后不可更改 / the account cannot change after creation

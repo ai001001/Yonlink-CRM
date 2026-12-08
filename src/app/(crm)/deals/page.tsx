@@ -7,8 +7,8 @@
 import { LayoutScope } from '@/components/LayoutScope';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
-import { App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
-import { PlusOutlined, StarOutlined, UploadOutlined } from '@ant-design/icons';
+import { App, Button, Card, Checkbox, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
+import { PlusOutlined, StarOutlined, UploadOutlined, CopyOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { AuditTrail } from '@/components/AuditTrail';
 import { DealBoard } from '@/components/DealBoard';
@@ -43,6 +43,7 @@ import { TerritoryFilter, useTerritoryOptions } from '@/components/Territories';
 import { MacroRunner } from '@/components/Macros';
 import { BlueprintPanel, useBlueprintStatus } from '@/components/Blueprint';
 import { CadenceEnroller, CadencePanel } from '@/components/Cadences';
+import { cloneValues } from '@/lib/clone';
 
 const STAGE_COLOR: Record<string, string> = {
   QUALIFICATION: 'default',
@@ -103,6 +104,9 @@ export default function DealsPage() {
   const [form] = Form.useForm<FormValues>();
   const customDefs = useCustomFields('DEAL');
   const [editing, setEditing] = useState<Deal | 'new' | null>(null);
+  // 复制来源与是否复制产品明细（#86）/ clone source and whether to copy line items (#86)
+  const [cloneFrom, setCloneFrom] = useState<Deal | null>(null);
+  const [copyItems, setCopyItems] = useState(true);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Deal | null>(null);
   const blueprint = useBlueprintStatus('DEAL');
@@ -134,6 +138,7 @@ export default function DealsPage() {
 
   const openForm = (deal: Deal | 'new') => {
     form.resetFields();
+    setCloneFrom(null);
     if (deal !== 'new') form.setFieldsValue({ ...deal, expectedCloseDate: deal.expectedCloseDate ? dayjs(deal.expectedCloseDate.slice(0, 10)) : null });
     else {
       // 新建：当前筛选的管道（启用时），否则默认管道；阶段为其第一个进行中阶段 / new: the filtered pipeline (when active) or the default; its first open stage
@@ -141,6 +146,15 @@ export default function DealsPage() {
       if (p) form.setFieldsValue({ pipelineId: p.id, stage: firstOpen(p.stages) as Deal['stage'] });
     }
     setEditing(deal);
+  };
+  /** 复制：预填新建表单，可同时复制产品明细（#86）/ clone: prefill the create form, optionally with line items (#86) */
+  const openClone = (deal: Deal) => {
+    form.resetFields();
+    const v = cloneValues('DEAL', deal as unknown as Record<string, unknown>, perm.canAssign);
+    form.setFieldsValue({ ...v, expectedCloseDate: typeof v.expectedCloseDate === 'string' ? dayjs(v.expectedCloseDate.slice(0, 10)) : null } as never);
+    setCloneFrom(deal);
+    setCopyItems(true);
+    setEditing('new');
   };
   // 表单中选中的管道及其阶段 / the pipeline selected in the form and its stages
   const formPipelineId = Form.useWatch('pipelineId', form);
@@ -158,7 +172,10 @@ export default function DealsPage() {
     try {
       const saved =
         editing === 'new'
-          ? await api<Deal>('/api/deals', { method: 'POST', body })
+          ? await api<Deal>('/api/deals', {
+              method: 'POST',
+              body: { ...body, ...(cloneFrom ? { clonedFrom: cloneFrom.id, ...(copyItems && (cloneFrom._count?.lineItems ?? 0) > 0 ? { copyItemsFrom: cloneFrom.id } : {}) } : {}) },
+            })
           : await api<Deal>(`/api/deals/${(editing as Deal).id}`, { method: 'PATCH', body });
       message.success(t('common.saved'));
       setEditing(null);
@@ -318,7 +335,7 @@ export default function DealsPage() {
       )}
 
       <Modal
-        title={editing === 'new' ? t('deals.new') : t('deals.edit')}
+        title={editing === 'new' ? (cloneFrom ? t('clone.titleDeal') : t('deals.new')) : t('deals.edit')}
         open={editing !== null}
         onOk={save}
         confirmLoading={saving}
@@ -329,6 +346,12 @@ export default function DealsPage() {
         zIndex={1100}
       >
         <Form form={form} name="deal" layout="vertical" initialValues={{ stage: pickValues('dealStage', OPEN_DEAL_STAGES, 'active')[0] ?? 'QUALIFICATION', currency: 'CNY' }}>
+          {/* 复制商机时可同时复制产品明细（金额按明细合计）/ clones may copy line items (the amount becomes their sum) */}
+          {cloneFrom && (cloneFrom._count?.lineItems ?? 0) > 0 && (
+            <Checkbox checked={copyItems} onChange={(e) => setCopyItems(e.target.checked)} style={{ marginBottom: 12 }} data-testid="clone-copy-items">
+              {t('clone.copyItems', { n: cloneFrom._count?.lineItems ?? 0 })}
+            </Checkbox>
+          )}
           <LayoutScope entity="DEAL">
             <Form.Item
               name="name"
@@ -338,7 +361,7 @@ export default function DealsPage() {
               <Input maxLength={200} />
             </Form.Item>
             <Form.Item name="accountId" label={t('deals.account')} rules={[{ required: true, message: t('common.required', { field: t('deals.account') }) }]}>
-              <RecordSelect resource="/api/accounts" initialLabel={editing && editing !== 'new' ? editing.account.name : undefined} />
+              <RecordSelect resource="/api/accounts" initialLabel={editing && editing !== 'new' ? editing.account.name : cloneFrom?.account.name} />
             </Form.Item>
             <div className="form-row">
               <Form.Item
@@ -426,6 +449,12 @@ export default function DealsPage() {
         {detail && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
             <RecordShareButton entity="DEAL" recordId={detail.id} />
+            {/* 复制（#86）/ clone (#86) */}
+            {perm.canCreate && (
+              <Button icon={<CopyOutlined />} onClick={() => openClone(detail)} data-testid="record-clone" style={{ marginLeft: 8 }}>
+                {t('clone.action')}
+              </Button>
+            )}
           </div>
         )}
         {detail && (

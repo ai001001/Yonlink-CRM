@@ -10,6 +10,13 @@ export const zhCN = {
 
   'common.add': '新增',
   'common.edit': '编辑',
+  'clone.action': '复制',
+  'clone.nameSuffix': '（副本）',
+  'clone.titleLead': '复制线索',
+  'clone.titleAccount': '复制客户',
+  'clone.titleContact': '复制联系人',
+  'clone.titleDeal': '复制商机',
+  'clone.copyItems': '同时复制产品明细（{n} 条，金额按明细合计）',
   'common.delete': '删除',
   'common.save': '保存',
   'common.cancel': '取消',

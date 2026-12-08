@@ -3,7 +3,7 @@
  * Deals application service. Amounts travel as decimal strings; stored as numeric(18,2).
  */
 import { z } from 'zod';
-import type { Prisma } from '@/generated/prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 import { DealStage } from '@/generated/prisma/enums';
 import { audit, by, diff, setActor, snapshot } from '../audit';
 import type { AuthContext } from '../auth';
@@ -30,6 +30,7 @@ import { assertNotControlled } from './blueprint-rules';
 import { territoryFilter } from './territory-input';
 import { runWorkflows } from './workflows';
 import { containsText, listQuery, optionalText, optionalUuid, requiredText, resolveOwner, type Page } from '../validation';
+import { assertCloneSource, cloneSource } from './clone';
 
 /** 支持的币种（定义见字典模块）/ Supported currencies (defined in the dictionaries module) */
 export { CURRENCIES };
@@ -70,7 +71,12 @@ const fields = {
 };
 
 /** 新建商机 / Create deal */
-export const dealCreateSchema = z.strictObject(fields);
+export const dealCreateSchema = z.strictObject({
+  ...fields,
+  ...cloneSource,
+  /** 复制该商机的产品明细（#86；须可见、币种一致，只复制启用的产品）/ copy that deal's line items (#86; visible, same currency, active products only) */
+  copyItemsFrom: z.uuid().optional(),
+});
 /** 更新商机 / Update deal */
 export const dealUpdateSchema = z
   .strictObject({ ...fields, amount: amountSchema, currency: z.enum(CURRENCIES), stage: z.enum(DealStage) })
@@ -170,8 +176,15 @@ export async function getDeal(ctx: AuthContext, id: string) {
  * Create a deal.
  */
 export async function createDeal(ctx: AuthContext, input: z.infer<typeof dealCreateSchema>) {
-  const { ownerId, custom, ...data } = input;
+  const { ownerId, custom, clonedFrom, copyItemsFrom, ...data } = input;
   requirePermission(ctx, 'record.create');
+  await assertCloneSource(ctx, 'DEAL', clonedFrom);
+  await assertCloneSource(ctx, 'DEAL', copyItemsFrom, 'copyItemsFrom');
+  if (copyItemsFrom) {
+    // 明细币种须与新商机一致 / item currency must match the new deal
+    const source = await prisma.deal.findFirstOrThrow({ where: { id: copyItemsFrom, organizationId: ctx.organizationId }, select: { currency: true } });
+    if (source.currency !== (data.currency ?? 'CNY')) throw new ApiError(400, 'VALIDATION_ERROR', 'Currency mismatch', { copyItemsFrom: ['currency_mismatch'] });
+  }
   assertFieldWrites(ctx, 'DEAL', data, null);
   assertOwnerAssignable(ctx, ownerId);
   await assertCampaign(ctx.organizationId, data.campaignId);
@@ -193,9 +206,25 @@ export async function createDeal(ctx: AuthContext, input: z.infer<typeof dealCre
   await assertDependencies(ctx, 'DEAL', { ...data, ownerId: owner }, cf.values);
   return prisma.$transaction(async (tx) => {
     await setActor(tx, ctx);
-    const deal = await tx.deal.create({ data: { ...data, custom: cf.values as Prisma.InputJsonValue, organizationId: ctx.organizationId, ownerId: owner }, include });
+    // 复制产品明细（快照原样复制，停用的产品跳过）；金额为明细合计，新建时直接写入（阶段历史只记一条）
+    // copy line items (snapshots as is, inactive products skipped); the amount is their sum, written on create (one history entry)
+    const items = copyItemsFrom ? await tx.dealLineItem.findMany({ where: { organizationId: ctx.organizationId, dealId: copyItemsFrom, product: { isActive: true } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }) : [];
+    const amount = items.length ? items.reduce((sum, i) => sum.plus(i.lineTotal), new Prisma.Decimal(0)) : undefined;
+    const deal = await tx.deal.create({ data: { ...data, ...(amount ? { amount } : {}), custom: cf.values as Prisma.InputJsonValue, organizationId: ctx.organizationId, ownerId: owner }, include });
+    const copiedItems = copyItemsFrom ? items.length : undefined;
+    if (items.length) {
+      await tx.dealLineItem.createMany({
+        data: items.map((i) => ({ organizationId: ctx.organizationId, dealId: deal.id, productId: i.productId, productName: i.productName, productSku: i.productSku, quantity: i.quantity, unitPrice: i.unitPrice, discountPercent: i.discountPercent, lineTotal: i.lineTotal, priceBookName: i.priceBookName })),
+      });
+    }
     const customChanges = customDiff(cf.defs, null, cf.values);
-    await audit(tx, { ...by(ctx), action: 'deal.create', entityType: 'deal', entityId: deal.id, changes: { after: snapshot('deal', deal), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}) } });
+    await audit(tx, {
+      ...by(ctx),
+      action: 'deal.create',
+      entityType: 'deal',
+      entityId: deal.id,
+      changes: { after: snapshot('deal', deal), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}), ...(clonedFrom ? { clonedFrom } : {}), ...(copiedItems !== undefined ? { copiedItems } : {}) },
+    });
     await notifyAssigned(tx, ctx, { entity: 'deal', id: deal.id }, deal.name, deal.ownerId, null);
     // 工作流可能改动记录，执行后返回最新数据 / workflows may change the record; return the latest
     if (await runWorkflows(tx, { entity: 'DEAL', before: null, after: deal, actorId: ctx.userId, meta: ctx.meta })) {
