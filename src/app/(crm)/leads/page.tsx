@@ -38,6 +38,7 @@ import type { RecordTags, Ref } from '@/lib/types';
 import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/components/CustomFields';
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 import { cloneValues } from '@/lib/clone';
+import { RelatedLookups } from '@/components/Lookup';
 
 /** 线索 / Lead */
 interface Lead {
@@ -476,6 +477,8 @@ export default function LeadsPage() {
               )}
             </Descriptions>
             <CustomFieldValues defs={customDefs} values={detail.custom} record={detail} />
+            {/* 查找字段的相关列表（#87）/ lookup related lists (#87) */}
+            <RelatedLookups entity="LEAD" id={detail.id} version={detailVersion} />
             {detail.convertedAt && (
               <Descriptions column={1} bordered size="small" title={t('convert.result')} style={{ marginTop: 24 }} data-testid="conversion-result">
                 <Descriptions.Item label={t('convert.convertedAt')}>{fmtDateTime(detail.convertedAt)}</Descriptions.Item>

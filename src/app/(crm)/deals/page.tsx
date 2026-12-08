@@ -44,6 +44,7 @@ import { MacroRunner } from '@/components/Macros';
 import { BlueprintPanel, useBlueprintStatus } from '@/components/Blueprint';
 import { CadenceEnroller, CadencePanel } from '@/components/Cadences';
 import { cloneValues } from '@/lib/clone';
+import { RelatedLookups } from '@/components/Lookup';
 
 const STAGE_COLOR: Record<string, string> = {
   QUALIFICATION: 'default',
@@ -507,6 +508,8 @@ export default function DealsPage() {
                       )}
                     </Descriptions>
                     <CustomFieldValues defs={customDefs} values={detail.custom} record={detail} />
+                    {/* 查找字段的相关列表（#87）/ lookup related lists (#87) */}
+                    <RelatedLookups entity="DEAL" id={detail.id} version={detailVersion} />
                   </>
                 ),
               },

@@ -64,3 +64,52 @@ export function LookupName({ entity, id }: { entity: LookupEntity; id: string | 
     </Link>
   );
 }
+
+/** 相关列表的一组 / one related-list group */
+interface RelatedGroup {
+  field: { key: string; label: string; entity: LookupEntity };
+  items: { id: string; name: string }[];
+  total: number;
+}
+
+/**
+ * 查找字段的相关列表（#87）：哪些可见记录通过查找字段关联了这条记录（按字段分组）；没有时不显示。
+ * Lookup related lists (#87): visible records linking this one through lookups, grouped by field; nothing when empty.
+ * @param version 变化时重新读取 / reload when it changes
+ */
+export function RelatedLookups({ entity, id, version }: { entity: LookupEntity; id: string; version?: unknown }) {
+  const [groups, setGroups] = useState<{ key: string; list: RelatedGroup[] } | null>(null);
+  const key = `${entity}:${id}:${String(version ?? '')}`;
+  useEffect(() => {
+    let live = true;
+    api<{ groups: RelatedGroup[] }>(`/api/lookup/related?entity=${entity}&id=${encodeURIComponent(id)}`)
+      .then((r) => live && setGroups({ key, list: r.groups }))
+      .catch(() => live && setGroups({ key, list: [] }));
+    return () => {
+      live = false;
+    };
+  }, [entity, id, key]);
+  const list = groups?.key === key ? groups.list : [];
+  if (!list.length) return null;
+  return (
+    <div data-testid="lookup-related" style={{ marginTop: 16 }}>
+      <Typography.Title level={5}>{t('lookup.related')}</Typography.Title>
+      {list.map((g) => (
+        <div key={g.field.key} style={{ marginBottom: 8 }} data-testid="lookup-related-group">
+          <Typography.Text type="secondary">
+            {t('lookup.relatedGroup', { entity: t(`customFields.entity.${g.field.entity}`), field: g.field.label, n: g.total })}
+          </Typography.Text>
+          <div>
+            {g.items.map((r, i) => (
+              <span key={r.id}>
+                {i > 0 && t('common.listSep')}
+                <Link href={`${PAGE[g.field.entity]}?id=${encodeURIComponent(r.id)}`}>{r.name}</Link>
+              </span>
+            ))}
+            {g.total > g.items.length && <Typography.Text type="secondary">{t('lookup.relatedMore', { n: g.total - g.items.length })}</Typography.Text>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -27,6 +27,7 @@ import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 import { ContactPortal } from '@/components/ContactPortal';
 import { PrivacyControls } from '@/components/PrivacyControls';
 import { cloneValues } from '@/lib/clone';
+import { RelatedLookups } from '@/components/Lookup';
 
 type Primary = 'true' | 'false';
 
@@ -282,6 +283,8 @@ export default function ContactsPage() {
               </Descriptions.Item>
             </Descriptions>
             <CustomFieldValues defs={customDefs} values={detail.custom} record={detail} />
+            {/* 查找字段的相关列表（#87）/ lookup related lists (#87) */}
+            <RelatedLookups entity="CONTACT" id={detail.id} />
             {perm.can('portal.manage') && <ContactPortal contactId={detail.id} />}
           </div>
         )}

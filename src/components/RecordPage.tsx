@@ -17,7 +17,7 @@ import { RecordShareButton } from './RecordShareButton';
 import { AuditChanges, actionLabel, type AuditLogEntry } from '@/components/AuditChanges';
 import { usePermissions } from '@/components/AuthProvider';
 import { computeFormula, useCustomFields, type CustomEntity, type CustomFieldDef } from '@/components/CustomFields';
-import { LookupName } from '@/components/Lookup';
+import { LookupName, RelatedLookups } from '@/components/Lookup';
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, qs } from '@/lib/api';
 import { fieldHidden, fieldReadOnly } from '@/lib/field-access';
@@ -363,6 +363,8 @@ export function RecordPage<R extends BaseRecord>({
               );
             })}
           </Card>
+          {/* 查找字段的相关列表（#87，联系人等四个对象）/ lookup related lists (#87) */}
+          <RelatedLookups entity={customEntity} id={record.id} version={tag} />
         </Col>
         <Col xs={24} lg={15}>
           <Card size="small">

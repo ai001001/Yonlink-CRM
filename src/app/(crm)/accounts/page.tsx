@@ -35,6 +35,7 @@ import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/componen
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 import { TerritoryFilter, TerritoryFormItem, TerritoryLabel, territoryFormValue, territorySubmitValue, useTerritoryOptions } from '@/components/Territories';
 import { cloneValues } from '@/lib/clone';
+import { RelatedLookups } from '@/components/Lookup';
 
 const INDUSTRIES = ['MANUFACTURING', 'IT', 'FINANCE', 'RETAIL', 'EDUCATION', 'HEALTHCARE', 'CONSTRUCTION', 'LOGISTICS', 'GOVERNMENT', 'OTHER'];
 
@@ -378,6 +379,8 @@ export default function AccountsPage() {
                       )}
                     </Descriptions>
                     <CustomFieldValues defs={customDefs} values={detail.custom} record={detail} />
+                    {/* 查找字段的相关列表（#87）/ lookup related lists (#87) */}
+                    <RelatedLookups entity="ACCOUNT" id={detail.id} />
                   </>
                 ),
               },

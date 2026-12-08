@@ -115,6 +115,7 @@
 | 销售管道自定义阶段（#84） | ✅ | ✅ | ✅ | [custom-stages.md](custom-stages.md) |
 | 查找字段（#85） | ✅ | ✅ | ✅ | [lookup-fields.md](lookup-fields.md) |
 | 复制记录（#86） | ✅ | ✅ | ✅ | [record-clone.md](record-clone.md) |
+| 查找字段的相关列表（#87） | ✅ | ✅ | ✅ | [lookup-related.md](lookup-related.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)
