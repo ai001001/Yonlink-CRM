@@ -14,7 +14,7 @@ import { App, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space
 import type { CustomEntity, CustomFieldDef } from '@/components/CustomFields';
 import { t, type MessageKey } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
-import { FORMULA_FUNCTIONS, FORMULA_MAX_LENGTH, FORMULA_RESULT_TYPES, FORMULA_STANDARD_FIELDS } from '@/lib/formula';
+import { customFieldFormulaType, FORMULA_FUNCTIONS, FORMULA_MAX_LENGTH, FORMULA_RESULT_TYPES, FORMULA_STANDARD_FIELDS } from '@/lib/formula';
 
 const TYPES: CustomFieldDef['type'][] = ['TEXT', 'TEXTAREA', 'NUMBER', 'DATE', 'PICKLIST', 'CHECKBOX', 'URL', 'EMAIL'];
 
@@ -43,7 +43,15 @@ interface FormValues {
   formulaResultType?: 'NUMBER' | 'TEXT' | 'DATE' | 'BOOLEAN';
   formulaDecimals?: number;
   lookupEntity?: 'LEAD' | 'ACCOUNT' | 'CONTACT' | 'DEAL';
+  autoPrefix?: string;
+  autoStart?: number;
+  autoDigits?: number;
 }
+
+/** 有选项的类型 / types with options */
+const OPTION_TYPES: CustomFieldDef['type'][] = ['PICKLIST', 'MULTI_PICKLIST'];
+/** 不能必填的类型 / types that cannot be required */
+const NEVER_REQUIRED: CustomFieldDef['type'][] = ['CHECKBOX', 'FORMULA', 'AUTO_NUMBER'];
 
 interface Props {
   /** 列表地址 / list URL */
@@ -70,12 +78,13 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
   const type = Form.useWatch('type', form);
   const resultType = Form.useWatch('formulaResultType', form);
   // 公式（#81）与查找（#85）只用于四个标准对象 / formulas (#81) and lookups (#85) only for the four standard entities
-  const types = formulaEntity ? [...TYPES, 'FORMULA' as const, 'LOOKUP' as const] : TYPES;
+  const types: CustomFieldDef['type'][] = formulaEntity ? [...TYPES, 'MULTI_PICKLIST', 'CURRENCY', 'PERCENT', 'AUTO_NUMBER', 'USER', 'FORMULA', 'LOOKUP'] : TYPES;
   // 可插入公式的字段：标准字段与启用的非公式自定义字段 / insertable fields: standard ones and active non-formula custom fields
   const insertable = formulaEntity
     ? [
         ...FORMULA_STANDARD_FIELDS[formulaEntity].map((f) => ({ value: f.name, label: t(f.label as MessageKey) })),
-        ...rows.filter((r) => r.type !== 'FORMULA' && r.isActive).map((r) => ({ value: r.key, label: r.label })),
+        // 公式能引用的自定义字段（不含公式、查找、多选与用户）/ custom fields formulas can reference (not formulas, lookups, multi-selects or users)
+        ...rows.filter((r) => customFieldFormulaType(r.type) && r.isActive).map((r) => ({ value: r.key, label: r.label })),
       ]
     : [];
   const labelOf = (name: string) => insertable.find((f) => f.value === name)?.label ?? name;
@@ -94,7 +103,7 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
       form.resetFields();
       form.setFieldsValue(
         f === 'new'
-          ? { label: '', type: 'TEXT', options: [], required: false, isActive: true, formulaExpression: '', formulaResultType: 'NUMBER', formulaDecimals: 2, lookupEntity: 'ACCOUNT' }
+          ? { label: '', type: 'TEXT', options: [], required: false, isActive: true, formulaExpression: '', formulaResultType: 'NUMBER', formulaDecimals: 2, lookupEntity: 'ACCOUNT', autoPrefix: '', autoStart: 1, autoDigits: 4 }
           : {
               label: f.label,
               type: f.type,
@@ -105,6 +114,8 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
               formulaResultType: f.formulaResultType ?? 'NUMBER',
               formulaDecimals: f.formulaDecimals ?? 2,
               lookupEntity: f.lookupEntity ?? undefined,
+              autoPrefix: f.autoPrefix ?? '',
+              autoDigits: f.autoDigits ?? 4,
             },
       );
       setEditing(f);
@@ -132,19 +143,27 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
 
   const save = async () => {
     const v = await form.validateFields();
-    const options = v.type === 'PICKLIST' ? (v.options ?? []) : [];
+    const options = OPTION_TYPES.includes(v.type) ? (v.options ?? []) : [];
+    const auto = v.type === 'AUTO_NUMBER';
     const formula = v.type === 'FORMULA';
     // 公式字段不能必填；小数位数只用于数字结果 / formulas are never required; decimals only for numbers
     const formulaBody = formula
       ? { formulaExpression: v.formulaExpression, formulaResultType: v.formulaResultType, ...(v.formulaResultType === 'NUMBER' ? { formulaDecimals: v.formulaDecimals ?? 2 } : {}) }
       : {};
-    const required = v.type === 'CHECKBOX' || formula ? false : !!v.required;
+    const required = NEVER_REQUIRED.includes(v.type) ? false : !!v.required;
     const ok = await run(() =>
       editing === 'new'
-        ? api(createUrl, { method: 'POST', body: { ...createExtra, label: v.label, type: v.type, options, required, ...formulaBody, ...(v.type === 'LOOKUP' ? { lookupEntity: v.lookupEntity } : {}) } })
+        ? api(createUrl, { method: 'POST', body: { ...createExtra, label: v.label, type: v.type, options, required, ...formulaBody, ...(v.type === 'LOOKUP' ? { lookupEntity: v.lookupEntity } : {}), ...(auto ? { autoPrefix: v.autoPrefix ?? '', autoStart: v.autoStart ?? 1, autoDigits: v.autoDigits ?? 4 } : {}) } })
         : api(itemUrl((editing as FieldDef).id), {
             method: 'PATCH',
-            body: { label: v.label, ...(formula ? {} : { required }), isActive: v.isActive, ...(v.type === 'PICKLIST' ? { options } : {}), ...formulaBody },
+            body: {
+              label: v.label,
+              ...(formula || auto ? {} : { required }),
+              isActive: v.isActive,
+              ...(OPTION_TYPES.includes(v.type) ? { options } : {}),
+              ...formulaBody,
+              ...(auto ? { autoPrefix: v.autoPrefix ?? '', autoDigits: v.autoDigits ?? 4 } : {}),
+            },
           }),
       t('common.saved'),
     );
@@ -170,7 +189,12 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
           { title: t('customFields.key'), render: (_, r) => <Typography.Text code>{r.key}</Typography.Text> },
           {
             title: t('customFields.type'),
-            render: (_, r) => (r.type === 'FORMULA' && r.formulaResultType ? t('customFields.formulaTypeLabel', { type: t(`customFields.formulaResult.${r.formulaResultType}`) }) : t(`customFields.type.${r.type}`)),
+            render: (_, r) =>
+              r.type === 'FORMULA' && r.formulaResultType
+                ? t('customFields.formulaTypeLabel', { type: t(`customFields.formulaResult.${r.formulaResultType}`) })
+                : r.type === 'AUTO_NUMBER'
+                  ? t('customFields.autoNumberLabel', { next: `${r.autoPrefix ?? ''}${String(r.autoNext ?? 0).padStart(r.autoDigits ?? 1, '0')}` })
+                  : t(`customFields.type.${r.type}`),
           },
           {
             title: t('customFields.options'),
@@ -215,7 +239,8 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
             <Input maxLength={50} />
           </Form.Item>
           <Form.Item name="type" label={t('customFields.type')}>
-            <Select disabled={editing !== 'new'} options={types.map((x) => ({ value: x, label: t(`customFields.type.${x}`) }))} />
+            {/* 类型较多，可输入筛选 / many types: searchable */}
+            <Select disabled={editing !== 'new'} showSearch={{ optionFilterProp: 'label' }} options={types.map((x) => ({ value: x, label: t(`customFields.type.${x}`) }))} />
           </Form.Item>
           {type === 'LOOKUP' && (
             <Form.Item name="lookupEntity" label={t('lookup.entity')} extra={editing === 'new' ? t('lookup.entityHint') : undefined}>
@@ -270,12 +295,27 @@ export function FieldManager({ listUrl, createUrl, createExtra, itemUrl, onReady
               </Form.Item>
             </>
           )}
-          {type === 'PICKLIST' && (
+          {type === 'AUTO_NUMBER' && (
+            <Space align="start" wrap>
+              <Form.Item name="autoPrefix" label={t('customFields.autoPrefix')} extra={t('customFields.autoHint')}>
+                <Input maxLength={20} style={{ width: 160 }} aria-label={t('customFields.autoPrefix')} />
+              </Form.Item>
+              {editing === 'new' && (
+                <Form.Item name="autoStart" label={t('customFields.autoStart')}>
+                  <InputNumber min={0} precision={0} aria-label={t('customFields.autoStart')} />
+                </Form.Item>
+              )}
+              <Form.Item name="autoDigits" label={t('customFields.autoDigits')}>
+                <InputNumber min={1} max={10} precision={0} aria-label={t('customFields.autoDigits')} />
+              </Form.Item>
+            </Space>
+          )}
+          {OPTION_TYPES.includes(type) && (
             <Form.Item name="options" label={t('customFields.options')} extra={t('customFields.optionsHint')} rules={[{ required: true, message: t('common.required', { field: t('customFields.options') }) }]}>
               <Select mode="tags" maxCount={50} open={false} aria-label={t('customFields.options')} />
             </Form.Item>
           )}
-          {type !== 'CHECKBOX' && type !== 'FORMULA' && (
+          {!NEVER_REQUIRED.includes(type) && (
             <Form.Item name="required" label={t('customFields.required')} valuePropName="checked">
               <Switch />
             </Form.Item>

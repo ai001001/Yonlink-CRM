@@ -16,7 +16,7 @@ import { AiSummaryButton } from '@/components/AiAssistant';
 import { RecordShareButton } from './RecordShareButton';
 import { AuditChanges, actionLabel, type AuditLogEntry } from '@/components/AuditChanges';
 import { usePermissions } from '@/components/AuthProvider';
-import { computeFormula, useCustomFields, type CustomEntity, type CustomFieldDef } from '@/components/CustomFields';
+import { computeFormula, show, useCustomFields, type CustomEntity, type CustomFieldDef } from '@/components/CustomFields';
 import { LookupName, RelatedLookups } from '@/components/Lookup';
 import { t, tEnum, type MessageKey } from '@/i18n';
 import { api, qs } from '@/lib/api';
@@ -335,8 +335,15 @@ export function RecordPage<R extends BaseRecord>({
                 );
               }
               const raw = formula ? computeFormula(d, record, customDefs) : record.custom?.[d.key];
+              // 多选、关联用户、自动编号（#88）在编辑表单中修改（自动编号只读）/ multi-selects, users and auto-numbers (#88) are edited in the form (auto-numbers are read-only)
+              const formOnly = d.type === 'MULTI_PICKLIST' || d.type === 'USER' || d.type === 'AUTO_NUMBER';
+              const currency = (record as { currency?: string | null }).currency;
               const display =
-                raw === undefined || raw === null || raw === ''
+                raw === undefined || raw === null || raw === '' || (Array.isArray(raw) && !raw.length)
+                  ? null
+                  : formOnly || d.type === 'CURRENCY' || d.type === 'PERCENT'
+                    ? show(d, raw, currency)
+                    : raw === undefined || raw === null || raw === ''
                   ? null
                   : typeof raw === 'boolean' || d.type === 'CHECKBOX'
                     ? raw
@@ -354,11 +361,11 @@ export function RecordPage<R extends BaseRecord>({
                   label={d.label}
                   display={display}
                   editor={customEditor(d)}
-                  initial={raw === undefined || raw === null ? null : String(raw)}
+                  initial={raw === undefined || raw === null || formOnly ? null : String(raw)}
                   options={options}
                   required={d.required}
-                  canEdit={canEdit && !d.readOnly && !formula}
-                  onSave={(v) => save({ custom: { [d.key]: d.type === 'CHECKBOX' ? v === 'true' : d.type === 'NUMBER' && v !== null ? v.trim() : v } })}
+                  canEdit={canEdit && !d.readOnly && !formula && !formOnly}
+                  onSave={(v) => save({ custom: { [d.key]: d.type === 'CHECKBOX' ? v === 'true' : (d.type === 'NUMBER' || d.type === 'CURRENCY' || d.type === 'PERCENT') && v !== null ? v.trim() : v } })}
                 />
               );
             })}

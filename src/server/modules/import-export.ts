@@ -152,6 +152,10 @@ async function finish(
       const ids = custom.records.map((r) => ((r.custom ?? {}) as Record<string, unknown>)[d.key]).filter((v): v is string => typeof v === 'string');
       lookupName[d.key] = await lookupNames(ctx, d.lookupEntity as LookupEntity, [...new Set(ids)]);
     }
+    // 关联用户（#88）导出为用户名称 / users (#88) export as names
+    const userName = defs.some((d) => d.type === 'USER')
+      ? new Map((await prisma.user.findMany({ where: { organizationId: ctx.organizationId }, select: { id: true, name: true } })).map((u) => [u.id, u.name]))
+      : new Map<string, string>();
     header = [...header, ...defs.map((d) => d.label)];
     rows = rows.map((r, i) => {
       const rec = (custom.records[i] ?? { custom: {} }) as Record<string, unknown>;
@@ -159,7 +163,21 @@ async function finish(
       return [
         ...r,
         ...defs.map((d) => {
-          const x = d.type === 'FORMULA' ? formulaValue(d, rec, fieldTypes, { today, hidden }) : d.type === 'LOOKUP' ? (typeof v[d.key] === 'string' ? (lookupName[d.key]?.[v[d.key] as string] ?? null) : null) : v[d.key];
+          const raw = v[d.key];
+          const x =
+            d.type === 'FORMULA'
+              ? formulaValue(d, rec, fieldTypes, { today, hidden })
+              : d.type === 'LOOKUP'
+                ? typeof raw === 'string'
+                  ? (lookupName[d.key]?.[raw] ?? null)
+                  : null
+                : d.type === 'USER'
+                  ? typeof raw === 'string'
+                    ? (userName.get(raw) ?? null)
+                    : null
+                  : Array.isArray(raw)
+                    ? raw.join('; ')
+                    : raw;
           return typeof x === 'boolean' ? translate(locale, x ? 'common.yes' : 'common.no') : (x ?? null);
         }),
       ];
@@ -613,6 +631,9 @@ export function canEditRecord(ctx: AuthContext, ownerId: string | null, entity: 
   }
 }
 
+/** 不能导入的自定义字段类型：公式、查找、自动编号、关联用户（#81、#85、#88）/ custom field types that cannot be imported */
+export const NOT_IMPORTABLE = new Set<string>(['FORMULA', 'LOOKUP', 'AUTO_NUMBER', 'USER']);
+
 /** 自定义字段在对应关系中的前缀 / prefix of custom fields in mappings */
 export const CUSTOM = 'custom.';
 
@@ -711,7 +732,7 @@ export async function analyzeImport(ctx: AuthContext, entity: ImportEntity, inpu
   if (!table.length) throw new ApiError(400, 'VALIDATION_ERROR', 'No data rows', { csv: ['no_rows'] });
   const header = table[0]!.map((h) => h.trim());
   const defs = COLUMNS[entity];
-  const customDefs = (await fieldsOf(ctx.organizationId, FIELD_ENTITY[entity])).filter((d) => d.isActive && d.type !== 'FORMULA' && d.type !== 'LOOKUP');
+  const customDefs = (await fieldsOf(ctx.organizationId, FIELD_ENTITY[entity])).filter((d) => d.isActive && !NOT_IMPORTABLE.has(d.type));
   const locale = input.lang ?? DEFAULT_LOCALE;
   return {
     headers: header,
@@ -746,7 +767,7 @@ export async function importCsv(ctx: AuthContext, entity: BaseImportEntity, inpu
   const defs = COLUMNS[entity];
   const fieldEntity = FIELD_ENTITY[entity];
   // 公式字段不能导入 / formula fields cannot be imported
-  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive && d.type !== 'FORMULA' && d.type !== 'LOOKUP');
+  const customDefs = (await fieldsOf(ctx.organizationId, fieldEntity)).filter((d) => d.isActive && !NOT_IMPORTABLE.has(d.type));
   const lockedKeys = lockedCustomKeys(ctx, fieldEntity);
   const { indexOf, customCols, unknownColumns } = mapColumns(header, defs, customDefs, input.mapping);
   const missing = defs.filter((d) => d.required && indexOf[d.field] === undefined);

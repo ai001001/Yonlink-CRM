@@ -71,11 +71,22 @@ async function catalogOf(organizationId: string, entity: CustomEntity): Promise<
   const targets = new Set(STANDARD_TARGETS[entity]);
   for (const d of await fieldsOf(organizationId, entity)) {
     // 公式字段只读且不保存值，不能作条件或目标 / formula fields are read-only and unstored: neither conditions nor targets
-    if (!d.isActive || d.type === 'FORMULA') continue;
+    // 自动编号（#88）由系统生成，同样排除 / auto-numbers (#88) are system-generated: excluded too
+    if (!d.isActive || d.type === 'FORMULA' || d.type === 'AUTO_NUMBER') continue;
     const key = CUSTOM + d.key;
     targets.add(key);
+    // 多选与关联用户（#88）只能作目标，不作条件 / multi-selects and users (#88) are targets only, not conditions
+    if (d.type === 'MULTI_PICKLIST' || d.type === 'USER') continue;
     conditions[key] =
-      d.type === 'PICKLIST' ? { type: 'enum', values: d.options as string[] } : d.type === 'CHECKBOX' ? { type: 'enum', values: ['true', 'false'] } : d.type === 'NUMBER' ? { type: 'number' } : d.type === 'DATE' ? { type: 'date' } : { type: 'text' };
+      d.type === 'PICKLIST'
+        ? { type: 'enum', values: d.options as string[] }
+        : d.type === 'CHECKBOX'
+          ? { type: 'enum', values: ['true', 'false'] }
+          : d.type === 'NUMBER' || d.type === 'CURRENCY' || d.type === 'PERCENT'
+            ? { type: 'number' }
+            : d.type === 'DATE'
+              ? { type: 'date' }
+              : { type: 'text' };
   }
   return { conditions, targets };
 }
@@ -230,7 +241,7 @@ export async function deleteLayoutRule(ctx: AuthContext, id: string): Promise<vo
 const valueOf = (record: Record<string, unknown>, custom: Record<string, unknown>, field: string) => (field.startsWith(CUSTOM) ? custom[field.slice(CUSTOM.length)] : record[field]);
 
 /** 是否为空 / whether a value is empty */
-const isEmpty = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+const isEmpty = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && !v.length);
 
 /**
  * 按启用的规则检查写入后的记录：满足条件的规则要求的字段必须有值；对用户隐藏或只读的字段不要求。

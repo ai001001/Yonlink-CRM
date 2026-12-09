@@ -78,6 +78,26 @@ export async function pickOption(page: Page, scope: Locator, label: string, opti
 }
 
 /**
+ * 在可搜索的单选下拉框中输入选项文字后选择（选项多于可视区域、虚拟列表未渲染时使用），按结果确认。
+ * Pick from a searchable single select by typing the option first (for long, virtualised lists), confirmed by outcome.
+ * @param scope 字段所在的范围（对话框或表单）/ scope containing the field
+ */
+export async function searchPick(page: Page, scope: Locator, label: string, option: string): Promise<void> {
+  const select = scope.getByLabel(label, { exact: true });
+  const box = select.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
+  await dropdownsClosed(page);
+  await expect(async () => {
+    if (!(await box.textContent())?.includes(option)) {
+      await select.click({ timeout: 2000 });
+      await select.fill(option, { timeout: 2000 });
+      await page.locator('.ant-select-dropdown:visible').last().getByTitle(option, { exact: true }).click({ timeout: 2000 });
+    }
+    await expect(box).toContainText(option, { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+  await dropdownsClosed(page);
+}
+
+/**
  * 打开下拉框读取选项文字后关闭。打开前等其他下拉框关闭，读完按 Esc 并等关闭完成。
  * Open a select, read its option texts and close it; waits for other dropdowns to close first and for this one to
  * close afterwards.

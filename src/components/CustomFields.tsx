@@ -16,6 +16,8 @@ import { fieldHidden, fieldReadOnly } from '@/lib/field-access';
 import { LayoutContext } from '@/lib/layout-rules';
 import { formulaFieldTypes, formulaValue } from '@/lib/formula';
 import { LookupInput, LookupName, type LookupEntity } from './Lookup';
+import { fmtMoney } from '@/lib/format';
+import { useOwners } from '@/lib/hooks';
 
 /** 对象 / entity */
 export type CustomEntity = 'LEAD' | 'ACCOUNT' | 'CONTACT' | 'DEAL';
@@ -25,7 +27,7 @@ export interface CustomFieldDef {
   entity: CustomEntity;
   key: string;
   label: string;
-  type: 'TEXT' | 'TEXTAREA' | 'NUMBER' | 'DATE' | 'PICKLIST' | 'CHECKBOX' | 'URL' | 'EMAIL' | 'FORMULA' | 'LOOKUP';
+  type: 'TEXT' | 'TEXTAREA' | 'NUMBER' | 'DATE' | 'PICKLIST' | 'CHECKBOX' | 'URL' | 'EMAIL' | 'FORMULA' | 'LOOKUP' | 'MULTI_PICKLIST' | 'CURRENCY' | 'PERCENT' | 'AUTO_NUMBER' | 'USER';
   options: string[];
   required: boolean;
   isActive: boolean;
@@ -35,6 +37,10 @@ export interface CustomFieldDef {
   formulaDecimals?: number | null;
   /** 查找字段关联的对象（仅 LOOKUP，#85）/ linked entity (LOOKUP only, #85) */
   lookupEntity?: LookupEntity | null;
+  /** 自动编号设置（仅 AUTO_NUMBER，#88）/ auto-number settings (AUTO_NUMBER only, #88) */
+  autoPrefix?: string | null;
+  autoNext?: number | null;
+  autoDigits?: number | null;
   /** 当前用户只读（字段权限）/ read-only for the current user (field permissions) */
   readOnly?: boolean;
 }
@@ -61,8 +67,9 @@ export function useCustomFields(entity: CustomEntity): CustomFieldDef[] {
 export function CustomFieldItems({ defs }: { defs: CustomFieldDef[] }) {
   // 布局规则（#78）：未满足条件的“显示”字段隐藏；满足条件时可要求必填 / layout rules (#78): hidden until shown; may be required
   const layout = useContext(LayoutContext);
-  // 公式字段只读，不在表单中填写 / formula fields are read-only and not in forms
-  const visibleDefs = defs.filter((d) => d.type !== 'FORMULA' && !layout?.hidden.has(`custom.${d.key}`));
+  // 公式与自动编号只读，不在表单中填写 / formulas and auto-numbers are read-only and not in forms
+  const visibleDefs = defs.filter((d) => d.type !== 'FORMULA' && d.type !== 'AUTO_NUMBER' && !layout?.hidden.has(`custom.${d.key}`));
+  const users = useOwners();
   if (!visibleDefs.length) return null;
   return (
     <div data-testid="custom-field-items">
@@ -102,6 +109,25 @@ export function CustomFieldItems({ defs }: { defs: CustomFieldDef[] }) {
             return (
               <Form.Item key={d.key} name={name} label={d.label} rules={rules}>
                 <Select allowClear options={(layout?.options.get(`custom.${d.key}`) ?? d.options).filter((o) => d.options.includes(o)).map((o) => ({ value: o, label: o }))} disabled={disabled} />
+              </Form.Item>
+            );
+          case 'MULTI_PICKLIST':
+            return (
+              <Form.Item key={d.key} name={name} label={d.label} rules={rules}>
+                <Select mode="multiple" allowClear options={d.options.map((o) => ({ value: o, label: o }))} disabled={disabled} />
+              </Form.Item>
+            );
+          case 'CURRENCY':
+          case 'PERCENT':
+            return (
+              <Form.Item key={d.key} name={name} label={d.label} rules={rules}>
+                <InputNumber<string> stringMode precision={2} style={{ width: '100%' }} disabled={disabled} suffix={d.type === 'PERCENT' ? '%' : undefined} />
+              </Form.Item>
+            );
+          case 'USER':
+            return (
+              <Form.Item key={d.key} name={name} label={d.label} rules={rules}>
+                <Select allowClear showSearch optionFilterProp="label" options={users.filter((u) => u.isActive !== false).map((u) => ({ value: u.id, label: u.name }))} disabled={disabled} />
               </Form.Item>
             );
           case 'LOOKUP':
@@ -162,9 +188,37 @@ export function customValue(d: CustomFieldDef, record: { custom?: unknown } | nu
   return (record.custom as Record<string, unknown> | null | undefined)?.[d.key];
 }
 
-/** 值的显示 / display a value */
-function show(d: CustomFieldDef, v: unknown): React.ReactNode {
-  if (v === undefined || v === null || v === '') return '—';
+/** 用户名称（全部用户只读取一次）/ a user's name (the user list is loaded once) */
+let usersOnce: Promise<Map<string, string>> | null = null;
+export function UserName({ id }: { id: string }) {
+  const [names, setNames] = useState<Map<string, string> | null>(null);
+  useEffect(() => {
+    let live = true;
+    usersOnce ??= api<{ items: { id: string; name: string }[] }>('/api/users')
+      .then((r) => new Map(r.items.map((u) => [u.id, u.name])))
+      .catch(() => {
+        usersOnce = null;
+        return new Map<string, string>();
+      });
+    void usersOnce.then((m) => live && setNames(m));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!names) return <>…</>;
+  return <>{names.get(id) ?? t('lookup.unavailable')}</>;
+}
+
+/**
+ * 值的显示；货币按记录的币种（商机）或本币。
+ * Display a value; currency follows the record's currency (deals) or the base currency.
+ */
+export function show(d: CustomFieldDef, v: unknown, currency?: string | null): React.ReactNode {
+  if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) return '—';
+  if (Array.isArray(v)) return v.join(t('common.listSep'));
+  if (d.type === 'CURRENCY') return fmtMoney(String(v), currency ?? 'CNY');
+  if (d.type === 'PERCENT') return `${String(v)}%`;
+  if (d.type === 'USER') return <UserName id={String(v)} />;
   if (d.type === 'CHECKBOX' || typeof v === 'boolean') return v ? t('common.yes') : t('common.no');
   if (d.type === 'LOOKUP') return <LookupName entity={d.lookupEntity ?? 'ACCOUNT'} id={String(v)} />;
   if (d.type === 'URL')
@@ -188,7 +242,7 @@ export function CustomFieldValues({ defs, values, record }: { defs: CustomFieldD
     <Descriptions column={2} bordered size="small" title={t('customFields.section')} style={{ marginTop: 16 }} data-testid="custom-field-values">
       {defs.map((d) => (
         <Descriptions.Item key={d.key} label={d.label} span={d.type === 'TEXTAREA' ? 2 : 1}>
-          <span style={{ whiteSpace: d.type === 'TEXTAREA' ? 'pre-wrap' : undefined }}>{show(d, valueOf(d))}</span>
+          <span style={{ whiteSpace: d.type === 'TEXTAREA' ? 'pre-wrap' : undefined }}>{show(d, valueOf(d), (record as { currency?: string } | undefined)?.currency)}</span>
         </Descriptions.Item>
       ))}
     </Descriptions>

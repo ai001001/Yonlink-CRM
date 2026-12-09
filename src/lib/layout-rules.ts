@@ -126,7 +126,7 @@ export const clearLayoutRules = () => {
 
 /** 取值：自定义字段从 custom 取 / read a value; custom fields come from `custom` */
 const valueOf = (values: Record<string, unknown>, field: string) => (field.startsWith('custom.') ? (values.custom as Record<string, unknown> | undefined)?.[field.slice(7)] : values[field]);
-const empty = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+const empty = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && !v.length);
 
 /**
  * 条件是否成立（与服务端一致：勾选为 true/false 字符串）。

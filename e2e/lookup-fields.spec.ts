@@ -5,7 +5,7 @@
  * the detail, then delete the field.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { nav, pickOption, signIn } from './helpers';
+import { nav, pickOption, searchPick, signIn } from './helpers';
 
 const SAVE = /保\s*存/;
 
@@ -33,7 +33,7 @@ test('新建查找字段并在商机中关联联系人 / create a lookup and lin
     await page.getByTestId('custom-field-new').click();
     const dialog = page.getByRole('dialog', { name: '新建字段' });
     await dialog.getByLabel('字段名称').fill(label);
-    await pickOption(page, dialog, '类型', '查找（关联记录）');
+    await searchPick(page, dialog, '类型', '查找（关联记录）');
     await pickOption(page, dialog, '关联对象', '联系人');
     await dialog.getByRole('button', { name: SAVE }).click();
     await expect(dialog).toBeHidden();

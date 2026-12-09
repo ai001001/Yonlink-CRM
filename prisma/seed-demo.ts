@@ -22,7 +22,7 @@ import { INDUSTRIES, LEAD_SOURCES } from '../src/server/modules/dictionaries';
 import { compileFormula, formulaFieldTypes } from '../src/lib/formula';
 import { DealStage } from '../src/generated/prisma/enums';
 import { DEFAULT_PROBABILITY } from '../src/server/modules/picklists';
-import { buildDemoData, dealCreatedDaysAgo, demoStagePath, demoAttachments, demoDuplicates, DEMO_CAMPAIGNS, demoCampaignFor, demoContactRoles, demoDealCompetitors, demoTickets, DEMO_TICKET_COMMENTS, DEMO_SLA_HOURS, DEMO_KB_ARTICLES, DEMO_PRICE_BOOKS, DEMO_PURCHASE_ORDERS, DEMO_SCORING, DEMO_ACCOUNT_SCORING, DEMO_CONTACT_SCORING, DEMO_DEAL_SCORING, DEMO_ASSIGNMENT_RULES, DEMO_WEB_FORMS, DEMO_WORKFLOWS, DEMO_APPROVAL, DEMO_WEBHOOK, DEMO_VALIDATION_RULES, DEMO_CUSTOM_FIELDS, DEMO_FORMULA_FIELDS, DEMO_LOOKUP_FIELD, DEMO_TERRITORIES, DEMO_MODULES, DEMO_MODULE_REPORT, DEMO_MODULE_WORKFLOW, DEMO_PICKLISTS, DEMO_REPORTS, DEMO_ROLES, DEMO_FIELD_PERMISSIONS, DEMO_REPORTS_TO, DEMO_SHARING, DEMO_RECORD_SHARE, DEMO_PIPELINES, DEMO_CUSTOM_STAGE, inDemoRenewal, DEMO_DASHBOARD, DEMO_MACROS, DEMO_BLUEPRINT, DEMO_CADENCES, DEMO_CADENCE_ENROLL, DEMO_PORTAL, DEMO_TRANSFERS, DEMO_WAREHOUSES, DEMO_VENDORS, DEMO_RATES, demoRateOn, demoInvoices, demoNotifications, demoOrders, DEMO_ORG_NAME, DEMO_TAGS, DEMO_TARGET_MONTHS, DEMO_TARGETS, demoTagAssignments, demoTagId, demoTargetAmount, DEMO_USERS, LEGACY_DEMO_ORG_NAMES, type OwnerKey } from './demo-data';
+import { buildDemoData, dealCreatedDaysAgo, demoStagePath, demoAttachments, demoDuplicates, DEMO_CAMPAIGNS, demoCampaignFor, demoContactRoles, demoDealCompetitors, demoTickets, DEMO_TICKET_COMMENTS, DEMO_SLA_HOURS, DEMO_KB_ARTICLES, DEMO_PRICE_BOOKS, DEMO_PURCHASE_ORDERS, DEMO_SCORING, DEMO_ACCOUNT_SCORING, DEMO_CONTACT_SCORING, DEMO_DEAL_SCORING, DEMO_ASSIGNMENT_RULES, DEMO_WEB_FORMS, DEMO_WORKFLOWS, DEMO_APPROVAL, DEMO_WEBHOOK, DEMO_VALIDATION_RULES, DEMO_CUSTOM_FIELDS, DEMO_FORMULA_FIELDS, DEMO_LOOKUP_FIELD, DEMO_AUTO_NUMBER_FIELD, DEMO_TERRITORIES, DEMO_MODULES, DEMO_MODULE_REPORT, DEMO_MODULE_WORKFLOW, DEMO_PICKLISTS, DEMO_REPORTS, DEMO_ROLES, DEMO_FIELD_PERMISSIONS, DEMO_REPORTS_TO, DEMO_SHARING, DEMO_RECORD_SHARE, DEMO_PIPELINES, DEMO_CUSTOM_STAGE, inDemoRenewal, DEMO_DASHBOARD, DEMO_MACROS, DEMO_BLUEPRINT, DEMO_CADENCES, DEMO_CADENCE_ENROLL, DEMO_PORTAL, DEMO_TRANSFERS, DEMO_WAREHOUSES, DEMO_VENDORS, DEMO_RATES, demoRateOn, demoInvoices, demoNotifications, demoOrders, DEMO_ORG_NAME, DEMO_TAGS, DEMO_TARGET_MONTHS, DEMO_TARGETS, demoTagAssignments, demoTagId, demoTargetAmount, DEMO_USERS, LEGACY_DEMO_ORG_NAMES, type OwnerKey } from './demo-data';
 
 export { DEMO_ORG_NAME };
 
@@ -905,6 +905,19 @@ export async function seedDemo(options: { reset?: boolean } = {}): Promise<void>
           const contactId = firstContact.get(d.accountId);
           if (contactId) await tx.deal.update({ where: { id: d.id }, data: { custom: { ...(d.custom as Record<string, unknown>), [key]: contactId } as Prisma.InputJsonValue } });
         }
+      }
+
+      // 自动编号（#88）：已有客户按创建顺序补号，下一个号码接续 / auto-number (#88): number existing accounts in order, continue after them
+      {
+        const f = DEMO_AUTO_NUMBER_FIELD;
+        const key = `cf_${createHash('sha256').update(`${o}:${f.label}`).digest('hex').slice(0, 8)}`;
+        const rows = await tx.account.findMany({ where: { organizationId: o }, select: { id: true, custom: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+        for (const [i, r] of rows.entries()) {
+          await tx.account.update({ where: { id: r.id }, data: { custom: { ...(r.custom as Record<string, unknown>), [key]: `${f.prefix}${String(i + 1).padStart(f.digits, '0')}` } as Prisma.InputJsonValue } });
+        }
+        await tx.customField.create({
+          data: { organizationId: o, entity: f.entity, key, label: f.label, type: 'AUTO_NUMBER', autoPrefix: f.prefix, autoDigits: f.digits, autoNext: BigInt(rows.length + 1), position: DEMO_CUSTOM_FIELDS.length + DEMO_FORMULA_FIELDS.length + 1 },
+        });
       }
 
       // 退订邮件（#83）：第一条“不合格”线索与第一个联系人 / email opt-out (#83): the first unqualified lead and the first contact

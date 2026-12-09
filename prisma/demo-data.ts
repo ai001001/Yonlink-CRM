@@ -1488,6 +1488,12 @@ export const DEMO_CUSTOM_FIELDS: { entity: 'LEAD' | 'ACCOUNT' | 'CONTACT' | 'DEA
 export const DEMO_LOOKUP_FIELD = { entity: 'DEAL', label: '【演示】技术对接人', lookupEntity: 'CONTACT' } as const;
 
 /**
+ * 演示自动编号字段（#88，演示数据）：已有客户按创建顺序补编号，之后新建的客户由数据库继续编号。
+ * Demo auto-number field (#88, demo data): existing accounts are numbered in creation order; the database numbers new ones.
+ */
+export const DEMO_AUTO_NUMBER_FIELD = { entity: 'ACCOUNT', label: '【演示】客户编号', prefix: 'KH-', digits: 4 } as const;
+
+/**
  * 演示公式字段（#81，演示数据）：表达式中的自定义字段用 keyOf(名称) 取得键。
  * Demo formula fields (#81, demo data): custom fields in expressions are looked up with keyOf(label).
  */

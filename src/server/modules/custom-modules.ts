@@ -32,7 +32,7 @@ import { prisma } from '../db';
 import { ApiError, notFound } from '../errors';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, can, requirePermission, visible } from '../permissions';
 import { containsText, listQuery, optionalText, optionalUuid, requiredText, resolveOwner, type Page } from '../validation';
-import { checkFieldDef, customDiff, customFieldUpdateSchema, customInput, fieldOptions, mergeCustom } from './custom-fields';
+import { STANDARD_ONLY_TYPES, checkFieldDef, customDiff, customFieldUpdateSchema, customInput, fieldOptions, mergeCustom } from './custom-fields';
 import { flattenCustomRecord, runWorkflows } from './workflows';
 
 /** 每组织最多模块数 / max modules per organization */
@@ -51,7 +51,7 @@ export const moduleFieldCreateSchema = z
   .strictObject({
     label: requiredText(50),
     // 自定义模块不支持公式字段（#81）/ custom modules have no formula fields (#81)
-    type: z.enum(CustomFieldType).refine((v) => v !== CustomFieldType.FORMULA && v !== CustomFieldType.LOOKUP, 'not_allowed'),
+    type: z.enum(CustomFieldType).refine((v) => !STANDARD_ONLY_TYPES.has(v), 'not_allowed'),
     options: fieldOptions.default([]),
     required: z.boolean().default(false),
   })

@@ -721,6 +721,8 @@ export const FORMULA_STANDARD_FIELDS: Record<FormulaEntity, { name: string; type
 export function customFieldFormulaType(type: string): FormulaType | null {
   switch (type) {
     case 'NUMBER':
+    case 'CURRENCY':
+    case 'PERCENT':
       return 'NUMBER';
     case 'DATE':
       return 'DATE';
@@ -728,6 +730,8 @@ export function customFieldFormulaType(type: string): FormulaType | null {
       return 'BOOLEAN';
     case 'FORMULA':
     case 'LOOKUP':
+    case 'MULTI_PICKLIST':
+    case 'USER':
       // 公式与查找字段不可引用 / formulas and lookups cannot be referenced
       return null;
     default:

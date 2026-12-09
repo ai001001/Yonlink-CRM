@@ -7,7 +7,7 @@
  * formula inputs. The new field is deleted at the end.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { nav, pickOption as pick } from './helpers';
+import { nav, searchPick } from './helpers';
 
 const SAVE = /保\s*存/;
 
@@ -34,7 +34,7 @@ test('管理员：新建商机公式字段并在详情中查看结果 / admin: c
   await page.getByTestId('custom-field-new').click();
   const dialog = page.getByRole('dialog', { name: '新建字段' });
   await dialog.getByLabel('字段名称').fill('E2E 双倍金额');
-  await pick(page, dialog, '类型', '公式');
+  await searchPick(page, dialog, '类型', '公式');
   await expect(dialog.getByLabel('必填')).toHaveCount(0);
   await expect(dialog).toContainText('可用函数：');
   // 先输入错误的公式 / an invalid formula first
