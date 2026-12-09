@@ -19,6 +19,7 @@ import { TagEditor, TagFilter, TagList, tagsOf } from '@/components/Tags';
 import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
+import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
 import { FollowButton } from '@/components/FollowButton';
 import { NotesPanel } from '@/components/NotesPanel';
 import { AccountModuleRecords } from '@/components/AccountModuleRecords';
@@ -75,6 +76,9 @@ export default function AccountsPage() {
   const [cloneFrom, setCloneFrom] = useState<Account | null>(null);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Account | null>(null);
+  // 记录锁定（#90）：锁定且不能豁免时隐藏编辑入口 / record locking (#90): hide edit actions when locked and not exempt
+  const lock = useRecordLock(detail ? 'ACCOUNT' : null, detail?.id, (detail as { updatedAt?: string } | null)?.updatedAt ?? 0);
+  const detailEditable = !!detail && perm.canEdit(detail, 'ACCOUNT') && lock?.canEdit !== false;
   const [importing, setImporting] = useState(false);
 
   const openDetail = useCallback(
@@ -309,7 +313,7 @@ export default function AccountsPage() {
                   {t('clone.action')}
                 </Button>
               )}
-              {perm.canEdit(detail, 'ACCOUNT') && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
+              {detailEditable && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
             </Space>
           )
         }
@@ -317,6 +321,7 @@ export default function AccountsPage() {
         {/* 单条共享（#82）：放在内容顶部，标题栏放不下时会挡住关闭按钮 / manual sharing (#82): at the top of the body; in the header it would cover the close button */}
         {detail && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+            <RecordLockTag status={lock} />
             <RecordShareButton entity="ACCOUNT" recordId={detail.id} />
             <FollowButton entity="ACCOUNT" recordId={detail.id} />
           </div>
@@ -401,7 +406,7 @@ export default function AccountsPage() {
                 label: `${t('accounts.tabContacts')} (${detail.contacts?.length ?? 0})`,
                 children: (
                   <ContactsPanel
-                    editable={perm.canEdit(detail, 'ACCOUNT')}
+                    editable={detailEditable}
                     accountId={detail.id}
                     contacts={detail.contacts ?? []}
                     onChanged={() => {

@@ -873,6 +873,12 @@ export function demoNotifications(data: ReturnType<typeof buildDemoData>): DemoN
 }
 
 /**
+ * 演示记录锁定规则（#90，演示数据）：赢单商机锁定，销售经理可修改（系统管理员总是可以）。
+ * Demo record lock rule (#90, demo data): won deals are locked; managers may still edit (admins always may).
+ */
+export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 'DEAL', conditions: [{ field: 'stage', op: 'EQUALS', value: 'CLOSED_WON' }], exemptRoles: ['MANAGER'] } as const;
+
+/**
  * 演示关注与提及（#89，演示数据）：管理员关注经理负责的前两个未结束商机；经理在第一个商机的备注中提到管理员。
  * Demo follows and mentions (#89, demo data): the admin follows the manager's first two open deals; the manager
  * mentions the admin in a note on the first.

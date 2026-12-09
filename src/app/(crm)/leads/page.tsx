@@ -28,6 +28,7 @@ import { TagEditor, TagFilter, TagList, tagsOf } from '@/components/Tags';
 import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
+import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
 import { FollowButton } from '@/components/FollowButton';
 import { PrivacyControls } from '@/components/PrivacyControls';
 import { ScoreDetail, ScoreFilters, ScoreTag, ScoringRulesModal, useScoring } from '@/components/Scoring';
@@ -119,6 +120,9 @@ export default function LeadsPage() {
   const [cloneFrom, setCloneFrom] = useState<Lead | null>(null);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Lead | null>(null);
+  // 记录锁定（#90）：锁定且不能豁免时隐藏编辑入口 / record locking (#90): hide edit actions when locked and not exempt
+  const lock = useRecordLock(detail ? 'LEAD' : null, detail?.id, (detail as { updatedAt?: string } | null)?.updatedAt ?? 0);
+  const detailEditable = !!detail && perm.canEdit(detail, 'LEAD') && lock?.canEdit !== false;
   const blueprint = useBlueprintStatus('LEAD');
   /** 宏执行后递增，使详情内的面板重新加载 / bumped after a macro run so the detail panels reload */
   const [detailVersion, setDetailVersion] = useState(0);
@@ -392,14 +396,14 @@ export default function LeadsPage() {
         extra={
           detail && (
             <Space>
-              {!detail.convertedAt && perm.canEdit(detail, 'LEAD') && perm.canCreate && (
+              {!detail.convertedAt && detailEditable && perm.canCreate && (
                 <Button type="primary" icon={<SwapOutlined />} onClick={() => setConverting(detail)}>
                   {t('convert.action')}
                 </Button>
               )}
-              {perm.canEdit(detail, 'LEAD') && !detail.convertedAt && <CadenceEnroller entity="LEAD" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />}
-              {perm.canEdit(detail, 'LEAD') && <MacroRunner entity="LEAD" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />}
-              {perm.canEdit(detail, 'LEAD') && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
+              {detailEditable && !detail.convertedAt && <CadenceEnroller entity="LEAD" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />}
+              {detailEditable && <MacroRunner entity="LEAD" ids={[detail.id]} names={{ [detail.id]: detail.name }} onDone={() => void refreshDetail(detail.id)} />}
+              {detailEditable && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
             </Space>
           )
         }
@@ -416,6 +420,7 @@ export default function LeadsPage() {
                 void reload();
               }}
             />
+            <RecordLockTag status={lock} />
             <RecordShareButton entity="LEAD" recordId={detail.id} />
             <FollowButton entity="LEAD" recordId={detail.id} />
             {/* 复制（#86）/ clone (#86) */}
@@ -428,7 +433,7 @@ export default function LeadsPage() {
         )}
         {detail && (
           <Fragment key={detailVersion}>
-            <CadencePanel entity="LEAD" id={detail.id} editable={perm.canEdit(detail, 'LEAD')} version={detailVersion} />
+            <CadencePanel entity="LEAD" id={detail.id} editable={detailEditable} version={detailVersion} />
             <BlueprintPanel entity="LEAD" record={detail as unknown as { id: string } & Record<string, unknown>} onDone={() => void refreshDetail(detail.id)} />
             <Descriptions column={2} bordered size="small">
               <Descriptions.Item label={t('leads.name')}>{detail.name}</Descriptions.Item>

@@ -20,6 +20,7 @@ import { prisma } from '../db';
 import { assertFieldWrites, hiddenFields, maskRecords } from '../field-security';
 import { ApiError } from '../errors';
 import { assertCanUpdate, assertOwnerAssignable, requirePermission, visible } from '../permissions';
+import { assertNotLocked } from './record-locks';
 import { notifyAssigned } from './notifications';
 import { recycle } from './recycle-bin';
 import { MAX_TAGS_PER_RECORD } from './tags';
@@ -193,6 +194,8 @@ export async function mergeDuplicates(ctx: AuthContext, input: z.infer<typeof me
     const byId = new Map(records.map((r) => [r.id, r]));
     const master = byId.get(input.masterId)!;
     assertCanUpdate(ctx, master);
+    // 锁定的记录不能参与合并（#90）/ locked records cannot be merged (#90)
+    for (const r of records) await assertNotLocked(ctx, input.entity === 'leads' ? 'LEAD' : 'ACCOUNT', r, tx);
     if (input.entity === 'leads' && records.some((r) => r.status === 'CONVERTED')) {
       throw new ApiError(409, 'CONFLICT', 'Converted leads cannot be merged', { ids: ['converted'] });
     }

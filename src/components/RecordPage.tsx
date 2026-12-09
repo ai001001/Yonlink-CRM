@@ -14,6 +14,7 @@ import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { AiSummaryButton } from '@/components/AiAssistant';
 import { FollowButton } from './FollowButton';
+import { RecordLockTag, useRecordLock } from './RecordLock';
 import { RecordShareButton } from './RecordShareButton';
 import { AuditChanges, actionLabel, type AuditLogEntry } from '@/components/AuditChanges';
 import { usePermissions } from '@/components/AuthProvider';
@@ -259,10 +260,13 @@ export function RecordPage<R extends BaseRecord>({
       .catch(() => setRecord('missing'));
   }, [path, id]);
   useEffect(reload, [reload]);
+  // 记录锁定（#90，联系人没有锁定规则）/ record locking (#90; contacts have no lock rules)
+  const loaded = record && record !== 'missing' ? record : null;
+  const lock = useRecordLock(customEntity !== 'CONTACT' && loaded ? customEntity : null, loaded?.id, `${loaded?.updatedAt ?? ''}:${version}`);
 
   if (record === 'missing') return <Result status="404" title={t('record.notFound')} extra={<Link href={listPath}>{t('record.back')}</Link>} />;
   if (!record) return null;
-  const canEdit = (canEditRecord ? canEditRecord(record) : perm.canEdit({ ownerId: record.ownerId ?? null }, customEntity === 'CONTACT' ? undefined : customEntity)) && (extraEditable ? extraEditable(record) : true);
+  const canEdit = (canEditRecord ? canEditRecord(record) : perm.canEdit({ ownerId: record.ownerId ?? null }, customEntity === 'CONTACT' ? undefined : customEntity)) && (extraEditable ? extraEditable(record) : true) && lock?.canEdit !== false;
 
   const save = async (body: Record<string, unknown>) => {
     try {
@@ -294,6 +298,7 @@ export function RecordPage<R extends BaseRecord>({
             {/* AI 摘要（已配置且已开启时显示）/ AI summary (shown when configured and enabled) */}
             <AiSummaryButton entity={timelineEntity} id={record.id} />
             {/* 单条共享（#82，联系人随客户）/ manual sharing (#82; contacts follow accounts) */}
+            <RecordLockTag status={lock} />
             {customEntity !== 'CONTACT' && <RecordShareButton entity={customEntity} recordId={record.id} />}
             {customEntity !== 'CONTACT' && <FollowButton entity={customEntity} recordId={record.id} />}
             <Link href={listPath}>{t('record.back')}</Link>

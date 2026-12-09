@@ -10,6 +10,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
+import { assertNotLocked } from './record-locks';
 import { notifyFollowers } from './follows';
 import { assertOption, lockCustomOption, picklistCode } from './picklists';
 import { detachSharedActivities } from './activities';
@@ -167,6 +168,8 @@ export async function createLead(ctx: AuthContext, input: z.infer<typeof leadCre
 export async function updateLead(ctx: AuthContext, id: string, input: z.infer<typeof leadUpdateSchema>, opts: { expectedStatus?: LeadStatus } = {}) {
   const current = await getLead(ctx, id);
   assertCanUpdate(ctx, current, 'LEAD');
+  // 记录锁定规则（#90）/ record lock rules (#90)
+  await assertNotLocked(ctx, 'LEAD', current);
   const { ownerId, custom, ...data } = input;
   assertFieldWrites(ctx, 'LEAD', data, current);
   assertOwnerAssignable(ctx, ownerId, current.ownerId);
@@ -218,6 +221,7 @@ export async function deleteLead(ctx: AuthContext, id: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const lead = await tx.lead.findFirst({ where: { id, ...visible(ctx) } });
     if (!lead) throw notFound();
+    await assertNotLocked(ctx, 'LEAD', lead, tx);
     // 先放入回收站（快照），再删除 / snapshot into the recycle bin, then delete
     await recycle(tx, ctx, 'lead', id, lead.company ? `${lead.name}（${lead.company}）` : lead.name);
     await detachSharedActivities(tx, ctx.organizationId, 'leadId', id);
@@ -264,6 +268,7 @@ export async function convertLead(ctx: AuthContext, id: string, input: z.infer<t
   const lead = await getLead(ctx, id);
   // 转化会修改线索并新建记录 / conversion edits the lead and creates records
   assertCanUpdate(ctx, lead, 'LEAD');
+  await assertNotLocked(ctx, 'LEAD', lead);
   requirePermission(ctx, 'record.create');
   if (lead.convertedAt) throw new ApiError(409, 'CONFLICT', 'Lead already converted', { lead: ['Already converted'] });
   // 同时创建的商机：管道须启用，阶段须为启用的选项且属于管道 / the deal created alongside: an active pipeline and an active stage within it

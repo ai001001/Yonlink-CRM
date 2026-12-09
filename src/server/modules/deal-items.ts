@@ -18,6 +18,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { ApiError, notFound } from '../errors';
 import { assertCanUpdate, visible } from '../permissions';
+import { assertIdNotLocked } from './record-locks';
 import { readableDeals, territoryReadScope } from './territory-rules';
 import { discountPercent as discount, positiveQuantity as quantity } from '../validation';
 import { amountSchema } from './deals';
@@ -96,6 +97,8 @@ export async function listItems(ctx: AuthContext, dealId: string) {
 export async function addItem(ctx: AuthContext, dealId: string, input: z.infer<typeof itemCreateSchema>) {
   const deal = await requireDeal(ctx, dealId);
   assertCanUpdate(ctx, deal, 'DEAL');
+  // 锁定的商机不能改产品明细（#90）/ locked deals keep their line items (#90)
+  await assertIdNotLocked(ctx, 'DEAL', dealId);
   const product = await prisma.product.findFirst({ where: { id: input.productId, organizationId: ctx.organizationId } });
   if (!product) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid product', { productId: ['not_found'] });
   if (!product.isActive) throw new ApiError(400, 'VALIDATION_ERROR', 'Product is inactive', { productId: ['inactive'] });
@@ -164,6 +167,7 @@ async function requireItem(ctx: AuthContext, id: string) {
 export async function updateItem(ctx: AuthContext, id: string, input: z.infer<typeof itemUpdateSchema>) {
   const current = await requireItem(ctx, id);
   assertCanUpdate(ctx, current.deal, 'DEAL');
+  await assertIdNotLocked(ctx, 'DEAL', current.dealId);
   const qty = input.quantity ?? current.quantity.toString();
   const price = input.unitPrice ?? current.unitPrice.toString();
   const disc = input.discountPercent ?? current.discountPercent.toString();
@@ -188,6 +192,7 @@ export async function updateItem(ctx: AuthContext, id: string, input: z.infer<ty
 export async function removeItem(ctx: AuthContext, id: string) {
   const current = await requireItem(ctx, id);
   assertCanUpdate(ctx, current.deal, 'DEAL');
+  await assertIdNotLocked(ctx, 'DEAL', current.dealId);
   return prisma.$transaction(async (tx) => {
     await tx.dealLineItem.delete({ where: { id } });
     await audit(tx, {

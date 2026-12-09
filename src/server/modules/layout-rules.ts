@@ -105,8 +105,48 @@ export async function layoutCatalog(ctx: AuthContext, entity: CustomEntity) {
   };
 }
 
-const conditionSchema = z.strictObject({ field: z.string().max(40), op: z.enum(['EQUALS', 'NOT_EQUALS', 'IS_EMPTY', 'NOT_EMPTY']), value: z.string().trim().max(200).optional() });
-type Condition = z.infer<typeof conditionSchema>;
+/** 单个条件（记录锁定规则 #90 共用）/ one condition (shared with record lock rules, #90) */
+export const conditionSchema = z.strictObject({ field: z.string().max(40), op: z.enum(['EQUALS', 'NOT_EQUALS', 'IS_EMPTY', 'NOT_EMPTY']), value: z.string().trim().max(200).optional() });
+export type Condition = z.infer<typeof conditionSchema>;
+
+/**
+ * 某对象可用作条件的字段（记录锁定规则共用）。
+ * An entity's condition fields (shared with record lock rules).
+ */
+export async function conditionCatalog(organizationId: string, entity: CustomEntity): Promise<Record<string, FieldDef>> {
+  return (await catalogOf(organizationId, entity)).conditions;
+}
+
+/**
+ * 按目录校验条件，返回以 conditions.序号.属性 为键的错误（没有错误时为空）。
+ * Validate conditions against the catalogue; errors keyed conditions.<index>.<part> (empty when valid).
+ */
+export function conditionErrors(conditions: Record<string, FieldDef>, list: readonly Condition[]): Record<string, string[]> {
+  const errors: Record<string, string[]> = {};
+  const add = (k: string, m: string) => (errors[k] ??= []).push(m);
+  list.forEach((c, i) => {
+    const def = conditions[c.field];
+    if (!def) return add(`conditions.${i}.field`, 'invalid_field');
+    const ops = def.type === 'enum' ? ENUM_OPS : EMPTY_OPS;
+    if (!ops.includes(c.op)) return add(`conditions.${i}.op`, 'invalid_op');
+    const needs = c.op === 'EQUALS' || c.op === 'NOT_EQUALS';
+    if (needs && !c.value) add(`conditions.${i}.value`, 'required');
+    if (!needs && c.value) add(`conditions.${i}.value`, 'not_allowed');
+    if (needs && c.value && !(def.values ?? []).includes(c.value) && !(def.extensible && /^C_[A-Z0-9_]{1,40}$/.test(c.value))) add(`conditions.${i}.value`, 'invalid_value');
+  });
+  return errors;
+}
+
+/**
+ * 条件是否全部成立；保存的条件格式不对或引用的字段已停用、删除时不成立。
+ * Whether all conditions hold; malformed stored conditions or conditions on removed fields do not hold.
+ */
+export function conditionsHold(conditions: Record<string, FieldDef>, stored: unknown, record: Record<string, unknown>, custom: unknown): boolean {
+  const parsed = z.array(conditionSchema).min(1).safeParse(stored);
+  if (!parsed.success) return false;
+  const values = (custom && typeof custom === 'object' ? custom : {}) as Record<string, unknown>;
+  return parsed.data.every((c) => conditions[c.field] && evaluate(conditions[c.field], c, valueOf(record, values, c.field)));
+}
 const fieldList = z.array(z.string().max(40)).max(20).default([]);
 
 const ruleFields = {
@@ -131,18 +171,8 @@ export const layoutRuleListSchema = z.strictObject({ entity: z.enum(CustomEntity
  */
 async function assertRule(organizationId: string, v: { entity: CustomEntity; conditions: Condition[]; showFields: string[]; requireFields: string[] }): Promise<void> {
   const cat = await catalogOf(organizationId, v.entity);
-  const errors: Record<string, string[]> = {};
+  const errors = conditionErrors(cat.conditions, v.conditions);
   const add = (k: string, m: string) => (errors[k] ??= []).push(m);
-  v.conditions.forEach((c, i) => {
-    const def = cat.conditions[c.field];
-    if (!def) return add(`conditions.${i}.field`, 'invalid_field');
-    const ops = def.type === 'enum' ? ENUM_OPS : EMPTY_OPS;
-    if (!ops.includes(c.op)) return add(`conditions.${i}.op`, 'invalid_op');
-    const needs = c.op === 'EQUALS' || c.op === 'NOT_EQUALS';
-    if (needs && !c.value) add(`conditions.${i}.value`, 'required');
-    if (!needs && c.value) add(`conditions.${i}.value`, 'not_allowed');
-    if (needs && c.value && !(def.values ?? []).includes(c.value) && !(def.extensible && /^C_[A-Z0-9_]{1,40}$/.test(c.value))) add(`conditions.${i}.value`, 'invalid_value');
-  });
   if (!v.showFields.length && !v.requireFields.length) add('showFields', 'required');
   const triggers = new Set(v.conditions.map((c) => c.field));
   for (const key of ['showFields', 'requireFields'] as const) {

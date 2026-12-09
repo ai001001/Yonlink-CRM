@@ -10,6 +10,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
+import { assertNotLocked } from './record-locks';
 import { notifyFollowers } from './follows';
 import { assertOption } from './picklists';
 import { detachSharedActivities } from './activities';
@@ -242,6 +243,8 @@ export async function createDeal(ctx: AuthContext, input: z.infer<typeof dealCre
 export async function updateDeal(ctx: AuthContext, id: string, input: z.infer<typeof dealUpdateSchema>, opts: { expectedStage?: DealStage } = {}) {
   const current = await getDeal(ctx, id);
   assertCanUpdate(ctx, current, 'DEAL');
+  // 记录锁定规则（#90）/ record lock rules (#90)
+  await assertNotLocked(ctx, 'DEAL', current);
   // 启用流程蓝图时阶段只能通过转换修改（转换会传入期望的当前阶段）/ with a blueprint the stage moves only via transitions
   if (input.stage !== undefined && input.stage !== current.stage && !opts.expectedStage) await assertNotControlled(ctx.organizationId, 'DEAL');
   const { ownerId, custom, ...data } = input;
@@ -307,6 +310,7 @@ export async function deleteDeal(ctx: AuthContext, id: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const deal = await tx.deal.findFirst({ where: { id, ...visible(ctx) } });
     if (!deal) throw notFound();
+    await assertNotLocked(ctx, 'DEAL', deal, tx);
     // 订单不能删除，有订单的商机也不能删除（并发新建时 RESTRICT 外键仍会拒绝）
     // orders are never deleted, so deals with orders cannot be (the RESTRICT FK still blocks a concurrent order)
     const orders = await tx.salesOrder.count({ where: { organizationId: ctx.organizationId, dealId: id } });

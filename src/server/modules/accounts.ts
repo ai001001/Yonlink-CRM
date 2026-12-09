@@ -9,6 +9,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, can, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
+import { assertNotLocked } from './record-locks';
 import { notifyFollowers } from './follows';
 import { assertOption, lockCustomOption, picklistCode } from './picklists';
 import { customDiff, customInput, resolveCustom } from './custom-fields';
@@ -194,6 +195,8 @@ export async function createAccount(ctx: AuthContext, input: z.infer<typeof acco
 export async function updateAccount(ctx: AuthContext, id: string, input: z.infer<typeof accountUpdateSchema>) {
   const current = await getAccount(ctx, id);
   assertCanUpdate(ctx, current, 'ACCOUNT');
+  // 记录锁定规则（#90）/ record lock rules (#90)
+  await assertNotLocked(ctx, 'ACCOUNT', current);
   const { ownerId, custom, territoryId, ...data } = input;
   assertFieldWrites(ctx, 'ACCOUNT', data, current);
   assertOwnerAssignable(ctx, ownerId, current.ownerId);
@@ -228,6 +231,7 @@ export async function updateAccount(ctx: AuthContext, id: string, input: z.infer
 export async function deleteAccount(ctx: AuthContext, id: string): Promise<void> {
   assertCanDelete(ctx);
   const account = await getAccount(ctx, id);
+  await assertNotLocked(ctx, 'ACCOUNT', account);
   // 删除判断必须用全部商机数，不能用按可见范围过滤后的计数 / use the true total, not the visibility-filtered count
   const dealTotal = await prisma.deal.count({ where: { organizationId: ctx.organizationId, accountId: account.id } });
   if (dealTotal > 0) {

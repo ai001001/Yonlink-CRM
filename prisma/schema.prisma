@@ -99,6 +99,7 @@ model Organization {
   emailMessages        EmailMessage[]
   emailTemplates       EmailTemplate[]
   layoutRules          LayoutRule[]
+  recordLockRules      RecordLockRule[]
   fieldDependencies    FieldDependency[]
   picklistValues       PicklistValue[]
   customReports        CustomReport[]
@@ -164,6 +165,7 @@ model User {
   emailsSent           EmailMessage[]          @relation("EmailMessageSender")
   emailTemplates       EmailTemplate[]         @relation("EmailTemplateCreator")
   layoutRules          LayoutRule[]            @relation("LayoutRuleCreator")
+  recordLockRules      RecordLockRule[]        @relation("RecordLockRuleCreator")
   fieldDependencies    FieldDependency[]       @relation("FieldDependencyCreator")
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
@@ -3109,6 +3111,30 @@ model EmailTemplate {
 /// 布局规则（#78，对标 Zoho Layout Rules）：满足条件时在表单中显示某些字段、要求某些字段必填（必填由服务端强制）。
 /// A layout rule (#78, cf. Zoho Layout Rules): when the conditions hold, forms show some fields and require others
 /// (the requirement is enforced server-side).
+/// 记录锁定规则（#90）：线索、客户、商机满足条件时锁定，除管理员与豁免角色外不能修改、删除、转化或合并
+/// Record lock rules (#90): leads, accounts and deals matching the conditions are locked; only admins and exempt roles
+/// may edit, delete, convert or merge them
+model RecordLockRule {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String       @db.VarChar(100)
+  /// 对象：LEAD、ACCOUNT、DEAL / entity: LEAD, ACCOUNT or DEAL
+  entity         CustomEntity
+  /// 条件（1–5 个，全部满足）/ conditions (1–5, all must hold)
+  conditions     Json
+  /// 可以修改锁定记录的角色（管理员总是可以）/ roles that may still edit locked records (admins always may)
+  exemptRoles    UserRole[]   @default([]) @map("exempt_roles")
+  isActive       Boolean      @default(true) @map("is_active")
+  createdById    String?      @map("created_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User?        @relation("RecordLockRuleCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([organizationId, entity, isActive])
+  @@map("record_lock_rules")
+}
+
 model LayoutRule {
   id             String       @id @default(uuid()) @db.Uuid
   organizationId String       @map("organization_id") @db.Uuid
