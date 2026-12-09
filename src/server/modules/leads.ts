@@ -10,6 +10,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
+import { notifyFollowers } from './follows';
 import { assertOption, lockCustomOption, picklistCode } from './picklists';
 import { detachSharedActivities } from './activities';
 import { assertCampaign } from './campaign-links';
@@ -198,6 +199,8 @@ export async function updateLead(ctx: AuthContext, id: string, input: z.infer<ty
     const customChanges = cf ? customDiff(cf.defs, current.custom, cf.values) : {};
     if (Object.keys(fields).length || Object.keys(customChanges).length) {
       await audit(tx, { ...by(ctx), action: 'lead.update', entityType: 'lead', entityId: lead.id, changes: { fields, ...(Object.keys(customChanges).length ? { custom: customChanges } : {}) } });
+      // 通知关注者（#89）/ notify followers (#89)
+      await notifyFollowers(tx, ctx, 'LEAD', lead.id, lead.name);
     }
     if (await runWorkflows(tx, { entity: 'LEAD', before: current, after: lead, actorId: ctx.userId, meta: ctx.meta })) {
       return tx.lead.findUniqueOrThrow({ where: { id: lead.id }, include });

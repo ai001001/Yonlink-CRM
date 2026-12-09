@@ -253,6 +253,18 @@ export async function authenticate(req: Request): Promise<AuthContext> {
 }
 
 /**
+ * 为本组织的另一位启用用户构造权限上下文（不含会话），用于判断其能否看到某条记录（@提及、关注通知）。
+ * 停用或不属于本组织的用户返回 null。
+ * Build the access context of another active user of the organization (no session), to check whether they can see a
+ * record (mentions, follow notifications). Inactive users or users of other organizations yield null.
+ */
+export async function contextForUser(organizationId: string, userId: string): Promise<AuthContext | null> {
+  const user = await prisma.user.findFirst({ where: { id: userId, organizationId, isActive: true }, select: { id: true, role: true, customRoleId: true, customRole: { select: { permissions: true } } } });
+  if (!user) return null;
+  return { userId: user.id, organizationId, role: user.role, permissions: effectivePermissions(user.role, user.customRole?.permissions), fieldRules: await loadFieldRules(organizationId, user.role, user.customRoleId), access: await loadRecordAccess(organizationId, user.id, user.role) };
+}
+
+/**
  * API 密钥认证：未吊销、未过期、绑定用户仍启用；以该用户的身份与当前角色访问。最近使用时间每分钟最多更新一次。
  * API key authentication: not revoked or expired and the bound user is active; acts as that user with the current role.
  * The last-used time is updated at most once a minute.

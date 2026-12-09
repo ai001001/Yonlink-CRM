@@ -19,6 +19,7 @@ import { TagEditor, TagFilter, TagList, tagsOf } from '@/components/Tags';
 import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
+import { FollowButton } from '@/components/FollowButton';
 import { NotesPanel } from '@/components/NotesPanel';
 import { AccountModuleRecords } from '@/components/AccountModuleRecords';
 import { AttachmentsPanel } from '@/components/AttachmentsPanel';
@@ -317,6 +318,7 @@ export default function AccountsPage() {
         {detail && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
             <RecordShareButton entity="ACCOUNT" recordId={detail.id} />
+            <FollowButton entity="ACCOUNT" recordId={detail.id} />
           </div>
         )}
         {detail && (

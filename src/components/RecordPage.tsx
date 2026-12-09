@@ -13,6 +13,7 @@ import { Alert, App, Button, Card, Col, DatePicker, Empty, Input, InputNumber, R
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { AiSummaryButton } from '@/components/AiAssistant';
+import { FollowButton } from './FollowButton';
 import { RecordShareButton } from './RecordShareButton';
 import { AuditChanges, actionLabel, type AuditLogEntry } from '@/components/AuditChanges';
 import { usePermissions } from '@/components/AuthProvider';
@@ -294,6 +295,7 @@ export function RecordPage<R extends BaseRecord>({
             <AiSummaryButton entity={timelineEntity} id={record.id} />
             {/* 单条共享（#82，联系人随客户）/ manual sharing (#82; contacts follow accounts) */}
             {customEntity !== 'CONTACT' && <RecordShareButton entity={customEntity} recordId={record.id} />}
+            {customEntity !== 'CONTACT' && <FollowButton entity={customEntity} recordId={record.id} />}
             <Link href={listPath}>{t('record.back')}</Link>
           </Space>
         </Space>

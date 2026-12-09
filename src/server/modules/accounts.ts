@@ -9,6 +9,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, can, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
+import { notifyFollowers } from './follows';
 import { assertOption, lockCustomOption, picklistCode } from './picklists';
 import { customDiff, customInput, resolveCustom } from './custom-fields';
 import { assertLayoutRules } from './layout-rules';
@@ -212,6 +213,8 @@ export async function updateAccount(ctx: AuthContext, id: string, input: z.infer
     const customChanges = cf ? customDiff(cf.defs, current.custom, cf.values) : {};
     if (Object.keys(fields).length || Object.keys(customChanges).length) {
       await audit(tx, { ...by(ctx), action: 'account.update', entityType: 'account', entityId: id, changes: { fields, ...(Object.keys(customChanges).length ? { custom: customChanges } : {}) } });
+      // 通知关注者（#89）/ notify followers (#89)
+      await notifyFollowers(tx, ctx, 'ACCOUNT', id, updated.name);
     }
     await runWorkflows(tx, { entity: 'ACCOUNT', before: current, after: updated, actorId: ctx.userId, meta: ctx.meta });
   });

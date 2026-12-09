@@ -873,6 +873,21 @@ export function demoNotifications(data: ReturnType<typeof buildDemoData>): DemoN
 }
 
 /**
+ * 演示关注与提及（#89，演示数据）：管理员关注经理负责的前两个未结束商机；经理在第一个商机的备注中提到管理员。
+ * Demo follows and mentions (#89, demo data): the admin follows the manager's first two open deals; the manager
+ * mentions the admin in a note on the first.
+ */
+export const DEMO_FOLLOW = { follower: 'admin', dealOwner: 'manager', count: 2, mentionBy: 'manager', note: '请林总关注这笔商机的报价审批进度。' } as const;
+
+/**
+ * 演示中被关注的商机（按数据顺序）。
+ * The followed demo deals (in data order).
+ */
+export function demoFollowedDeals(data: ReturnType<typeof buildDemoData>) {
+  return data.deals.filter((d) => d.owner === DEMO_FOLLOW.dealOwner && !d.stage.startsWith('CLOSED')).slice(0, DEMO_FOLLOW.count);
+}
+
+/**
  * E2E 测试使用的样本（由数据集推导，数据调整后测试自动跟随）。
  * Samples used by the E2E tests (derived from the dataset so tests follow data changes).
  */

@@ -95,7 +95,8 @@ describe('notes R1', () => {
   it('演示数据包含备注，作者为记录负责人 / demo data includes notes authored by record owners', async () => {
     await seedDemo();
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
-    const rows = await prisma.note.findMany({ where: { organizationId: org.id }, include: { deal: true, account: true } });
+    // 提及备注（#89）另由提及测试核对 / the mention note (#89) is checked by the mention tests
+    const rows = await prisma.note.findMany({ where: { organizationId: org.id, mentionedIds: { isEmpty: true } }, include: { deal: true, account: true } });
     expect(rows).toHaveLength(buildDemoData().notes.length);
     for (const n of rows) {
       expect(n.content.startsWith('【演示】')).toBe(true);

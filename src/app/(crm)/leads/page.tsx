@@ -28,6 +28,7 @@ import { TagEditor, TagFilter, TagList, tagsOf } from '@/components/Tags';
 import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
+import { FollowButton } from '@/components/FollowButton';
 import { PrivacyControls } from '@/components/PrivacyControls';
 import { ScoreDetail, ScoreFilters, ScoreTag, ScoringRulesModal, useScoring } from '@/components/Scoring';
 import { NotesPanel } from '@/components/NotesPanel';
@@ -416,6 +417,7 @@ export default function LeadsPage() {
               }}
             />
             <RecordShareButton entity="LEAD" recordId={detail.id} />
+            <FollowButton entity="LEAD" recordId={detail.id} />
             {/* 复制（#86）/ clone (#86) */}
             {perm.canCreate && (
               <Button icon={<CopyOutlined />} onClick={() => openClone(detail)} data-testid="record-clone">

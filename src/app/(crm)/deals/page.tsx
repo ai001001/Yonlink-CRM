@@ -28,6 +28,7 @@ import { TagEditor, TagFilter, TagList, tagsOf } from '@/components/Tags';
 import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
+import { FollowButton } from '@/components/FollowButton';
 import { RecordSelect } from '@/components/RecordSelect';
 import { RelatedActivities } from '@/components/RelatedActivities';
 import { t, tEnum } from '@/i18n';
@@ -450,6 +451,7 @@ export default function DealsPage() {
         {detail && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
             <RecordShareButton entity="DEAL" recordId={detail.id} />
+            <FollowButton entity="DEAL" recordId={detail.id} />
             {/* 复制（#86）/ clone (#86) */}
             {perm.canCreate && (
               <Button icon={<CopyOutlined />} onClick={() => openClone(detail)} data-testid="record-clone" style={{ marginLeft: 8 }}>

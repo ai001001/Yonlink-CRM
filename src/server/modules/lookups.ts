@@ -7,6 +7,7 @@
  * chosen record with the same scope. Related lists (#87) show which visible records link a record.
  */
 import { z } from 'zod';
+import type { Prisma } from '@/generated/prisma/client';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { notFound } from '../errors';
@@ -30,8 +31,9 @@ export const lookupNamesSchema = z.strictObject({
 /**
  * 可见记录的名称（ID → 名称）；没有身份时（系统写入）只按组织范围。
  * Names of visible records (id → name); without an identity (system writes) only the organization scope applies.
+ * @param db 在事务中按写入后的数据判断时传入事务 / pass the transaction to judge by the data as written
  */
-export async function lookupNames(ctx: AuthContext | { organizationId: string }, entity: LookupEntity, ids: readonly string[]): Promise<Record<string, string>> {
+export async function lookupNames(ctx: AuthContext | { organizationId: string }, entity: LookupEntity, ids: readonly string[], db: Prisma.TransactionClient | typeof prisma = prisma): Promise<Record<string, string>> {
   if (!ids.length) return {};
   const org = ctx.organizationId;
   const user = 'userId' in ctx ? ctx : null;
@@ -41,16 +43,16 @@ export async function lookupNames(ctx: AuthContext | { organizationId: string },
   let rows: { id: string; name: string }[];
   switch (entity) {
     case 'LEAD':
-      rows = await prisma.lead.findMany({ where: { ...idIn, ...(user ? visible(user, 'LEAD') : { organizationId: org }) }, select: sel });
+      rows = await db.lead.findMany({ where: { ...idIn, ...(user ? visible(user, 'LEAD') : { organizationId: org }) }, select: sel });
       break;
     case 'ACCOUNT':
-      rows = await prisma.account.findMany({ where: { AND: [idIn, user ? readableAccounts(user, territories) : { organizationId: org }] }, select: sel });
+      rows = await db.account.findMany({ where: { AND: [idIn, user ? readableAccounts(user, territories) : { organizationId: org }] }, select: sel });
       break;
     case 'CONTACT':
-      rows = await prisma.contact.findMany({ where: { ...idIn, organizationId: org, ...(user ? { account: readableAccounts(user, territories) } : {}) }, select: sel });
+      rows = await db.contact.findMany({ where: { ...idIn, organizationId: org, ...(user ? { account: readableAccounts(user, territories) } : {}) }, select: sel });
       break;
     case 'DEAL':
-      rows = await prisma.deal.findMany({ where: { AND: [idIn, user ? readableDeals(user, territories) : { organizationId: org }] }, select: sel });
+      rows = await db.deal.findMany({ where: { AND: [idIn, user ? readableDeals(user, territories) : { organizationId: org }] }, select: sel });
       break;
   }
   return Object.fromEntries(rows.map((r) => [r.id, r.name]));

@@ -10,6 +10,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
+import { notifyFollowers } from './follows';
 import { assertOption } from './picklists';
 import { detachSharedActivities } from './activities';
 import { assertCampaign } from './campaign-links';
@@ -285,6 +286,8 @@ export async function updateDeal(ctx: AuthContext, id: string, input: z.infer<ty
     const customChanges = cf ? customDiff(cf.defs, current.custom, cf.values) : {};
     if (Object.keys(fields).length || Object.keys(customChanges).length) {
       await audit(tx, { ...by(ctx), action: 'deal.update', entityType: 'deal', entityId: deal.id, changes: { fields, ...(Object.keys(customChanges).length ? { custom: customChanges } : {}) } });
+      // 通知关注者（#89）/ notify followers (#89)
+      await notifyFollowers(tx, ctx, 'DEAL', deal.id, deal.name);
     }
     // 换客户：移除不属于新客户的联系人角色 / account changed: drop roles of contacts outside the new account
     if (deal.accountId !== current.accountId) await removeStaleRoles(tx, ctx, deal.id, deal.accountId);

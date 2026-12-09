@@ -106,6 +106,7 @@ model Organization {
   fieldPermissions     FieldPermission[]
   sharingRules         SharingRule[]
   recordShares         RecordShare[]
+  recordFollows        RecordFollow[]
   pipelines            Pipeline[]
   dashboards           Dashboard[]
   importBatches        ImportBatch[]
@@ -148,6 +149,7 @@ model User {
   sharingTo            SharingRule[]           @relation("SharingTargetUser")
   recordSharesTo       RecordShare[]           @relation("RecordShareUser")
   recordSharesBy       RecordShare[]           @relation("RecordShareBy")
+  recordFollows        RecordFollow[]          @relation("RecordFollowUser")
   /// 两步验证密钥（AES-256-GCM 加密，密钥在环境变量中；未启用时为设置中的待确认密钥）/ TOTP secret (AES-256-GCM encrypted with a key from the environment; while not enabled, the pending secret)
   mfaSecretEnc         String?                 @map("mfa_secret_enc") @db.VarChar(200)
   /// 两步验证启用时间（为空表示未启用）/ when two-step verification was enabled (null = off)
@@ -156,13 +158,13 @@ model User {
   mfaLastStep          BigInt?                 @map("mfa_last_step")
   mfaRecoveryCodes     MfaRecoveryCode[]
   loginChallenges      LoginChallenge[]
-  dashboards           Dashboard[]           @relation("DashboardOwner")
-  importBatches        ImportBatch[]         @relation("ImportBatchUser")
-  aiRequests           AiRequest[]           @relation("AiRequestUser")
-  emailsSent           EmailMessage[]        @relation("EmailMessageSender")
-  emailTemplates       EmailTemplate[]       @relation("EmailTemplateCreator")
-  layoutRules          LayoutRule[]          @relation("LayoutRuleCreator")
-  fieldDependencies    FieldDependency[]     @relation("FieldDependencyCreator")
+  dashboards           Dashboard[]             @relation("DashboardOwner")
+  importBatches        ImportBatch[]           @relation("ImportBatchUser")
+  aiRequests           AiRequest[]             @relation("AiRequestUser")
+  emailsSent           EmailMessage[]          @relation("EmailMessageSender")
+  emailTemplates       EmailTemplate[]         @relation("EmailTemplateCreator")
+  layoutRules          LayoutRule[]            @relation("LayoutRuleCreator")
+  fieldDependencies    FieldDependency[]       @relation("FieldDependencyCreator")
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
   isDemo               Boolean                 @default(false) @map("is_demo")
@@ -503,41 +505,41 @@ enum ActivityRecurrence {
 }
 
 model Activity {
-  id             String         @id @default(uuid()) @db.Uuid
-  organizationId String         @map("organization_id") @db.Uuid
-  ownerId        String?        @map("owner_id") @db.Uuid
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  ownerId        String?             @map("owner_id") @db.Uuid
   type           ActivityType
-  subject        String         @db.VarChar(200)
-  content        String?        @db.Text
-  dueAt          DateTime?      @map("due_at") @db.Timestamptz(6)
-  completed      Boolean        @default(false)
-  completedAt    DateTime?      @map("completed_at") @db.Timestamptz(6)
-  accountId      String?        @map("account_id") @db.Uuid
-  leadId         String?        @map("lead_id") @db.Uuid
-  dealId         String?        @map("deal_id") @db.Uuid
+  subject        String              @db.VarChar(200)
+  content        String?             @db.Text
+  dueAt          DateTime?           @map("due_at") @db.Timestamptz(6)
+  completed      Boolean             @default(false)
+  completedAt    DateTime?           @map("completed_at") @db.Timestamptz(6)
+  accountId      String?             @map("account_id") @db.Uuid
+  leadId         String?             @map("lead_id") @db.Uuid
+  dealId         String?             @map("deal_id") @db.Uuid
   /// 重复频率（为空表示不重复；须有截止时间）/ recurrence frequency (null = none; needs a due time)
   recurFreq      ActivityRecurrence? @map("recur_freq")
   /// 每隔几个单位重复（1–99）/ repeat every N units (1–99)
-  recurInterval  Int?           @map("recur_interval")
+  recurInterval  Int?                @map("recur_interval")
   /// 在此日期之后不再生成（UTC 日期）/ no occurrence after this date (UTC date)
-  recurUntil     DateTime?      @map("recur_until") @db.Date
+  recurUntil     DateTime?           @map("recur_until") @db.Date
   /// 之后还要生成的次数（为空表示不限）/ occurrences still to generate (null = unlimited)
-  recurRemaining Int?           @map("recur_remaining")
+  recurRemaining Int?                @map("recur_remaining")
   /// 同一系列共用的 ID（首次的跟进 ID）/ the id shared by a series (the first occurrence's id)
-  seriesId       String?        @map("series_id") @db.Uuid
+  seriesId       String?             @map("series_id") @db.Uuid
   /// 已生成的下一次（防止重复生成）/ the next occurrence already generated (prevents duplicates)
-  recurNextId    String?        @unique @map("recur_next_id") @db.Uuid
-  recurNext      Activity?      @relation("ActivityRecurrence", fields: [recurNextId], references: [id], onDelete: SetNull)
-  recurPrevious  Activity?      @relation("ActivityRecurrence")
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  owner          User?          @relation("ActivityOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  recurNextId    String?             @unique @map("recur_next_id") @db.Uuid
+  recurNext      Activity?           @relation("ActivityRecurrence", fields: [recurNextId], references: [id], onDelete: SetNull)
+  recurPrevious  Activity?           @relation("ActivityRecurrence")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner          User?               @relation("ActivityOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
   notifications  Notification[]
   // 关联记录删除时跟进记录一并删除 / activities are removed with the related record
-  account        Account?       @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: Cascade)
-  lead           Lead?          @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
-  deal           Deal?          @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Cascade)
+  account        Account?            @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: Cascade)
+  lead           Lead?               @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
+  deal           Deal?               @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Cascade)
 
   @@unique([organizationId, id])
   @@index([organizationId, createdAt(sort: Desc)])
@@ -586,6 +588,8 @@ model Note {
   content        String       @db.Text
   /// 内容最后一次被修改的时间（未修改为空）/ when the content was last changed (null if never)
   editedAt       DateTime?    @map("edited_at") @db.Timestamptz(6)
+  /// 提到的用户（#89，最多 20 人）/ mentioned users (#89, up to 20)
+  mentionedIds   String[]     @default([]) @map("mentioned_ids") @db.Uuid
   leadId         String?      @map("lead_id") @db.Uuid
   accountId      String?      @map("account_id") @db.Uuid
   dealId         String?      @map("deal_id") @db.Uuid
@@ -962,6 +966,10 @@ enum NotificationType {
   LOW_STOCK
   /// 有记录单独共享给我 / a record was shared with me
   RECORD_SHARED
+  /// 有人在备注中提到我 / someone mentioned me in a note
+  MENTIONED
+  /// 我关注的记录被他人修改或新增备注 / a record I follow was changed or got a note
+  FOLLOWED_UPDATE
 
   @@map("notification_type")
 }
@@ -2274,32 +2282,32 @@ enum CustomFieldType {
 /// record's custom column. The key is server-generated (cf_ + 8 chars) and immutable; inactive fields are hidden and
 /// read-only with values kept; deleting a field also removes its values from every record.
 model CustomField {
-  id             String          @id @default(uuid()) @db.Uuid
-  organizationId String          @map("organization_id") @db.Uuid
-  entity         CustomEntity
-  key            String          @db.VarChar(30)
-  label          String          @db.VarChar(50)
-  type           CustomFieldType
+  id                String          @id @default(uuid()) @db.Uuid
+  organizationId    String          @map("organization_id") @db.Uuid
+  entity            CustomEntity
+  key               String          @db.VarChar(30)
+  label             String          @db.VarChar(50)
+  type              CustomFieldType
   /// 下拉选项 / picklist options
-  options        Json            @default("[]")
-  required       Boolean         @default(false)
-  isActive       Boolean         @default(true) @map("is_active")
-  position       Int
+  options           Json            @default("[]")
+  required          Boolean         @default(false)
+  isActive          Boolean         @default(true) @map("is_active")
+  position          Int
   /// 公式表达式（仅 FORMULA）/ formula expression (FORMULA only)
-  formulaExpression String?      @map("formula_expression") @db.VarChar(1000)
+  formulaExpression String?         @map("formula_expression") @db.VarChar(1000)
   /// 公式结果类型：NUMBER、TEXT、DATE、BOOLEAN（仅 FORMULA）/ formula result type (FORMULA only)
-  formulaResultType String?      @map("formula_result_type") @db.VarChar(10)
+  formulaResultType String?         @map("formula_result_type") @db.VarChar(10)
   /// 数字结果的小数位数 0–4（仅数字结果）/ decimals of a number result, 0–4 (number results only)
-  formulaDecimals   Int?         @map("formula_decimals") @db.SmallInt
+  formulaDecimals   Int?            @map("formula_decimals") @db.SmallInt
   /// 查找字段关联的对象：LEAD、ACCOUNT、CONTACT、DEAL（仅 LOOKUP，创建后不可改）/ linked entity of a lookup (LOOKUP only, fixed after creation)
-  lookupEntity      String?      @map("lookup_entity") @db.VarChar(10)
+  lookupEntity      String?         @map("lookup_entity") @db.VarChar(10)
   /// 自动编号的前缀、下一个号码与位数（仅 AUTO_NUMBER，#88）/ auto-number prefix, next number and digits (AUTO_NUMBER only, #88)
-  autoPrefix        String?      @map("auto_prefix") @db.VarChar(20)
-  autoNext          BigInt?      @map("auto_next")
-  autoDigits        Int?         @map("auto_digits") @db.SmallInt
-  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  autoPrefix        String?         @map("auto_prefix") @db.VarChar(20)
+  autoNext          BigInt?         @map("auto_next")
+  autoDigits        Int?            @map("auto_digits") @db.SmallInt
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, entity, key])
   @@index([organizationId, entity, position])
@@ -2623,23 +2631,23 @@ model CustomModuleField {
 
 /// 自定义模块的记录：名称、负责人、关联客户与各字段的值 / a custom module record: name, owner, related account and field values
 model CustomRecord {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
-  moduleId       String       @map("module_id") @db.Uuid
-  name           String       @db.VarChar(200)
-  ownerId        String?      @map("owner_id") @db.Uuid
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  moduleId       String         @map("module_id") @db.Uuid
+  name           String         @db.VarChar(200)
+  ownerId        String?        @map("owner_id") @db.Uuid
   /// 关联客户（客户删除时清空）/ related account (cleared when the account is deleted)
-  accountId      String?      @map("account_id") @db.Uuid
+  accountId      String?        @map("account_id") @db.Uuid
   /// 字段值（键为字段键）/ field values keyed by field key
-  values         Json         @default("{}")
-  createdById    String?      @map("created_by_id") @db.Uuid
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  module         CustomModule @relation(fields: [organizationId, moduleId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
-  owner          User?        @relation("CustomRecordOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
-  createdBy      User?        @relation("CustomRecordCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
-  account        Account?     @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: SetNull, onUpdate: NoAction)
+  values         Json           @default("{}")
+  createdById    String?        @map("created_by_id") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  module         CustomModule   @relation(fields: [organizationId, moduleId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  owner          User?          @relation("CustomRecordOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  createdBy      User?          @relation("CustomRecordCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  account        Account?       @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: SetNull, onUpdate: NoAction)
   notifications  Notification[]
 
   @@unique([organizationId, id])
@@ -2696,32 +2704,32 @@ enum ReportEntity {
 
 /// 自定义报表（定义保存，运行时按查看者的可见范围取数）/ a custom report (definition stored; data follows the viewer's visibility at run time)
 model CustomReport {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
-  ownerId        String       @map("owner_id") @db.Uuid
-  name           String       @db.VarChar(100)
-  description    String?      @db.VarChar(500)
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  ownerId        String        @map("owner_id") @db.Uuid
+  name           String        @db.VarChar(100)
+  description    String?       @db.VarChar(500)
   entity         ReportEntity
   /// 自定义模块（对象为 CUSTOM 时必填；模块删除时报表一并删除）/ custom module (required for CUSTOM; reports go with a deleted module)
   moduleId       String?       @map("module_id") @db.Uuid
   module         CustomModule? @relation(fields: [organizationId, moduleId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
   /// 明细列（字段键数组）/ detail columns (field keys)
-  columns        Json         @default("[]")
+  columns        Json          @default("[]")
   /// 筛选条件（全部满足）/ filters (all must hold)
-  filters        Json         @default("[]")
+  filters        Json          @default("[]")
   /// 分组（字段键与日期粒度），为空时为明细报表 / grouping (field key and date unit); null for a detail report
-  groupBy        Json?        @map("group_by")
+  groupBy        Json?         @map("group_by")
   /// 汇总指标 / summary measures
-  measures       Json         @default("[]")
+  measures       Json          @default("[]")
   /// 图表：NONE、BAR、COLUMN / chart type
-  chart          String       @default("NONE") @db.VarChar(10)
+  chart          String        @default("NONE") @db.VarChar(10)
   /// 明细排序 / detail sort
   sort           Json?
-  shared         Boolean      @default(false)
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  owner          User         @relation("CustomReportOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  shared         Boolean       @default(false)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner          User          @relation("CustomReportOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([organizationId, ownerId])
   @@index([organizationId, shared])
@@ -2730,18 +2738,18 @@ model CustomReport {
 
 /// 自定义角色：基于系统角色（经理、销售、只读）的权限集合 / custom role: a permission set based on a system role (manager, sales, read-only)
 model CustomRole {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
-  name           String       @db.VarChar(50)
-  description    String?      @db.VarChar(500)
+  id               String            @id @default(uuid()) @db.Uuid
+  organizationId   String            @map("organization_id") @db.Uuid
+  name             String            @db.VarChar(50)
+  description      String?           @db.VarChar(500)
   /// 基础角色：决定审批层级与流程蓝图中的角色归属 / base role: decides approval levels and blueprint roles
-  baseRole       UserRole     @map("base_role")
+  baseRole         UserRole          @map("base_role")
   /// 权限（字符串，按应用中的权限目录校验）/ permissions (strings, checked against the application catalogue)
-  permissions    String[]
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  users          User[]
+  permissions      String[]
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  users            User[]
   fieldPermissions FieldPermission[]
 
   @@unique([organizationId, id])
@@ -2838,6 +2846,25 @@ model RecordShare {
   @@unique([organizationId, entity, recordId, userId])
   @@index([organizationId, userId, entity])
   @@map("record_shares")
+}
+
+/// 关注的记录（#89）：用户关注线索、客户或商机，他人修改或新增备注时收到通知；记录删除时由触发器删除
+/// Followed records (#89): users follow leads, accounts or deals and are notified when others change them or add notes;
+/// a trigger removes follows with the record
+model RecordFollow {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  /// 对象：LEAD、ACCOUNT、DEAL / entity: LEAD, ACCOUNT or DEAL
+  entity         CustomEntity
+  recordId       String       @map("record_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation("RecordFollowUser", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([organizationId, entity, recordId, userId])
+  @@index([organizationId, userId, createdAt(sort: Desc)])
+  @@map("record_follows")
 }
 
 /// 两步验证恢复码（只存 SHA-256 哈希，每个只能用一次）/ recovery codes (SHA-256 hashes only, single use)

@@ -9,57 +9,7 @@ import { Fragment, Suspense, useCallback, useEffect, useState, type ReactNode } 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Spin, Tag, Tooltip, Typography, type MenuProps } from 'antd';
-import {
-  AccountBookOutlined,
-  AimOutlined,
-  ApiOutlined,
-  AppstoreOutlined,
-  ImportOutlined,
-  AuditOutlined,
-  BankOutlined,
-  BarChartOutlined,
-  BlockOutlined,
-  ContactsOutlined,
-  CustomerServiceOutlined,
-  DashboardOutlined,
-  DeleteOutlined,
-  DollarOutlined,
-  FileTextOutlined,
-  FormOutlined,
-  FundOutlined,
-  LogoutOutlined,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-  NotificationOutlined,
-  ReadOutlined,
-  RiseOutlined,
-  SafetyOutlined,
-  ScheduleOutlined,
-  SettingOutlined,
-  ShopOutlined,
-  ShoppingCartOutlined,
-  ShoppingOutlined,
-  TagsOutlined,
-  TeamOutlined,
-  ThunderboltOutlined,
-  UserAddOutlined,
-  UserOutlined,
-  GlobalOutlined,
-  PlayCircleOutlined,
-  ApartmentOutlined,
-  ProfileOutlined,
-  MenuOutlined,
-  SafetyCertificateOutlined,
-  EyeInvisibleOutlined,
-  ShareAltOutlined,
-  NodeIndexOutlined,
-  PieChartOutlined,
-  UnorderedListOutlined,
-  EllipsisOutlined,
-  MailOutlined,
-  LayoutOutlined,
-  BranchesOutlined,
-} from '@ant-design/icons';
+import { AccountBookOutlined, AimOutlined, ApartmentOutlined, ApiOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BlockOutlined, BranchesOutlined, ContactsOutlined, CustomerServiceOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, EllipsisOutlined, EyeInvisibleOutlined, FileTextOutlined, FormOutlined, FundOutlined, GlobalOutlined, ImportOutlined, LayoutOutlined, LogoutOutlined, MailOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, NodeIndexOutlined, NotificationOutlined, PieChartOutlined, PlayCircleOutlined, ProfileOutlined, ReadOutlined, RiseOutlined, SafetyCertificateOutlined, SafetyOutlined, ScheduleOutlined, SettingOutlined, ShareAltOutlined, ShopOutlined, ShoppingCartOutlined, ShoppingOutlined, StarOutlined, TagsOutlined, TeamOutlined, ThunderboltOutlined, UnorderedListOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
 import { t, tEnum } from '@/i18n';
 import { api } from '@/lib/api';
 import { MODULES_CHANGED, type CustomModule } from '@/lib/modules';
@@ -117,6 +67,7 @@ const NAV_GROUPS: { key: string; label: string | null; icon?: React.ReactNode; i
     items: [
       { key: '/activities', icon: <ScheduleOutlined />, label: t('nav.activities') },
       { key: '/approvals', icon: <AuditOutlined />, label: t('nav.approvals') },
+      { key: '/following', icon: <StarOutlined />, label: t('nav.following') },
     ],
   },
   {

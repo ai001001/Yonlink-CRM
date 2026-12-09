@@ -155,8 +155,9 @@ describe('notifications R1 demo', () => {
     await seedDemo({ reset: true });
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
     const expected = demoNotifications(buildDemoData());
+    // 分配通知；提及通知（#89）另由提及测试核对 / assignment notices; the mention notice (#89) is checked by the mention tests
     const rows = await prisma.notification.findMany({
-      where: { organizationId: org.id },
+      where: { organizationId: org.id, type: 'ASSIGNED' },
       include: { user: true, lead: true, account: true, deal: true },
     });
     expect(rows).toHaveLength(expected.length);

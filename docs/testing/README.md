@@ -117,6 +117,7 @@
 | 复制记录（#86） | ✅ | ✅ | ✅ | [record-clone.md](record-clone.md) |
 | 查找字段的相关列表（#87） | ✅ | ✅ | ✅ | [lookup-related.md](lookup-related.md) |
 | 更多字段类型（#88） | ✅ | ✅ | ✅ | [more-field-types.md](more-field-types.md) |
+| @提及与关注记录（#89） | ✅ | ✅ | ✅ | [mentions-follows.md](mentions-follows.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

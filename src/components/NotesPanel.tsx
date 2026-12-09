@@ -1,15 +1,18 @@
 /**
  * 备注时间线（线索/客户/商机详情）：新增、编辑（仅作者）、删除（作者或有删除权限）。按纯文本显示。
+ * 可提到同事（#89）：被提到的人收到通知；只能提到能看到这条记录的同事（服务端检查）。
  * Notes timeline for lead / account / deal details: add, edit (author only), delete (author or delete permission).
- * Content is rendered as plain text.
+ * Content is rendered as plain text. Colleagues can be mentioned (#89) and are notified; only those who can see the
+ * record (checked by the server).
  */
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { App, Avatar, Button, Empty, Input, List, Popconfirm, Space, Typography } from 'antd';
+import { App, Avatar, Button, Empty, Input, List, Popconfirm, Select, Space, Tag, Typography } from 'antd';
 import { t } from '@/i18n';
-import { api, qs } from '@/lib/api';
+import { api, ClientApiError, qs } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
+import { useOwners } from '@/lib/hooks';
 import { useAuth, usePermissions } from './AuthProvider';
 
 /** 备注 / Note */
@@ -19,6 +22,8 @@ interface Note {
   author: { id: string; name: string };
   createdAt: string;
   editedAt: string | null;
+  /** 提到的用户（#89）/ mentioned users (#89) */
+  mentionedIds?: string[];
 }
 
 interface Props {
@@ -36,8 +41,21 @@ export function NotesPanel({ parent, ownerId }: Props) {
   const perm = usePermissions();
   const [items, setItems] = useState<Note[]>([]);
   const [draft, setDraft] = useState('');
+  const [mentions, setMentions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string; mentions: string[] } | null>(null);
+  const users = useOwners();
+  const userName = (id: string) => users.find((u) => u.id === id)?.name ?? t('notes.unknownUser');
+  // 可提到的同事：启用的用户，不含自己 / mentionable colleagues: active users except oneself
+  const mentionOptions = users.filter((u) => u.isActive !== false && u.id !== me?.id).map((u) => ({ value: u.id, label: u.name }));
+
+  /** 显示错误；提到的人看不到记录时列出姓名 / show an error, naming mentioned users who cannot see the record */
+  const showError = (err: unknown, sent: string[]) => {
+    const details = err instanceof ClientApiError ? err.details : undefined;
+    const bad = Object.keys(details ?? {}).filter((k) => k.startsWith('mentions.')).map((k) => sent[Number(k.slice(9))]).filter((id): id is string => !!id);
+    if (bad.length) message.error(t('notes.mentionNoAccess', { names: bad.map(userName).join(t('common.listSep')) }));
+    else message.error((err as Error).message);
+  };
   const key = JSON.stringify(parent);
   const canAdd = perm.canEdit({ ownerId }, 'leadId' in parent ? 'LEAD' : 'accountId' in parent ? 'ACCOUNT' : 'DEAL');
 
@@ -59,12 +77,13 @@ export function NotesPanel({ parent, ownerId }: Props) {
     if (!text) return;
     setBusy(true);
     try {
-      await api('/api/notes', { method: 'POST', body: { content: text, ...JSON.parse(key) } });
+      await api('/api/notes', { method: 'POST', body: { content: text, ...(mentions.length ? { mentions } : {}), ...JSON.parse(key) } });
       setDraft('');
+      setMentions([]);
       message.success(t('notes.added'));
       void load();
     } catch (err) {
-      message.error((err as Error).message);
+      showError(err, mentions);
     } finally {
       setBusy(false);
     }
@@ -73,12 +92,12 @@ export function NotesPanel({ parent, ownerId }: Props) {
   const saveEdit = async () => {
     if (!editing || !editing.text.trim()) return;
     try {
-      await api(`/api/notes/${editing.id}`, { method: 'PATCH', body: { content: editing.text } });
+      await api(`/api/notes/${editing.id}`, { method: 'PATCH', body: { content: editing.text, mentions: editing.mentions } });
       setEditing(null);
       message.success(t('common.saved'));
       void load();
     } catch (err) {
-      message.error((err as Error).message);
+      showError(err, editing.mentions);
     }
   };
 
@@ -112,6 +131,20 @@ export function NotesPanel({ parent, ownerId }: Props) {
           </Button>
         </Space.Compact>
       )}
+      {canAdd && (
+        <Select
+          mode="multiple"
+          aria-label={t('notes.mention')}
+          data-testid="note-mentions"
+          style={{ width: '100%', marginBottom: 12 }}
+          placeholder={t('notes.mentionPlaceholder')}
+          value={mentions}
+          onChange={setMentions}
+          maxCount={20}
+          showSearch={{ optionFilterProp: 'label' }}
+          options={mentionOptions}
+        />
+      )}
       <List
         dataSource={items}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('notes.empty')} /> }}
@@ -123,7 +156,7 @@ export function NotesPanel({ parent, ownerId }: Props) {
               data-testid="note-item"
               actions={[
                 mine && editing?.id !== n.id && (
-                  <Button key="edit" type="link" size="small" onClick={() => setEditing({ id: n.id, text: n.content })}>
+                  <Button key="edit" type="link" size="small" onClick={() => setEditing({ id: n.id, text: n.content, mentions: n.mentionedIds ?? [] })}>
                     {t('common.edit')}
                   </Button>
                 ),
@@ -155,7 +188,18 @@ export function NotesPanel({ parent, ownerId }: Props) {
                         value={editing.text}
                         maxLength={MAX}
                         autoSize={{ minRows: 2, maxRows: 8 }}
-                        onChange={(e) => setEditing({ id: n.id, text: e.target.value })}
+                        onChange={(e) => setEditing({ ...editing, text: e.target.value })}
+                      />
+                      <Select
+                        mode="multiple"
+                        aria-label={t('notes.mention')}
+                        style={{ width: '100%' }}
+                        placeholder={t('notes.mentionPlaceholder')}
+                        value={editing.mentions}
+                        onChange={(v) => setEditing({ ...editing, mentions: v })}
+                        maxCount={20}
+                        showSearch={{ optionFilterProp: 'label' }}
+                        options={mentionOptions}
                       />
                       <Space>
                         <Button size="small" type="primary" onClick={saveEdit} disabled={!editing.text.trim()}>
@@ -167,7 +211,18 @@ export function NotesPanel({ parent, ownerId }: Props) {
                       </Space>
                     </Space>
                   ) : (
-                    <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 0, color: 'inherit' }}>{n.content}</Typography.Paragraph>
+                    <>
+                      <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 0, color: 'inherit' }}>{n.content}</Typography.Paragraph>
+                      {!!n.mentionedIds?.length && (
+                        <div data-testid="note-mentioned" style={{ marginTop: 4 }}>
+                          {n.mentionedIds.map((id) => (
+                            <Tag key={id} color="blue">
+                              @{userName(id)}
+                            </Tag>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )
                 }
               />
