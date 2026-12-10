@@ -29,6 +29,7 @@ import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
 import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
+import { RecordApprovalPanel } from '@/components/RecordApproval';
 import { FollowButton } from '@/components/FollowButton';
 import { RecordSelect } from '@/components/RecordSelect';
 import { RelatedActivities } from '@/components/RelatedActivities';
@@ -465,6 +466,8 @@ export default function DealsPage() {
             )}
           </div>
         )}
+        {/* 记录审批（#91）/ record approval (#91) */}
+        {detail && <RecordApprovalPanel entity="DEAL" recordId={detail.id} />}
         {detail && (
           <Tabs
             key={detailVersion}

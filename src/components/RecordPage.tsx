@@ -14,6 +14,7 @@ import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { AiSummaryButton } from '@/components/AiAssistant';
 import { FollowButton } from './FollowButton';
+import { RecordApprovalPanel } from './RecordApproval';
 import { RecordLockTag, useRecordLock } from './RecordLock';
 import { RecordShareButton } from './RecordShareButton';
 import { AuditChanges, actionLabel, type AuditLogEntry } from '@/components/AuditChanges';
@@ -306,6 +307,8 @@ export function RecordPage<R extends BaseRecord>({
         </Space>
         {!canEdit && perm.can('record.update.own') && <Alert type="info" showIcon title={t('record.readOnlyHint')} style={{ marginTop: 12 }} />}
       </Card>
+      {/* 记录审批（#91，联系人没有审批流程）/ record approval (#91; contacts have no approval processes) */}
+      {customEntity !== 'CONTACT' && <RecordApprovalPanel entity={customEntity} recordId={record.id} />}
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={9}>
           <Card title={t('record.overview')} size="small">

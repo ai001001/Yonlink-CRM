@@ -20,6 +20,7 @@ import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
 import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
+import { RecordApprovalPanel } from '@/components/RecordApproval';
 import { FollowButton } from '@/components/FollowButton';
 import { NotesPanel } from '@/components/NotesPanel';
 import { AccountModuleRecords } from '@/components/AccountModuleRecords';
@@ -326,6 +327,8 @@ export default function AccountsPage() {
             <FollowButton entity="ACCOUNT" recordId={detail.id} />
           </div>
         )}
+        {/* 记录审批（#91）/ record approval (#91) */}
+        {detail && <RecordApprovalPanel entity="ACCOUNT" recordId={detail.id} />}
         {detail && (
           <Tabs
             items={[

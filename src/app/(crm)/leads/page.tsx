@@ -29,6 +29,7 @@ import { ExportButton } from '@/components/ExportButton';
 import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
 import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
+import { RecordApprovalPanel } from '@/components/RecordApproval';
 import { FollowButton } from '@/components/FollowButton';
 import { PrivacyControls } from '@/components/PrivacyControls';
 import { ScoreDetail, ScoreFilters, ScoreTag, ScoringRulesModal, useScoring } from '@/components/Scoring';
@@ -431,6 +432,8 @@ export default function LeadsPage() {
             )}
           </div>
         )}
+        {/* 记录审批（#91）/ record approval (#91) */}
+        {detail && <RecordApprovalPanel entity="LEAD" recordId={detail.id} />}
         {detail && (
           <Fragment key={detailVersion}>
             <CadencePanel entity="LEAD" id={detail.id} editable={detailEditable} version={detailVersion} />

@@ -11,6 +11,7 @@ import { App, Button, Card, Form, Input, InputNumber, Modal, Segmented, Select, 
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { usePermissions } from '@/components/AuthProvider';
 import { approvalError, ApprovalTag, levelText, reasonText, type Step } from '@/components/QuoteApproval';
+import { RecordApprovalList } from '@/components/RecordApproval';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { fmtDateTime, fmtMoney } from '@/lib/format';
@@ -181,6 +182,8 @@ export default function ApprovalsPage() {
 
   return (
     <Card title={t('approvals.page')}>
+      {/* 线索、客户、商机的审批（#91）/ lead, account and deal approvals (#91) */}
+      <RecordApprovalList />
       <SettingsCard canManage={perm.can('approval.manage')} />
       <Segmented
         style={{ marginBottom: 16 }}
@@ -189,6 +192,7 @@ export default function ApprovalsPage() {
         options={[...(canApprove ? [{ value: 'pending', label: t('approvals.pending') }] : []), { value: 'mine', label: t('approvals.mine') }]}
       />
       <Table<Row>
+        data-testid="quote-approval-table"
         rowKey="id"
         loading={loading}
         dataSource={data.items}

@@ -879,6 +879,21 @@ export function demoNotifications(data: ReturnType<typeof buildDemoData>): DemoN
 export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 'DEAL', conditions: [{ field: 'stage', op: 'EQUALS', value: 'CLOSED_WON' }], exemptRoles: ['MANAGER'] } as const;
 
 /**
+ * 演示审批流程（#91，演示数据）：商务谈判阶段的商机由经理级审批；王芳最后一个商务谈判商机有一个待审批请求。
+ * Demo approval process (#91, demo data): negotiation-stage deals are approved at manager level; 王芳's last
+ * negotiation deal has a pending request.
+ */
+export const DEMO_APPROVAL_PROCESS = { name: '【演示】商务谈判审批', entity: 'DEAL', conditions: [{ field: 'stage', op: 'EQUALS', value: 'NEGOTIATION' }], approverRole: 'MANAGER', submitter: 'sales1', comment: '【演示】客户要求 8% 折扣，请审批' } as const;
+
+/**
+ * 演示中待审批的商机：王芳最后一个商务谈判商机（按数据顺序）。
+ * The demo deal awaiting approval: 王芳's last negotiation deal (in data order).
+ */
+export function demoApprovalDeal(data: ReturnType<typeof buildDemoData>) {
+  return data.deals.filter((d) => d.owner === DEMO_APPROVAL_PROCESS.submitter && d.stage === 'NEGOTIATION').at(-1)!;
+}
+
+/**
  * 演示关注与提及（#89，演示数据）：管理员关注经理负责的前两个未结束商机；经理在第一个商机的备注中提到管理员。
  * Demo follows and mentions (#89, demo data): the admin follows the manager's first two open deals; the manager
  * mentions the admin in a note on the first.

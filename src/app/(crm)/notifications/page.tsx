@@ -17,7 +17,7 @@ import { NOTIFICATIONS_CHANGED, notificationHref, notificationText, notifyChange
 
 type Status = 'all' | 'unread';
 
-const TYPE_COLOR: Record<AppNotification['type'], string> = { ASSIGNED: 'blue', ACTIVITY_DUE: 'orange', TICKET_COMMENT: 'purple', TICKET_ESCALATED: 'magenta', WEB_FORM_LEAD: 'green', WORKFLOW: 'cyan', APPROVAL_REQUEST: 'gold', APPROVAL_DECIDED: 'lime', LOW_STOCK: 'red', RECORD_SHARED: 'geekblue', MENTIONED: 'volcano', FOLLOWED_UPDATE: 'gold' };
+const TYPE_COLOR: Record<AppNotification['type'], string> = { ASSIGNED: 'blue', ACTIVITY_DUE: 'orange', TICKET_COMMENT: 'purple', TICKET_ESCALATED: 'magenta', WEB_FORM_LEAD: 'green', WORKFLOW: 'cyan', APPROVAL_REQUEST: 'gold', APPROVAL_DECIDED: 'lime', LOW_STOCK: 'red', RECORD_SHARED: 'geekblue', MENTIONED: 'volcano', FOLLOWED_UPDATE: 'gold', RECORD_APPROVAL_REQUEST: 'gold', RECORD_APPROVAL_DECIDED: 'lime' };
 
 export default function NotificationsPage() {
   const { message } = App.useApp();

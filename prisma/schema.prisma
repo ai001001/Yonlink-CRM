@@ -100,6 +100,8 @@ model Organization {
   emailTemplates       EmailTemplate[]
   layoutRules          LayoutRule[]
   recordLockRules      RecordLockRule[]
+  approvalProcesses    ApprovalProcess[]
+  recordApprovals      RecordApproval[]
   fieldDependencies    FieldDependency[]
   picklistValues       PicklistValue[]
   customReports        CustomReport[]
@@ -166,6 +168,9 @@ model User {
   emailTemplates       EmailTemplate[]         @relation("EmailTemplateCreator")
   layoutRules          LayoutRule[]            @relation("LayoutRuleCreator")
   recordLockRules      RecordLockRule[]        @relation("RecordLockRuleCreator")
+  approvalProcesses    ApprovalProcess[]       @relation("ApprovalProcessCreator")
+  recordApprovalsSent  RecordApproval[]        @relation("RecordApprovalSubmitter")
+  recordApprovalsDone  RecordApproval[]        @relation("RecordApprovalDecider")
   fieldDependencies    FieldDependency[]       @relation("FieldDependencyCreator")
   isActive             Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
@@ -972,6 +977,10 @@ enum NotificationType {
   MENTIONED
   /// 我关注的记录被他人修改或新增备注 / a record I follow was changed or got a note
   FOLLOWED_UPDATE
+  /// 有线索、客户或商机等我审批（#91）/ a lead, account or deal awaits my approval (#91)
+  RECORD_APPROVAL_REQUEST
+  /// 我提交的记录审批已有结果（#91）/ my record approval was decided (#91)
+  RECORD_APPROVAL_DECIDED
 
   @@map("notification_type")
 }
@@ -3111,6 +3120,70 @@ model EmailTemplate {
 /// 布局规则（#78，对标 Zoho Layout Rules）：满足条件时在表单中显示某些字段、要求某些字段必填（必填由服务端强制）。
 /// A layout rule (#78, cf. Zoho Layout Rules): when the conditions hold, forms show some fields and require others
 /// (the requirement is enforced server-side).
+/// 记录审批状态（#91）/ record approval status (#91)
+enum RecordApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  /// 提交人或审批人撤回 / recalled by the submitter or an approver
+  RECALLED
+
+  @@map("record_approval_status")
+}
+
+/// 审批流程（#91）：线索、客户、商机满足条件时可提交审批；审批人为经理级（经理或管理员）或管理员级
+/// Approval processes (#91): leads, accounts and deals matching the conditions can be submitted for approval; approvers
+/// are manager level (managers or admins) or admin level
+model ApprovalProcess {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  name           String           @db.VarChar(100)
+  /// 对象：LEAD、ACCOUNT、DEAL / entity: LEAD, ACCOUNT or DEAL
+  entity         CustomEntity
+  /// 条件（1–5 个，全部满足）/ conditions (1–5, all must hold)
+  conditions     Json
+  /// 审批角色：MANAGER（经理或管理员）或 ADMIN / approver role: MANAGER (managers or admins) or ADMIN
+  approverRole   UserRole         @map("approver_role")
+  isActive       Boolean          @default(true) @map("is_active")
+  createdById    String?          @map("created_by_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User?            @relation("ApprovalProcessCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  requests       RecordApproval[]
+
+  @@index([organizationId, entity, isActive])
+  @@map("approval_processes")
+}
+
+/// 记录审批请求（#91）：每条记录同时只有一个待审批；提交时保存流程名称与审批角色的快照；记录删除时由触发器删除
+/// Record approval requests (#91): at most one pending per record; the process name and approver role are snapshotted on
+/// submission; a trigger removes them with the record
+model RecordApproval {
+  id              String               @id @default(uuid()) @db.Uuid
+  organizationId  String               @map("organization_id") @db.Uuid
+  entity          CustomEntity
+  recordId        String               @map("record_id") @db.Uuid
+  processId       String?              @map("process_id") @db.Uuid
+  processName     String               @map("process_name") @db.VarChar(100)
+  approverRole    UserRole             @map("approver_role")
+  status          RecordApprovalStatus @default(PENDING)
+  submittedById   String               @map("submitted_by_id") @db.Uuid
+  comment         String?              @db.VarChar(500)
+  submittedAt     DateTime             @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  decidedById     String?              @map("decided_by_id") @db.Uuid
+  decisionComment String?              @map("decision_comment") @db.VarChar(500)
+  decidedAt       DateTime?            @map("decided_at") @db.Timestamptz(6)
+  organization    Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  process         ApprovalProcess?     @relation(fields: [processId], references: [id], onDelete: SetNull)
+  submittedBy     User                 @relation("RecordApprovalSubmitter", fields: [organizationId, submittedById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  decidedBy       User?                @relation("RecordApprovalDecider", fields: [organizationId, decidedById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([organizationId, entity, recordId, submittedAt(sort: Desc)])
+  @@index([organizationId, status, approverRole])
+  @@map("record_approvals")
+}
+
 /// 记录锁定规则（#90）：线索、客户、商机满足条件时锁定，除管理员与豁免角色外不能修改、删除、转化或合并
 /// Record lock rules (#90): leads, accounts and deals matching the conditions are locked; only admins and exempt roles
 /// may edit, delete, convert or merge them

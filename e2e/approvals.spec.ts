@@ -29,7 +29,7 @@ test('经理：在审批页批准待审批报价单 / manager approves a pending
   const settings = page.getByTestId('approval-settings');
   await expect(settings.getByRole('switch')).toBeChecked();
   await expect(settings.getByLabel('折扣上限')).toHaveValue('5.00');
-  const row = page.locator('tr.ant-table-row').filter({ hasText: '待审批' }).first();
+  const row = page.getByTestId('quote-approval-table').locator('tr.ant-table-row').filter({ hasText: '待审批' }).first();
   await expect(row).toContainText('陈静');
   await expect(row).toContainText('折扣 8% 超过上限 5%');
   const number = (await row.locator('td').first().innerText()).trim();
@@ -38,7 +38,7 @@ test('经理：在审批页批准待审批报价单 / manager approves a pending
   await dialog.getByLabel('审批意见').fill('E2E 同意');
   await dialog.getByRole('button', { name: SAVE }).click();
   await expect(page.getByText('已批准').first()).toBeVisible();
-  await expect(page.locator('tr.ant-table-row').filter({ hasText: number })).toHaveCount(0);
+  await expect(page.getByTestId('quote-approval-table').locator('tr.ant-table-row').filter({ hasText: number })).toHaveCount(0);
   // 报价单详情：已批准与审批历史 / the quote shows the approval and history
   const quotes = await api(page, `/api/quotes?q=${number}`);
   await page.goto(`/quotes?id=${quotes.items[0].id}`);
@@ -70,7 +70,7 @@ test('销售：发送被拦、提交审批后锁定 / sales rep submits a quote 
   // 我提交的 / my submissions
   await page.goto('/approvals');
   await expect(page.getByText('待我审批')).toHaveCount(0);
-  await expect(page.locator('tr.ant-table-row').filter({ hasText: mine.quoteNumber })).toContainText('待审批');
+  await expect(page.getByTestId('quote-approval-table').locator('tr.ant-table-row').filter({ hasText: mine.quoteNumber })).toContainText('待审批');
 });
 
 test('只读用户：审批规则只读 / read-only users only view the policy', async ({ page }) => {

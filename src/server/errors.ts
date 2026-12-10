@@ -15,6 +15,8 @@ export type ErrorCode =
   | 'BLUEPRINT_CONTROLLED'
   /** 记录被锁定规则锁定（#90）/ the record is locked by a lock rule (#90) */
   | 'RECORD_LOCKED'
+  /** 记录正在审批中（#91）/ the record awaits approval (#91) */
+  | 'APPROVAL_PENDING'
   | 'PAYLOAD_TOO_LARGE'
   | 'NOT_CONFIGURED'
   /** 外部依赖（如自托管模型服务）失败 / an upstream dependency (e.g. the self-hosted model service) failed */

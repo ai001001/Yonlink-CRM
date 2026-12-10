@@ -10,7 +10,7 @@ import { fmtDateTime } from './format';
 /** 通知 / Notification */
 export interface AppNotification {
   id: string;
-  type: 'ASSIGNED' | 'ACTIVITY_DUE' | 'TICKET_COMMENT' | 'TICKET_ESCALATED' | 'WEB_FORM_LEAD' | 'WORKFLOW' | 'APPROVAL_REQUEST' | 'APPROVAL_DECIDED' | 'LOW_STOCK' | 'RECORD_SHARED' | 'MENTIONED' | 'FOLLOWED_UPDATE';
+  type: 'ASSIGNED' | 'ACTIVITY_DUE' | 'TICKET_COMMENT' | 'TICKET_ESCALATED' | 'WEB_FORM_LEAD' | 'WORKFLOW' | 'APPROVAL_REQUEST' | 'APPROVAL_DECIDED' | 'LOW_STOCK' | 'RECORD_SHARED' | 'MENTIONED' | 'FOLLOWED_UPDATE' | 'RECORD_APPROVAL_REQUEST' | 'RECORD_APPROVAL_DECIDED';
   title: string;
   dueAt: string | null;
   readAt: string | null;
@@ -79,9 +79,10 @@ export function notificationText(n: AppNotification, now = Date.now()): string {
     const entity = t(`notifications.entity.${notificationTarget(n).entity}` as MessageKey);
     return t('notifications.recordShared', { actor: n.actor?.name ?? t('notifications.someone'), entity, title: n.title });
   }
-  if (n.type === 'MENTIONED' || n.type === 'FOLLOWED_UPDATE') {
+  if (n.type === 'MENTIONED' || n.type === 'FOLLOWED_UPDATE' || n.type === 'RECORD_APPROVAL_REQUEST' || n.type === 'RECORD_APPROVAL_DECIDED') {
     const entity = t(`notifications.entity.${notificationTarget(n).entity}` as MessageKey);
-    return t(n.type === 'MENTIONED' ? 'notifications.mentioned' : 'notifications.followedUpdate', { actor: n.actor?.name ?? t('notifications.someone'), entity, title: n.title });
+    const key = ({ MENTIONED: 'notifications.mentioned', FOLLOWED_UPDATE: 'notifications.followedUpdate', RECORD_APPROVAL_REQUEST: 'notifications.recordApprovalRequest', RECORD_APPROVAL_DECIDED: 'notifications.recordApprovalDecided' } as const)[n.type];
+    return t(key, { actor: n.actor?.name ?? t('notifications.someone'), entity, title: n.title });
   }
   if (n.type === 'APPROVAL_REQUEST') return t('notifications.approvalRequest', { actor: n.actor?.name ?? t('notifications.someone'), title: n.title });
   if (n.type === 'APPROVAL_DECIDED') return t('notifications.approvalDecided', { actor: n.actor?.name ?? t('notifications.someone'), title: n.title });

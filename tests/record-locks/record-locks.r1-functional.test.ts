@@ -102,9 +102,9 @@ describe('record locks R1', () => {
     expect((await call(notes.POST, { token: rep.token, body: { dealId: won.id, content: '回款已到' } })).status).toBe(201);
 
     // 状态接口 / status endpoint
-    expect((await status(won.id, rep.token)).json).toEqual({ locked: true, rule: { id: rule.id, name: '赢单锁定' }, canEdit: false });
-    expect((await status(won.id)).json).toEqual({ locked: true, rule: { id: rule.id, name: '赢单锁定' }, canEdit: true });
-    expect((await status(open.id, rep.token)).json).toEqual({ locked: false, rule: null, canEdit: true });
+    expect((await status(won.id, rep.token)).json).toEqual({ locked: true, rule: { id: rule.id, name: '赢单锁定' }, approvalPending: false, canEdit: false });
+    expect((await status(won.id)).json).toEqual({ locked: true, rule: { id: rule.id, name: '赢单锁定' }, approvalPending: false, canEdit: true });
+    expect((await status(open.id, rep.token)).json).toEqual({ locked: false, rule: null, approvalPending: false, canEdit: true });
     const b = await createTenant('B');
     expect((await status(won.id, b.token)).status).toBe(404);
 

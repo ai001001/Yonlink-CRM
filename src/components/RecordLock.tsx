@@ -11,11 +11,14 @@ import { Tag, Tooltip } from 'antd';
 import { LockOutlined } from '@ant-design/icons';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
+import { RECORD_APPROVAL_CHANGED } from './RecordApproval';
 
 /** 锁定状态 / lock status */
 export interface LockStatus {
   locked: boolean;
   rule: { id: string; name: string } | null;
+  /** 正在审批（#91）/ awaiting approval (#91) */
+  approvalPending?: boolean;
   canEdit: boolean;
 }
 
@@ -25,7 +28,14 @@ export interface LockStatus {
  * @param version 记录修改后递增以重新读取 / bump after edits to reload
  */
 export function useRecordLock(entity: 'LEAD' | 'ACCOUNT' | 'DEAL' | null, recordId: string | null | undefined, version: number | string = 0): LockStatus | null {
-  const key = entity && recordId ? `${entity}:${recordId}:${version}` : null;
+  // 审批提交、审批、撤回后重新读取（#91）/ reload after approval submissions, decisions and recalls (#91)
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setTick((n) => n + 1);
+    window.addEventListener(RECORD_APPROVAL_CHANGED, bump);
+    return () => window.removeEventListener(RECORD_APPROVAL_CHANGED, bump);
+  }, []);
+  const key = entity && recordId ? `${entity}:${recordId}:${version}:${tick}` : null;
   const [state, setState] = useState<{ key: string; value: LockStatus | null } | null>(null);
   useEffect(() => {
     if (!key || !entity || !recordId) return;

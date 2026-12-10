@@ -109,6 +109,7 @@ const NAV_GROUPS: { key: string; label: string | null; icon?: React.ReactNode; i
       { key: '/validation-rules', icon: <SafetyOutlined />, label: t('nav.validationRules'), permission: 'validation.manage' },
       { key: '/layout-rules', icon: <LayoutOutlined />, label: t('nav.layoutRules'), permission: 'validation.manage' },
       { key: '/record-locks', icon: <LockOutlined />, label: t('nav.recordLocks'), permission: 'validation.manage' },
+      { key: '/approval-processes', icon: <AuditOutlined />, label: t('nav.approvalProcesses'), permission: 'approval.manage' },
       { key: '/custom-fields', icon: <FormOutlined />, label: t('nav.customFields'), permission: 'customfield.manage' },
       { key: '/custom-modules', icon: <ProfileOutlined />, label: t('nav.customModules'), permission: 'customfield.manage' },
       { key: '/picklists', icon: <UnorderedListOutlined />, label: t('nav.picklists'), permission: 'customfield.manage' },
