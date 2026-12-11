@@ -120,6 +120,7 @@
 | @提及与关注记录（#89） | ✅ | ✅ | ✅ | [mentions-follows.md](mentions-follows.md) |
 | 记录锁定规则（#90） | ✅ | ✅ | ✅ | [record-locks.md](record-locks.md) |
 | 通用审批流程（#91） | ✅ | ✅ | ✅ | [approval-processes.md](approval-processes.md) |
+| 线索与工单看板（#92） | ✅ | ✅ | ✅ | [status-boards.md](status-boards.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

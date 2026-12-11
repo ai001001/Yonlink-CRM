@@ -115,6 +115,34 @@ export async function listLeads(ctx: AuthContext, query: z.infer<typeof leadList
   return { items, total, page: query.page, pageSize: query.pageSize };
 }
 
+/** 看板查询（#92）/ board query (#92) */
+export const leadBoardSchema = z.strictObject({
+  q: z.string().trim().max(100).optional(),
+  source: picklistCode.optional(),
+  ownerId: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+/**
+ * 线索看板（#92）：按状态分列，返回每列数量与卡片（最新在前）；可见范围与搜索、筛选与列表一致。
+ * Lead board (#92): one column per status with its count and cards (newest first); visibility, search and filters
+ * match the list.
+ */
+export async function leadBoard(ctx: AuthContext, query: z.infer<typeof leadBoardSchema>) {
+  const where = leadWhere(ctx, { q: query.q, source: query.source, ownerId: query.ownerId });
+  const statuses = Object.values(LeadStatus);
+  const [groups, ...cards] = await prisma.$transaction([
+    prisma.lead.groupBy({ by: ['status'], where, _count: { _all: true }, orderBy: { status: 'asc' } }),
+    ...statuses.map((status) => prisma.lead.findMany({ where: { AND: [where, { status }] }, include, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], take: query.limit })),
+  ]);
+  return {
+    columns: statuses.map((status, i) => {
+      const count = (groups.find((g) => g.status === status)?._count as { _all: number } | undefined)?._all ?? 0;
+      return { status, count, items: cards[i] ?? [], hasMore: count > (cards[i]?.length ?? 0) };
+    }),
+  };
+}
+
 /**
  * 获取线索详情；跨组织访问返回 404。
  * Get a lead; cross-organization access yields 404.

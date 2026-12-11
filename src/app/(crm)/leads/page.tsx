@@ -5,8 +5,8 @@
 'use client';
 
 import { LayoutScope } from '@/components/LayoutScope';
-import { Fragment, useCallback, useState } from 'react';
-import { App, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { App, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import Link from 'next/link';
 import { ApartmentOutlined, PlusOutlined, StarOutlined, SwapOutlined, UploadOutlined, CopyOutlined } from '@ant-design/icons';
 import { t, tEnum, type MessageKey } from '@/i18n';
@@ -18,6 +18,7 @@ import { AuditTrail } from '@/components/AuditTrail';
 import { EmailLink, PhoneLink } from '@/components/PhoneLink';
 import { usePermissions } from '@/components/AuthProvider';
 import { AssignmentRulesModal } from '@/components/AssignmentRules';
+import { LeadBoard } from '@/components/LeadBoard';
 import { BulkBar } from '@/components/BulkBar';
 import { MacroRunner } from '@/components/Macros';
 import { BlueprintPanel, useBlueprintStatus } from '@/components/Blueprint';
@@ -121,6 +122,14 @@ export default function LeadsPage() {
   const [cloneFrom, setCloneFrom] = useState<Lead | null>(null);
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<Lead | null>(null);
+  // 列表或看板（#92）/ list or board (#92)
+  const [view, setView] = useState<'list' | 'board'>('list');
+  const [boardVersion, setBoardVersion] = useState(0);
+  // 列表重新加载（含详情中的修改）后看板同步刷新 / the board follows list reloads (detail edits included)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBoardVersion((v) => v + 1);
+  }, [data]);
   // 记录锁定（#90）：锁定且不能豁免时隐藏编辑入口 / record locking (#90): hide edit actions when locked and not exempt
   const lock = useRecordLock(detail ? 'LEAD' : null, detail?.id, (detail as { updatedAt?: string } | null)?.updatedAt ?? 0);
   const detailEditable = !!detail && perm.canEdit(detail, 'LEAD') && lock?.canEdit !== false;
@@ -224,14 +233,26 @@ export default function LeadsPage() {
       }
     >
       <Space wrap style={{ marginBottom: 16 }}>
-        <SavedViews entity="leads" filters={{ q, status, source, tagId }} onApply={applyView} />
+        <Segmented
+          value={view}
+          onChange={(v) => setView(v as 'list' | 'board')}
+          options={[
+            { value: 'list', label: t('deals.viewList') },
+            { value: 'board', label: t('deals.viewBoard') },
+          ]}
+          data-testid="lead-view"
+        />
+        {view === 'list' && <SavedViews entity="leads" filters={{ q, status, source, tagId }} onApply={applyView} />}
         <Input.Search allowClear placeholder={t('leads.searchPlaceholder')} style={{ width: 280 }} {...search.inputProps} data-testid="leads-search" />
-        <TagFilter value={tagId} onChange={setTagId} onManaged={() => void reload()} />
-        <Select allowClear aria-label={t('leads.status')} placeholder={t('leads.status')} style={{ width: 140 }} options={pickOptions('leadStatus', STATUSES)} value={status} onChange={setStatus} />
+        {view === 'list' && <TagFilter value={tagId} onChange={setTagId} onManaged={() => void reload()} />}
+        {view === 'list' && <Select allowClear aria-label={t('leads.status')} placeholder={t('leads.status')} style={{ width: 140 }} options={pickOptions('leadStatus', STATUSES)} value={status} onChange={setStatus} />}
         <Select allowClear aria-label={t('leads.source')} placeholder={t('leads.source')} style={{ width: 140 }} options={pickOptions('leadSource', SOURCES)} value={source} onChange={setSource} />
-        <ScoreFilters grade={grade} onGrade={setGrade} sort={sort} onSort={setSort} />
-        <CampaignSelect aria-label={t('campaigns.filter')} placeholder={t('campaigns.filter')} style={{ width: 180 }} value={campaignId} onChange={(v) => setCampaignId(v ?? undefined)} />
+        {view === 'list' && <ScoreFilters grade={grade} onGrade={setGrade} sort={sort} onSort={setSort} />}
+        {view === 'list' && <CampaignSelect aria-label={t('campaigns.filter')} placeholder={t('campaigns.filter')} style={{ width: 180 }} value={campaignId} onChange={(v) => setCampaignId(v ?? undefined)} />}
       </Space>
+      {view === 'board' && <LeadBoard q={q} source={source} version={boardVersion} onOpen={(l) => setDetail(l as unknown as Lead)} onChanged={() => void reload()} />}
+      {view === 'list' && (
+      <>
       <BulkBar
         path="/api/leads"
         taggable
@@ -293,6 +314,8 @@ export default function LeadsPage() {
           },
         ]}
       />
+      </>
+      )}
 
       <Modal
         title={editing === 'new' ? (cloneFrom ? t('clone.titleLead') : t('leads.new')) : t('leads.edit')}

@@ -267,7 +267,9 @@ export function RecordPage<R extends BaseRecord>({
 
   if (record === 'missing') return <Result status="404" title={t('record.notFound')} extra={<Link href={listPath}>{t('record.back')}</Link>} />;
   if (!record) return null;
-  const canEdit = (canEditRecord ? canEditRecord(record) : perm.canEdit({ ownerId: record.ownerId ?? null }, customEntity === 'CONTACT' ? undefined : customEntity)) && (extraEditable ? extraEditable(record) : true) && lock?.canEdit !== false;
+  // 按权限能否编辑（不含锁定与审批）/ edit rights by permission (locks and approvals aside)
+  const permitted = (canEditRecord ? canEditRecord(record) : perm.canEdit({ ownerId: record.ownerId ?? null }, customEntity === 'CONTACT' ? undefined : customEntity)) && (extraEditable ? extraEditable(record) : true);
+  const canEdit = permitted && lock?.canEdit !== false;
 
   const save = async (body: Record<string, unknown>) => {
     try {
@@ -305,7 +307,8 @@ export function RecordPage<R extends BaseRecord>({
             <Link href={listPath}>{t('record.back')}</Link>
           </Space>
         </Space>
-        {!canEdit && perm.can('record.update.own') && <Alert type="info" showIcon title={t('record.readOnlyHint')} style={{ marginTop: 12 }} />}
+        {/* 因锁定或审批不能修改时由锁定标签与审批面板说明（#91）/ locks and approvals are explained by the tag and the approval panel (#91) */}
+        {!permitted && perm.can('record.update.own') && <Alert type="info" showIcon title={t('record.readOnlyHint')} style={{ marginTop: 12 }} />}
       </Card>
       {/* 记录审批（#91，联系人没有审批流程）/ record approval (#91; contacts have no approval processes) */}
       {customEntity !== 'CONTACT' && <RecordApprovalPanel entity={customEntity} recordId={record.id} />}

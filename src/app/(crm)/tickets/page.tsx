@@ -22,6 +22,7 @@ import { t, tEnum } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useOpenFromUrl, useOwners, usePagedList, useSearch } from '@/lib/hooks';
+import { TicketBoard } from '@/components/TicketBoard';
 
 const STATUSES = ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'] as const;
 const PRIORITIES = ['URGENT', 'HIGH', 'MEDIUM', 'LOW'] as const;
@@ -118,6 +119,14 @@ export default function TicketsPage() {
   const { data, loading, reload, pagination } = usePagedList<Ticket>('/api/tickets', filters);
   const counts = (data as unknown as { counts?: Record<string, number> }).counts ?? {};
   const [detail, setDetail] = useState<Ticket | null>(null);
+  // 列表或看板（#92）/ list or board (#92)
+  const [view, setView] = useState<'list' | 'board'>('list');
+  const [boardVersion, setBoardVersion] = useState(0);
+  // 列表重新加载（含详情中的修改）后看板同步刷新 / the board follows list reloads (detail edits included)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBoardVersion((v) => v + 1);
+  }, [data]);
   const [editing, setEditing] = useState<Ticket | 'new' | null>(null);
   const [saving, setSaving] = useState(false);
   const [resolving, setResolving] = useState<'RESOLVED' | 'CLOSED' | null>(null);
@@ -251,6 +260,17 @@ export default function TicketsPage() {
       }
     >
       <Segmented
+        style={{ marginBottom: 16, marginRight: 12 }}
+        value={view}
+        onChange={(v) => setView(v as 'list' | 'board')}
+        options={[
+          { value: 'list', label: t('deals.viewList') },
+          { value: 'board', label: t('deals.viewBoard') },
+        ]}
+        data-testid="ticket-view"
+      />
+      {view === 'list' && (
+      <Segmented
         style={{ marginBottom: 16 }}
         value={status}
         onChange={(v) => setStatus(String(v))}
@@ -260,17 +280,26 @@ export default function TicketsPage() {
           { value: 'all', label: t('tickets.all') },
         ]}
       />
+      )}
       <Space wrap style={{ marginBottom: 16, display: 'flex' }}>
         <Input.Search allowClear placeholder={t('tickets.searchPlaceholder')} style={{ width: 280 }} {...search.inputProps} />
         <Select allowClear aria-label={t('tickets.priority')} placeholder={t('tickets.priority')} style={{ width: 120 }} value={priority} onChange={setPriority} options={PRIORITIES.map((v) => ({ value: v, label: tEnum('ticketPriority', v) }))} />
         <Select allowClear aria-label={t('common.owner')} placeholder={t('common.owner')} style={{ width: 140 }} value={ownerId} onChange={setOwnerId} options={owners.map((u) => ({ value: u.id, label: u.name }))} />
-        <Checkbox checked={overdue} onChange={(e) => setOverdue(e.target.checked)}>
-          {t('tickets.overdueOnly')}
-        </Checkbox>
-        <Checkbox checked={escalated} onChange={(e) => setEscalated(e.target.checked)}>
-          {t('sla.escalatedOnly')}
-        </Checkbox>
+        {view === 'list' && (
+          <Checkbox checked={overdue} onChange={(e) => setOverdue(e.target.checked)}>
+            {t('tickets.overdueOnly')}
+          </Checkbox>
+        )}
+        {view === 'list' && (
+          <Checkbox checked={escalated} onChange={(e) => setEscalated(e.target.checked)}>
+            {t('sla.escalatedOnly')}
+          </Checkbox>
+        )}
       </Space>
+      {view === 'board' && (
+        <TicketBoard q={search.q || undefined} priority={priority} ownerId={ownerId} version={boardVersion} onOpen={(tk) => setDetail(tk as unknown as Ticket)} onChanged={() => void reload()} errorText={ticketError} />
+      )}
+      {view === 'list' && (
       <Table<Ticket>
         rowKey="id"
         loading={loading}
@@ -313,6 +342,7 @@ export default function TicketsPage() {
           { title: t('common.createdAt'), render: (_, r) => fmtDateTime(r.createdAt) },
         ]}
       />
+      )}
 
       <Drawer
         title={detail ? `${t('tickets.detail')} · ${detail.ticketNumber}` : t('tickets.detail')}

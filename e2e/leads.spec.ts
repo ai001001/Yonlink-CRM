@@ -6,6 +6,8 @@ import { expect, test } from '@playwright/test';
 import { closeDrawer, nav, searchList, selectOption, signIn } from './helpers';
 
 test('线索完整业务流程 / full leads flow', async ({ page }) => {
+  // 流程较长，接近默认 30 秒上限（冷启动时会超过），与其他长流程一致放宽 / a long flow near the 30 s default (exceeded on cold starts): widened like other long flows
+  test.setTimeout(60_000);
   await signIn(page);
   await nav(page, '线索');
   await expect(page.getByText('线索管理')).toBeVisible();

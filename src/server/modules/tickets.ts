@@ -163,6 +163,39 @@ export async function listTickets(ctx: AuthContext, query: z.infer<typeof ticket
   return { items: items.map((t) => withOverdue(ctx, t, now)), total, page: query.page, pageSize: query.pageSize, counts };
 }
 
+/** 看板查询（#92）/ board query (#92) */
+export const ticketBoardSchema = z.strictObject({
+  q: z.string().trim().max(100).optional(),
+  priority: z.enum(TicketPriority).optional(),
+  ownerId: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+/**
+ * 工单看板（#92）：按状态分列，返回每列数量与卡片（截止时间早的在前，没有截止时间的排后，再按最新）；可见范围与搜索、
+ * 筛选与列表一致，卡片带是否逾期。
+ * Ticket board (#92): one column per status with its count and cards (earliest due first, undated last, then newest);
+ * visibility, search and filters match the list; cards carry the overdue flag.
+ */
+export async function ticketBoard(ctx: AuthContext, query: z.infer<typeof ticketBoardSchema>) {
+  await sweepEscalations(ctx.organizationId);
+  const where = ticketWhere(ctx, { q: query.q, priority: query.priority, ownerId: query.ownerId, page: 1, pageSize: 1 });
+  const statuses = Object.values(TicketStatus);
+  const [groups, ...cards] = await prisma.$transaction([
+    prisma.ticket.groupBy({ by: ['status'], where, _count: { _all: true }, orderBy: { status: 'asc' } }),
+    ...statuses.map((status) =>
+      prisma.ticket.findMany({ where: { AND: [where, { status }] }, include, orderBy: [{ dueAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }], take: query.limit }),
+    ),
+  ]);
+  const now = new Date();
+  return {
+    columns: statuses.map((status, i) => {
+      const count = (groups.find((g) => g.status === status)?._count as { _all: number } | undefined)?._all ?? 0;
+      return { status, count, items: (cards[i] ?? []).map((t) => withOverdue(ctx, t, now)), hasMore: count > (cards[i]?.length ?? 0) };
+    }),
+  };
+}
+
 /**
  * 工单详情；不可见 404。
  * Ticket detail; 404 when not visible.
