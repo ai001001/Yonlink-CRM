@@ -1866,6 +1866,8 @@ model ScoringSettings {
 /// 分配规则适用的对象 / entities an assignment rule applies to
 enum AssignmentEntity {
   LEAD
+  /// 服务工单（#94）/ service tickets (#94)
+  TICKET
 
   @@map("assignment_entity")
 }
@@ -1883,6 +1885,8 @@ model AssignmentRule {
   conditions     Json                 @default("[]")
   position       Int
   cursor         Int                  @default(0)
+  /// 分配方式（#94）：ROUND_ROBIN 轮流；LEAST_OPEN 未解决工单最少者（仅工单）/ strategy (#94): round robin, or fewest open tickets (tickets only)
+  strategy       String               @default("ROUND_ROBIN") @db.VarChar(20)
   isActive       Boolean              @default(true) @map("is_active")
   createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)

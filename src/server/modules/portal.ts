@@ -31,6 +31,7 @@ import { ApiError, notFound } from '../errors';
 import { requirePermission } from '../permissions';
 import { PORTAL_INVITE_TTL_MS, type PortalContext } from '../portal-auth';
 import { optionalText, requiredText } from '../validation';
+import { assignTicketByRules } from './ticket-assignment';
 import { getContact } from './accounts';
 import { activePolicy, slaDue } from './ticket-sla';
 import { nextNumber } from './tickets';
@@ -190,7 +191,9 @@ async function accountOwner(tx: Prisma.TransactionClient, ctx: PortalContext): P
 export async function createMyTicket(ctx: PortalContext, input: z.infer<typeof portalTicketSchema>) {
   const policy = await activePolicy(prisma, ctx.organizationId);
   return prisma.$transaction(async (tx) => {
-    const owner = await accountOwner(tx, ctx);
+    // 工单分配规则优先（#94），未命中时为客户负责人 / ticket assignment rules first (#94), else the account owner
+    const ruled = await assignTicketByRules(tx, ctx.organizationId, { priority: 'MEDIUM', type: input.type, channel: TicketChannel.PORTAL, accountId: ctx.accountId, subject: input.subject, description: input.description ?? null });
+    const owner = ruled?.ownerId ?? (await accountOwner(tx, ctx));
     const ticket = await tx.ticket.create({
       data: {
         organizationId: ctx.organizationId,

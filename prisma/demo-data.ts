@@ -1360,6 +1360,16 @@ export const DEMO_PURCHASE_ORDERS: {
  * website enquiries to both sales reps, purchasing titles to Chen Jing and a catch-all for both sales reps. The website
  * enquiry form uses these rules.
  */
+/**
+ * 演示工单分配规则（#94，演示数据）：紧急工单在王芳、陈静之间轮流；其余分给未解决工单最少的人。
+ * Demo ticket assignment rules (#94, demo data): urgent tickets rotate between 王芳 and 陈静; the rest go to whoever has
+ * the fewest open tickets.
+ */
+export const DEMO_TICKET_ASSIGNMENT_RULES: { name: string; strategy: 'ROUND_ROBIN' | 'LEAST_OPEN'; conditions: { field: string; op: string; value: string }[]; users: OwnerKey[] }[] = [
+  { name: '【演示】紧急工单轮流', strategy: 'ROUND_ROBIN', conditions: [{ field: 'priority', op: 'EQUALS', value: 'URGENT' }], users: ['sales1', 'sales2'] },
+  { name: '【演示】其余按负载分配', strategy: 'LEAST_OPEN', conditions: [], users: ['sales1', 'sales2', 'manager'] },
+];
+
 export const DEMO_ASSIGNMENT_RULES: { name: string; conditions: { field: string; op: string; value: string }[]; users: OwnerKey[] }[] = [
   { name: '【演示】展会线索', conditions: [{ field: 'source', op: 'EQUALS', value: 'EXHIBITION' }], users: ['manager', 'sales1'] },
   { name: '【演示】官网询盘轮流分配', conditions: [{ field: 'source', op: 'EQUALS', value: 'WEBSITE' }], users: ['sales1', 'sales2'] },

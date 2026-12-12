@@ -121,7 +121,7 @@ describe('assignment rules R2 audit and demo', () => {
     await seedDemo({ reset: true });
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
     const rules = await prisma.assignmentRule.findMany({
-      where: { organizationId: org.id },
+      where: { organizationId: org.id, entity: 'LEAD' },
       orderBy: { position: 'asc' },
       include: { users: { orderBy: { position: 'asc' }, include: { user: { select: { email: true } } } } },
     });
@@ -137,6 +137,6 @@ describe('assignment rules R2 audit and demo', () => {
     expect(new Set(owners.map((l) => l.owner?.email))).toEqual(new Set([email('sales1'), email('sales2')]));
     // 重置可重复执行 / the reset is repeatable
     await seedDemo({ reset: true });
-    expect(await prisma.assignmentRule.count({ where: { organizationId: org.id } })).toBe(DEMO_ASSIGNMENT_RULES.length);
+    expect(await prisma.assignmentRule.count({ where: { organizationId: org.id, entity: 'LEAD' } })).toBe(DEMO_ASSIGNMENT_RULES.length);
   });
 });

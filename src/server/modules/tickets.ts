@@ -24,6 +24,7 @@ import { maskRecord } from '../field-security';
 import { containsText, listQuery, optionalText, optionalUuid, requiredText, resolveOwner, type Page } from '../validation';
 import { notifyAssigned } from './notifications';
 import { activePolicy, slaDue, sweepEscalations } from './ticket-sla';
+import { assignTicketByRules } from './ticket-assignment';
 import { runWorkflows } from './workflows';
 
 /** 已解决类状态 / resolved-like statuses */
@@ -222,11 +223,13 @@ export async function createTicket(ctx: AuthContext, input: z.infer<typeof ticke
   const policy = data.dueAt === undefined ? await activePolicy(prisma, ctx.organizationId) : null;
   const dueAt = policy ? slaDue(policy, data.priority, new Date()) : (data.dueAt ?? null);
   return prisma.$transaction(async (tx) => {
+    // 未指定负责人时按工单分配规则（#94），未命中仍由创建人负责 / without an owner, ticket assignment rules apply (#94); otherwise the creator
+    const ruled = ownerId === undefined ? await assignTicketByRules(tx, ctx.organizationId, data) : null;
     const ticket = await tx.ticket.create({
-      data: { ...data, dueAt, dueAuto: !!policy, organizationId: ctx.organizationId, ownerId: owner, resolvedAt, ticketNumber: await nextNumber(tx, ctx.organizationId) },
+      data: { ...data, dueAt, dueAuto: !!policy, organizationId: ctx.organizationId, ownerId: ruled?.ownerId ?? owner, resolvedAt, ticketNumber: await nextNumber(tx, ctx.organizationId) },
       include,
     });
-    await audit(tx, { ...by(ctx), action: 'ticket.create', entityType: 'ticket', entityId: ticket.id, changes: { after: snapshot('ticket', ticket) } });
+    await audit(tx, { ...by(ctx), action: 'ticket.create', entityType: 'ticket', entityId: ticket.id, changes: { after: snapshot('ticket', ticket), ...(ruled ? { rule: ruled.ruleName } : {}) } });
     await notifyAssigned(tx, ctx, { entity: 'ticket', id: ticket.id }, `${ticket.ticketNumber} ${ticket.subject}`, ticket.ownerId, null);
     // 工作流（工单以“编号 主题”作为名称）/ workflows (tickets use "number subject" as the name)
     if (await runWorkflows(tx, { entity: 'TICKET', before: null, after: { ...ticket, name: `${ticket.ticketNumber} ${ticket.subject}` }, actorId: ctx.userId, meta: ctx.meta })) {

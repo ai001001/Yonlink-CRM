@@ -23,6 +23,7 @@ import { api, ClientApiError } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useOpenFromUrl, useOwners, usePagedList, useSearch } from '@/lib/hooks';
 import { TicketBoard } from '@/components/TicketBoard';
+import { TicketAssignmentRulesModal } from '@/components/TicketAssignmentRules';
 
 const STATUSES = ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'] as const;
 const PRIORITIES = ['URGENT', 'HIGH', 'MEDIUM', 'LOW'] as const;
@@ -241,6 +242,19 @@ export default function TicketsPage() {
 
   const openCount = (counts.OPEN ?? 0) + (counts.IN_PROGRESS ?? 0) + (counts.WAITING_CUSTOMER ?? 0);
   const editable = detail ? perm.canEdit(detail) : false;
+  const [assignmentOpen, setAssignmentOpen] = useState(false);
+
+  /** 按工单分配规则重新分配（#94）/ reassign by the ticket rules (#94) */
+  const reassignByRules = async (tk: Ticket) => {
+    try {
+      const r = await api<{ ownerId: string; rule: string; changed: boolean }>(`/api/tickets/${tk.id}/reassign`, { method: 'POST' });
+      message.success(t(r.changed ? 'ticketAssignment.reassigned' : 'ticketAssignment.unchanged', { rule: r.rule }));
+      saved(await api<Ticket>(`/api/tickets/${tk.id}`));
+    } catch (err) {
+      const d = err instanceof ClientApiError ? err.details : undefined;
+      message.error(d?.ownerId?.[0] === 'no_rule_matched' ? t('ticketAssignment.noMatch') : (err as Error).message);
+    }
+  };
 
   return (
     <Card
@@ -252,6 +266,10 @@ export default function TicketsPage() {
               {t('sla.settings')}
             </Button>
           )}
+          {/* 工单分配规则（#94，所有人可查看）/ ticket assignment rules (#94, everyone views) */}
+          <Button onClick={() => setAssignmentOpen(true)} data-testid="ticket-assignment-open">
+            {t('ticketAssignment.title')}
+          </Button>
           <ExportButton excel resource="tickets" filters={filters} />
           {perm.can('record.create') && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm('new')}>
@@ -356,6 +374,11 @@ export default function TicketsPage() {
             <Space>
               <AiSummaryButton key={detail.id} entity="ticket" id={detail.id} />
               {editable && <Button onClick={() => openForm(detail)}>{t('common.edit')}</Button>}
+              {editable && perm.can('owner.assign') && ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER'].includes(detail.status) && (
+                <Button onClick={() => void reassignByRules(detail)} data-testid="ticket-reassign">
+                  {t('ticketAssignment.reassign')}
+                </Button>
+              )}
               {perm.can('record.delete') && (
                 <Popconfirm title={t('common.confirmDelete')} onConfirm={() => remove(detail)}>
                   <Button danger>{t('common.delete')}</Button>
@@ -516,6 +539,7 @@ export default function TicketsPage() {
           </Form.Item>
         </Form>
       </Modal>
+      <TicketAssignmentRulesModal open={assignmentOpen} onClose={() => setAssignmentOpen(false)} canManage={perm.can('assignment.manage')} />
     </Card>
   );
 }
