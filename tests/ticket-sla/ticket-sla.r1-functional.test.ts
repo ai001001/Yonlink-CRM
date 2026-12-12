@@ -35,7 +35,7 @@ beforeEach(async () => {
 
 describe('ticket SLA R1 policy', () => {
   it('未配置时返回默认值；保存、校验与审计 / defaults, save, audit', async () => {
-    expect((await call(sla.GET, { token: a.token })).json).toEqual({ configured: false, enabled: false, urgentHours: 4, highHours: 24, mediumHours: 72, lowHours: 168, escalateToId: null, escalateTo: null });
+    expect((await call(sla.GET, { token: a.token })).json).toEqual({ configured: false, enabled: false, urgentHours: 4, highHours: 24, mediumHours: 72, lowHours: 168, escalateToId: null, escalateTo: null, useBusinessHours: false });
     const mgr = await addUser(a.org.id, 'MANAGER', '主管');
     const r = await saveSla({ urgentHours: 2, escalateToId: mgr.user.id });
     expect(r.status).toBe(200);

@@ -6,7 +6,7 @@
  * Approval processes end to end: the admin creates and deletes a process; the demo rep submits a negotiation deal and
  * loses the Edit button; the manager approves it on the approvals page and the deal shows as approved.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { closeDrawer, nav, pickOption, signIn } from './helpers';
 
 const SAVE = /保\s*存/;
@@ -18,11 +18,26 @@ async function demoSignIn(page: Page, name: string): Promise<void> {
   await expect(page.getByTestId('user-menu')).toContainText(name);
 }
 
-/** 退出登录 / Sign out */
+/**
+ * 退出登录：通过接口退出并清除令牌（宽表格使页面横向滚动时，悬停用户菜单可能不出现下拉，点击会一直等待）。
+ * Sign out through the API and clear the token (with a wide table the page scrolls sideways and hovering the user menu
+ * may not open the dropdown, leaving the click waiting forever).
+ */
 async function signOut(page: Page): Promise<void> {
-  await page.getByTestId('user-menu').hover();
-  await page.getByText('退出登录').click();
-  await expect(page).toHaveURL(/\/login/);
+  const token = await page.evaluate(() => localStorage.getItem('yonlink-crm.token'));
+  await page.request.fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  await page.evaluate(() => localStorage.removeItem('yonlink-crm.token'));
+  await page.goto('/login');
+}
+
+/**
+ * 不依赖页面状态的清理：以演示经理身份登录接口后删除（测试超时、页面已关闭时也能执行）。
+ * Cleanup independent of the page: sign in to the API as the demo manager and delete (works after a timeout too).
+ */
+async function cleanup(request: APIRequestContext, paths: string[]): Promise<void> {
+  const accounts = (await (await request.get('/api/auth/demo-accounts')).json()).items as { id: string; name: string }[];
+  const login = await (await request.post('/api/auth/demo-login', { data: { userId: accounts.find((u) => u.name === '郑经理')!.id } })).json();
+  for (const path of paths) await request.delete(path, { headers: { Authorization: `Bearer ${login.token}` } });
 }
 
 /** 用当前会话调用接口 / call the API with the current session */
@@ -54,7 +69,7 @@ test('管理员维护审批流程 / the admin maintains approval processes', asy
   await expect(row).toHaveCount(0);
 });
 
-test('提交审批并由经理批准 / submit and approve', async ({ page }) => {
+test('提交审批并由经理批准 / submit and approve', async ({ page, request }) => {
   test.setTimeout(180_000);
   const tag = Date.now().toString(36);
   const dealName = `E2E 审批商机 ${tag}`;
@@ -95,7 +110,6 @@ test('提交审批并由经理批准 / submit and approve', async ({ page }) => 
     await page.goto(`/deals?id=${deal.id}`);
     await expect(page.getByRole('dialog', { name: `商机详情 · ${dealName}` }).getByTestId('record-approval-status')).toContainText('已批准（郑经理');
   } finally {
-    await api(page, 'DELETE', `/api/deals/${deal.id}`);
-    await api(page, 'DELETE', `/api/accounts/${acc.id}`);
+    await cleanup(request, [`/api/deals/${deal.id}`, `/api/accounts/${acc.id}`]);
   }
 });

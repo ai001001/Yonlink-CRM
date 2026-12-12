@@ -879,6 +879,21 @@ export function demoNotifications(data: ReturnType<typeof buildDemoData>): DemoN
 export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 'DEAL', conditions: [{ field: 'stage', op: 'EQUALS', value: 'CLOSED_WON' }], exemptRoles: ['MANAGER'] } as const;
 
 /**
+ * 演示工作时间与节假日（#93，演示数据）：周一到周五 09:00–18:00（上海）；元旦休息、春节调休上班与春节休息。
+ * Demo business hours and holidays (#93, demo data): Monday–Friday 09:00–18:00 (Shanghai); New Year's Day off, a
+ * Spring Festival make-up workday and a Spring Festival day off.
+ */
+export const DEMO_BUSINESS_HOURS = {
+  timezone: 'Asia/Shanghai',
+  week: [...Array(5).fill({ start: '09:00', end: '18:00' }), null, null] as ({ start: string; end: string } | null)[],
+  holidays: [
+    { date: '2027-01-01', name: '【演示】元旦', kind: 'OFF', start: null, end: null },
+    { date: '2027-02-07', name: '【演示】春节调休上班', kind: 'WORKDAY', start: '09:00', end: '18:00' },
+    { date: '2027-02-08', name: '【演示】春节', kind: 'OFF', start: null, end: null },
+  ],
+} as const;
+
+/**
  * 演示审批流程（#91，演示数据）：商务谈判阶段的商机由经理级审批；王芳最后一个商务谈判商机有一个待审批请求。
  * Demo approval process (#91, demo data): negotiation-stage deals are approved at manager level; 王芳's last
  * negotiation deal has a pending request.

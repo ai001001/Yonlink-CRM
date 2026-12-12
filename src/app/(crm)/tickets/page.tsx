@@ -69,6 +69,8 @@ interface Sla {
   mediumHours: number;
   lowHours: number;
   escalateToId: string | null;
+  /** 按工作时间计算（#93）/ count in business hours (#93) */
+  useBusinessHours: boolean;
 }
 
 const SLA_FIELDS = [
@@ -464,6 +466,10 @@ export default function TicketsPage() {
           </div>
           <Form.Item name="escalateToId" label={t('sla.escalateTo')} extra={t('sla.escalateToHint')}>
             <Select allowClear options={owners.map((u) => ({ value: u.id, label: u.name }))} />
+          </Form.Item>
+          {/* 工作时间（#93）/ business hours (#93) */}
+          <Form.Item name="useBusinessHours" label={t('sla.useBusinessHours')} valuePropName="checked" extra={t('sla.useBusinessHoursHint')}>
+            <Switch />
           </Form.Item>
         </Form>
       </Modal>

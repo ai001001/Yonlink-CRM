@@ -125,7 +125,8 @@ describe('custom reports R2', () => {
     expect(r.totals.count).toBe(SUMMARY_MAX);
     // 明细只按页读取，总数准确 / details page and count exactly
     expect((await run({ entity: 'LEAD', columns: ['name'] })).json.total).toBe(n);
-  });
+    // 插入 2 万条数据，过去用时约 19 秒，接近默认 20 秒上限，单独放宽 / inserts 20k rows (~19 s, near the 20 s default): widened for this test only
+  }, 60_000);
 
   it('自定义下拉选项与 API 密钥 / custom options and API keys', async () => {
     const values = (await call(picklists.GET, { token: a.token })).json.fields.LEAD_SOURCE.map((o: { value: string }) => ({ value: o.value, isActive: true, label: o.value === 'WEBSITE' ? '公司官网' : null }));

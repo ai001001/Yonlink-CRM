@@ -22,6 +22,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { ApiError } from '../errors';
 import { requirePermission } from '../permissions';
+import { addBusinessHours, loadCalendar, type Calendar } from './business-hours';
 
 /** 默认处理时限（小时）/ default resolution hours */
 export const DEFAULT_SLA_HOURS: Record<TicketPriority, number> = { URGENT: 4, HIGH: 24, MEDIUM: 72, LOW: 168 };
@@ -35,10 +36,12 @@ export const slaSchema = z.strictObject({
   mediumHours: hours,
   lowHours: hours,
   escalateToId: z.uuid().nullable(),
+  /** 按工作时间计算（#93）/ count in business hours (#93) */
+  useBusinessHours: z.boolean().default(false),
 });
 
 /** 生效中的规则 / Active policy */
-export type SlaPolicy = { urgentHours: number; highHours: number; mediumHours: number; lowHours: number; escalateToId: string | null };
+export type SlaPolicy = { urgentHours: number; highHours: number; mediumHours: number; lowHours: number; escalateToId: string | null; calendar?: Calendar | null };
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -48,7 +51,9 @@ type Db = Prisma.TransactionClient | typeof prisma;
  */
 export async function activePolicy(db: Db, organizationId: string): Promise<SlaPolicy | null> {
   const row = await db.ticketSlaPolicy.findUnique({ where: { organizationId } });
-  return row?.enabled ? row : null;
+  if (!row?.enabled) return null;
+  // 按工作时间计算时附带日历（#93）/ attach the calendar for business-hour counting (#93)
+  return { ...row, calendar: row.useBusinessHours ? await loadCalendar(db, organizationId) : null };
 }
 
 /**
@@ -57,7 +62,7 @@ export async function activePolicy(db: Db, organizationId: string): Promise<SlaP
  */
 export function slaDue(policy: SlaPolicy, priority: TicketPriority, from: Date): Date {
   const h = { URGENT: policy.urgentHours, HIGH: policy.highHours, MEDIUM: policy.mediumHours, LOW: policy.lowHours }[priority];
-  return new Date(from.getTime() + h * 3_600_000);
+  return policy.calendar ? addBusinessHours(policy.calendar, from, h) : new Date(from.getTime() + h * 3_600_000);
 }
 
 /**
@@ -67,7 +72,7 @@ export function slaDue(policy: SlaPolicy, priority: TicketPriority, from: Date):
 export async function getSla(ctx: AuthContext) {
   const row = await prisma.ticketSlaPolicy.findUnique({ where: { organizationId: ctx.organizationId }, include: { escalateTo: { select: { id: true, name: true } } } });
   if (!row) {
-    return { configured: false, enabled: false, urgentHours: DEFAULT_SLA_HOURS.URGENT, highHours: DEFAULT_SLA_HOURS.HIGH, mediumHours: DEFAULT_SLA_HOURS.MEDIUM, lowHours: DEFAULT_SLA_HOURS.LOW, escalateToId: null, escalateTo: null };
+    return { configured: false, enabled: false, urgentHours: DEFAULT_SLA_HOURS.URGENT, highHours: DEFAULT_SLA_HOURS.HIGH, mediumHours: DEFAULT_SLA_HOURS.MEDIUM, lowHours: DEFAULT_SLA_HOURS.LOW, escalateToId: null, escalateTo: null, useBusinessHours: false };
   }
   return {
     configured: true,
@@ -78,6 +83,7 @@ export async function getSla(ctx: AuthContext) {
     lowHours: row.lowHours,
     escalateToId: row.escalateToId,
     escalateTo: row.escalateTo,
+    useBusinessHours: row.useBusinessHours,
   };
 }
 
@@ -95,7 +101,7 @@ export async function saveSla(ctx: AuthContext, input: z.infer<typeof slaSchema>
     const before = await tx.ticketSlaPolicy.findUnique({ where: { organizationId: ctx.organizationId } });
     const after = await tx.ticketSlaPolicy.upsert({ where: { organizationId: ctx.organizationId }, create: { organizationId: ctx.organizationId, ...input }, update: input });
     const fields: Record<string, [unknown, unknown]> = {};
-    for (const k of ['enabled', 'urgentHours', 'highHours', 'mediumHours', 'lowHours', 'escalateToId'] as const) {
+    for (const k of ['enabled', 'urgentHours', 'highHours', 'mediumHours', 'lowHours', 'escalateToId', 'useBusinessHours'] as const) {
       const b = before ? before[k] : null;
       if (b !== after[k]) fields[k] = [b, after[k]];
     }

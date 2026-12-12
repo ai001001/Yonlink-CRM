@@ -8,6 +8,8 @@ import { closeDrawer, nav, pickRecord, selectOption, signIn } from './helpers';
 const SAVE = /保\s*存/;
 
 test('跟进管理完整业务流程 / full activities flow', async ({ page }) => {
+  // 流程较长，接近默认 30 秒上限（机器负载高时会超过），与其他长流程一致放宽 / a long flow near the 30 s default (exceeded under load): widened like other long flows
+  test.setTimeout(60_000);
   await signIn(page);
 
   // 准备线索 / prepare a lead

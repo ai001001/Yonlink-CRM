@@ -101,6 +101,8 @@ model Organization {
   layoutRules          LayoutRule[]
   recordLockRules      RecordLockRule[]
   approvalProcesses    ApprovalProcess[]
+  businessHours        BusinessHours?
+  holidays             Holiday[]
   recordApprovals      RecordApproval[]
   fieldDependencies    FieldDependency[]
   picklistValues       PicklistValue[]
@@ -1502,17 +1504,19 @@ model TicketComment {
 /// 工单 SLA 规则（每个组织一行）：按优先级的处理时限（小时）与升级接收人；没有记录即未启用。
 /// Ticket SLA policy (one row per organization): resolution hours per priority and the escalation recipient; no row means disabled.
 model TicketSlaPolicy {
-  organizationId String       @id @map("organization_id") @db.Uuid
-  enabled        Boolean      @default(true)
-  urgentHours    Int          @map("urgent_hours")
-  highHours      Int          @map("high_hours")
-  mediumHours    Int          @map("medium_hours")
-  lowHours       Int          @map("low_hours")
+  organizationId   String       @id @map("organization_id") @db.Uuid
+  enabled          Boolean      @default(true)
+  urgentHours      Int          @map("urgent_hours")
+  highHours        Int          @map("high_hours")
+  mediumHours      Int          @map("medium_hours")
+  lowHours         Int          @map("low_hours")
   /// 升级接收人（可空）/ escalation recipient (optional)
-  escalateToId   String?      @map("escalate_to_id") @db.Uuid
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  escalateTo     User?        @relation("SlaEscalateTo", fields: [organizationId, escalateToId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  escalateToId     String?      @map("escalate_to_id") @db.Uuid
+  /// 按工作时间计算处理期限（#93）/ count resolution hours in business time (#93)
+  useBusinessHours Boolean      @default(false) @map("use_business_hours")
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  escalateTo       User?        @relation("SlaEscalateTo", fields: [organizationId, escalateToId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("ticket_sla_policies")
 }
@@ -3120,6 +3124,39 @@ model EmailTemplate {
 /// 布局规则（#78，对标 Zoho Layout Rules）：满足条件时在表单中显示某些字段、要求某些字段必填（必填由服务端强制）。
 /// A layout rule (#78, cf. Zoho Layout Rules): when the conditions hold, forms show some fields and require others
 /// (the requirement is enforced server-side).
+/// 工作时间（#93）：每组织一份，时区与每周各天的上下班时间（为空表示休息）
+/// Business hours (#93): one per organization, a time zone and each weekday's opening hours (null = closed)
+model BusinessHours {
+  organizationId String       @id @map("organization_id") @db.Uuid
+  /// IANA 时区，如 Asia/Shanghai / IANA time zone, e.g. Asia/Shanghai
+  timezone       String       @default("Asia/Shanghai") @db.VarChar(64)
+  /// 周一到周日（7 项），每项 {start:"09:00",end:"18:00"} 或 null / Monday to Sunday (7 items), each {start,end} or null
+  week           Json
+  updatedById    String?      @map("updated_by_id") @db.Uuid
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("business_hours")
+}
+
+/// 节假日与调休（#93）：休息日（OFF）或调休上班日（WORKDAY，带上下班时间）
+/// Holidays and make-up workdays (#93): days off (OFF) or make-up workdays (WORKDAY, with hours)
+model Holiday {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  date           DateTime     @db.Date
+  name           String       @db.VarChar(50)
+  /// OFF 休息；WORKDAY 调休上班 / OFF day off; WORKDAY make-up workday
+  kind           String       @default("OFF") @db.VarChar(10)
+  start          String?      @db.VarChar(5)
+  end            String?      @db.VarChar(5)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, date])
+  @@map("holidays")
+}
+
 /// 记录审批状态（#91）/ record approval status (#91)
 enum RecordApprovalStatus {
   PENDING

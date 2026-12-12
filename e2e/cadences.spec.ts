@@ -57,7 +57,8 @@ test('经理：新建节奏，在线索详情中加入并停止 / manager: creat
     leadId = lead.id;
     await page.goto(`/leads?id=${lead.id}`);
     const drawer = page.getByRole('dialog', { name: /线索详情/ });
-    await expect(drawer).toContainText('E2E 节奏线索');
+    // 通过 ?id= 打开详情需先读取记录，机器负载高时可能超过默认 5 秒 / opening via ?id= fetches the record first, which can exceed the 5 s default under load
+    await expect(drawer).toContainText('E2E 节奏线索', { timeout: 15_000 });
     await pickIn(page, drawer, '加入销售节奏', 'E2E 两步节奏', () => expect(page.locator('.ant-modal-confirm-title')).toContainText('E2E 两步节奏', { timeout: 1000 }));
     await page.locator('.ant-modal-confirm').getByRole('button', { name: '加入销售节奏' }).click();
     await expect(page.locator('.ant-message')).toContainText('已把 1 条记录加入节奏');

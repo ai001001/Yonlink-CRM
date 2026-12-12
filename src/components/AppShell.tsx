@@ -9,7 +9,7 @@ import { Fragment, Suspense, useCallback, useEffect, useState, type ReactNode } 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Spin, Tag, Tooltip, Typography, type MenuProps } from 'antd';
-import { AccountBookOutlined, AimOutlined, ApartmentOutlined, ApiOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BlockOutlined, BranchesOutlined, ContactsOutlined, CustomerServiceOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, EllipsisOutlined, EyeInvisibleOutlined, FileTextOutlined, FormOutlined, FundOutlined, GlobalOutlined, ImportOutlined, LayoutOutlined, LockOutlined, LogoutOutlined, MailOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, NodeIndexOutlined, NotificationOutlined, PieChartOutlined, PlayCircleOutlined, ProfileOutlined, ReadOutlined, RiseOutlined, SafetyCertificateOutlined, SafetyOutlined, ScheduleOutlined, SettingOutlined, ShareAltOutlined, ShopOutlined, ShoppingCartOutlined, ShoppingOutlined, StarOutlined, TagsOutlined, TeamOutlined, ThunderboltOutlined, UnorderedListOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
+import { AccountBookOutlined, AimOutlined, ApartmentOutlined, ApiOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BlockOutlined, BranchesOutlined, ContactsOutlined, CustomerServiceOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, EllipsisOutlined, EyeInvisibleOutlined, FieldTimeOutlined, FileTextOutlined, FormOutlined, FundOutlined, GlobalOutlined, ImportOutlined, LayoutOutlined, LockOutlined, LogoutOutlined, MailOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, NodeIndexOutlined, NotificationOutlined, PieChartOutlined, PlayCircleOutlined, ProfileOutlined, ReadOutlined, RiseOutlined, SafetyCertificateOutlined, SafetyOutlined, ScheduleOutlined, SettingOutlined, ShareAltOutlined, ShopOutlined, ShoppingCartOutlined, ShoppingOutlined, StarOutlined, TagsOutlined, TeamOutlined, ThunderboltOutlined, UnorderedListOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
 import { t, tEnum } from '@/i18n';
 import { api } from '@/lib/api';
 import { MODULES_CHANGED, type CustomModule } from '@/lib/modules';
@@ -110,6 +110,7 @@ const NAV_GROUPS: { key: string; label: string | null; icon?: React.ReactNode; i
       { key: '/layout-rules', icon: <LayoutOutlined />, label: t('nav.layoutRules'), permission: 'validation.manage' },
       { key: '/record-locks', icon: <LockOutlined />, label: t('nav.recordLocks'), permission: 'validation.manage' },
       { key: '/approval-processes', icon: <AuditOutlined />, label: t('nav.approvalProcesses'), permission: 'approval.manage' },
+      { key: '/business-hours', icon: <FieldTimeOutlined />, label: t('nav.businessHours'), permission: 'sla.manage' },
       { key: '/custom-fields', icon: <FormOutlined />, label: t('nav.customFields'), permission: 'customfield.manage' },
       { key: '/custom-modules', icon: <ProfileOutlined />, label: t('nav.customModules'), permission: 'customfield.manage' },
       { key: '/picklists', icon: <UnorderedListOutlined />, label: t('nav.picklists'), permission: 'customfield.manage' },
