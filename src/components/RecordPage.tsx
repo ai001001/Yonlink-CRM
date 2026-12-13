@@ -14,6 +14,7 @@ import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { AiSummaryButton } from '@/components/AiAssistant';
 import { FollowButton } from './FollowButton';
+import { FavoriteButton } from './QuickAccess';
 import { RecordApprovalPanel } from './RecordApproval';
 import { RecordLockTag, useRecordLock } from './RecordLock';
 import { RecordShareButton } from './RecordShareButton';
@@ -304,6 +305,8 @@ export function RecordPage<R extends BaseRecord>({
             <RecordLockTag status={lock} />
             {customEntity !== 'CONTACT' && <RecordShareButton entity={customEntity} recordId={record.id} />}
             {customEntity !== 'CONTACT' && <FollowButton entity={customEntity} recordId={record.id} />}
+            {/* 收藏与最近访问（#95）/ favorites and recent views (#95) */}
+            <FavoriteButton entity={customEntity} recordId={record.id} />
             <Link href={listPath}>{t('record.back')}</Link>
           </Space>
         </Space>

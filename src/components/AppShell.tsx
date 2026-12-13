@@ -20,6 +20,7 @@ import { GlobalSearch } from './GlobalSearch';
 import { MfaSettings } from './MfaSettings';
 import { LanguageSwitch } from './LanguageSwitch';
 import { NotificationBell } from './NotificationBell';
+import { QuickAccess } from './QuickAccess';
 
 /** 菜单项 / Menu entry */
 interface NavItem {
@@ -362,6 +363,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <GlobalSearch />
           </div>
+          <QuickAccess />
           <NotificationBell />
           {userMenu}
         </Layout.Header>
@@ -483,6 +485,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <GlobalSearch />
           {screens.xl && <ContactInfo variant="pill" />}
           <div style={{ flex: 1 }} />
+          <QuickAccess />
           <NotificationBell />
           <LanguageSwitch />
           <Typography.Text type="secondary">{me.organization.name}</Typography.Text>

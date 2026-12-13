@@ -6,6 +6,7 @@
  */
 'use client';
 
+import { FavoriteButton } from '@/components/QuickAccess';
 import { LayoutScope } from '@/components/LayoutScope';
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
@@ -230,6 +231,10 @@ export default function ContactsPage() {
         size={560} open={detail !== null} onClose={() => setDetail(null)}>
         {detail && (
           <div data-testid="contact-detail">
+            {/* 收藏与最近访问（#95）/ favorites and recent views (#95) */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+              <FavoriteButton entity="CONTACT" recordId={detail.id} />
+            </div>
             {/* 隐私标记与匿名化（#83）/ privacy markers and anonymisation (#83) */}
             <div style={{ marginBottom: 12 }}>
               <PrivacyControls

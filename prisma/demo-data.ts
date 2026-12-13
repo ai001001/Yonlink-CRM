@@ -878,6 +878,9 @@ export function demoNotifications(data: ReturnType<typeof buildDemoData>): DemoN
  */
 export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 'DEAL', conditions: [{ field: 'stage', op: 'EQUALS', value: 'CLOSED_WON' }], exemptRoles: ['MANAGER'] } as const;
 
+/** 演示收藏（#95，演示数据）：林管理收藏前两个客户 / demo favorites (#95): the admin stars the first two accounts */
+export const DEMO_FAVORITE_ACCOUNTS = 2;
+
 /**
  * 演示工作时间与节假日（#93，演示数据）：周一到周五 09:00–18:00（上海）；元旦休息、春节调休上班与春节休息。
  * Demo business hours and holidays (#93, demo data): Monday–Friday 09:00–18:00 (Shanghai); New Year's Day off, a

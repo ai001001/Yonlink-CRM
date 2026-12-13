@@ -31,6 +31,7 @@ import { RecordShareButton } from '@/components/RecordShareButton';
 import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
 import { RecordApprovalPanel } from '@/components/RecordApproval';
 import { FollowButton } from '@/components/FollowButton';
+import { FavoriteButton } from '@/components/QuickAccess';
 import { RecordSelect } from '@/components/RecordSelect';
 import { RelatedActivities } from '@/components/RelatedActivities';
 import { t, tEnum } from '@/i18n';
@@ -458,6 +459,7 @@ export default function DealsPage() {
             <RecordLockTag status={lock} />
             <RecordShareButton entity="DEAL" recordId={detail.id} />
             <FollowButton entity="DEAL" recordId={detail.id} />
+            <FavoriteButton entity="DEAL" recordId={detail.id} />
             {/* 复制（#86）/ clone (#86) */}
             {perm.canCreate && (
               <Button icon={<CopyOutlined />} onClick={() => openClone(detail)} data-testid="record-clone" style={{ marginLeft: 8 }}>

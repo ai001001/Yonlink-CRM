@@ -32,6 +32,7 @@ import { RecordShareButton } from '@/components/RecordShareButton';
 import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
 import { RecordApprovalPanel } from '@/components/RecordApproval';
 import { FollowButton } from '@/components/FollowButton';
+import { FavoriteButton } from '@/components/QuickAccess';
 import { PrivacyControls } from '@/components/PrivacyControls';
 import { ScoreDetail, ScoreFilters, ScoreTag, ScoringRulesModal, useScoring } from '@/components/Scoring';
 import { NotesPanel } from '@/components/NotesPanel';
@@ -447,6 +448,7 @@ export default function LeadsPage() {
             <RecordLockTag status={lock} />
             <RecordShareButton entity="LEAD" recordId={detail.id} />
             <FollowButton entity="LEAD" recordId={detail.id} />
+            <FavoriteButton entity="LEAD" recordId={detail.id} />
             {/* 复制（#86）/ clone (#86) */}
             {perm.canCreate && (
               <Button icon={<CopyOutlined />} onClick={() => openClone(detail)} data-testid="record-clone">

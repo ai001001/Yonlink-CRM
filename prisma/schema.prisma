@@ -112,6 +112,8 @@ model Organization {
   sharingRules         SharingRule[]
   recordShares         RecordShare[]
   recordFollows        RecordFollow[]
+  recentViews          RecentView[]
+  favorites            Favorite[]
   pipelines            Pipeline[]
   dashboards           Dashboard[]
   importBatches        ImportBatch[]
@@ -155,6 +157,8 @@ model User {
   recordSharesTo       RecordShare[]           @relation("RecordShareUser")
   recordSharesBy       RecordShare[]           @relation("RecordShareBy")
   recordFollows        RecordFollow[]          @relation("RecordFollowUser")
+  recentViews          RecentView[]            @relation("RecentViewUser")
+  favorites            Favorite[]              @relation("FavoriteUser")
   /// 两步验证密钥（AES-256-GCM 加密，密钥在环境变量中；未启用时为设置中的待确认密钥）/ TOTP secret (AES-256-GCM encrypted with a key from the environment; while not enabled, the pending secret)
   mfaSecretEnc         String?                 @map("mfa_secret_enc") @db.VarChar(200)
   /// 两步验证启用时间（为空表示未启用）/ when two-step verification was enabled (null = off)
@@ -2884,6 +2888,42 @@ model RecordFollow {
   @@unique([organizationId, entity, recordId, userId])
   @@index([organizationId, userId, createdAt(sort: Desc)])
   @@map("record_follows")
+}
+
+/// 最近访问（#95）：用户打开线索、客户、联系人、商机详情时记录，每人保留最近 50 条；记录删除时由触发器删除
+/// Recently viewed (#95): recorded when a user opens a lead, account, contact or deal; the latest 50 per user are kept;
+/// a trigger removes them with the record
+model RecentView {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  entity         CustomEntity
+  recordId       String       @map("record_id") @db.Uuid
+  viewedAt       DateTime     @default(now()) @map("viewed_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation("RecentViewUser", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([organizationId, userId, entity, recordId])
+  @@index([organizationId, userId, viewedAt(sort: Desc)])
+  @@map("recent_views")
+}
+
+/// 收藏（#95）：用户收藏的线索、客户、联系人、商机，每人最多 200 条；记录删除时由触发器删除
+/// Favorites (#95): a user's starred leads, accounts, contacts and deals, at most 200 per user; a trigger removes them
+/// with the record
+model Favorite {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  entity         CustomEntity
+  recordId       String       @map("record_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation("FavoriteUser", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([organizationId, userId, entity, recordId])
+  @@index([organizationId, userId, createdAt(sort: Desc)])
+  @@map("favorites")
 }
 
 /// 两步验证恢复码（只存 SHA-256 哈希，每个只能用一次）/ recovery codes (SHA-256 hashes only, single use)
