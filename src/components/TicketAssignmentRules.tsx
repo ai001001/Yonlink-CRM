@@ -193,8 +193,8 @@ export function TicketAssignmentRulesModal({ open, onClose, canManage }: { open:
                       <Form.Item name={[row.name, 'strategy']} label={t('ticketAssignment.strategy')}>
                         <Select style={{ width: 180 }} aria-label={`${t('ticketAssignment.strategy')} ${i + 1}`} options={STRATEGIES.map((x) => ({ value: x, label: t(`ticketAssignment.strategy.${x}`) }))} />
                       </Form.Item>
-                      <Form.Item name={[row.name, 'userIds']} label={t('assignment.users')} rules={[{ required: true, message: t('common.required', { field: t('assignment.users') }) }]}>
-                        <Select mode="multiple" maxCount={20} style={{ width: 360 }} options={userOptions} optionFilterProp="label" aria-label={`${t('assignment.users')} ${i + 1}`} />
+                      <Form.Item name={[row.name, 'userIds']} label={t('ticketAssignment.users')} rules={[{ required: true, message: t('common.required', { field: t('ticketAssignment.users') }) }]}>
+                        <Select mode="multiple" maxCount={20} style={{ width: 360 }} options={userOptions} optionFilterProp="label" aria-label={`${t('ticketAssignment.users')} ${i + 1}`} />
                       </Form.Item>
                     </Space>
                     <Typography.Text strong>{t('assignment.conditions')}</Typography.Text>

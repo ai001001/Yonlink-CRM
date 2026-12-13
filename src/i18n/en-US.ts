@@ -310,6 +310,7 @@ export const enUS: Record<MessageKey, string> = {
   'boards.ticketHint': 'Drag a card or use "Move to" to change the ticket status; moving to "Resolved" or "Closed" needs a resolution. Overdue due times are red. Up to 50 cards per column.',
   'ticketAssignment.title': 'Ticket assignment rules',
   'ticketAssignment.hint': 'New tickets without an owner (portal tickets included) go to the first rule whose conditions all hold: round robin, or the person with the fewest open tickets. Without a match the creator keeps it (the account owner for portal tickets). Inactive users are skipped.',
+  'ticketAssignment.users': 'Assign to',
   'ticketAssignment.strategy': 'Strategy',
   'ticketAssignment.strategy.ROUND_ROBIN': 'Round robin',
   'ticketAssignment.strategy.LEAST_OPEN': 'Fewest open',

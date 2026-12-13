@@ -306,6 +306,7 @@ export const zhCN = {
   'boards.ticketHint': '拖动卡片或使用“移动到”修改工单状态；移到“已解决”“已关闭”时须填写解决方案。截止时间逾期的标红。每列最多显示 50 条。',
   'ticketAssignment.title': '工单分配规则',
   'ticketAssignment.hint': '新建工单未指定负责人时（含客户门户提交），按顺序匹配第一条条件全部满足的规则：轮流分配，或分给未解决工单最少的人。没有规则命中时仍由创建人负责（门户工单为客户负责人）。停用的负责人自动跳过。',
+  'ticketAssignment.users': '分配给',
   'ticketAssignment.strategy': '分配方式',
   'ticketAssignment.strategy.ROUND_ROBIN': '轮流分配',
   'ticketAssignment.strategy.LEAST_OPEN': '未解决最少',
