@@ -71,7 +71,7 @@
 
 ## 第三轮：回归测试
 命令：`bash scripts/regression.sh ticket-assignment`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
-R3_PLACEHOLDER
+结果：**第 1 次通过**：lint、typecheck 通过；218 个测试文件 1504/1504；两种构建成功；端到端 183/183（含本功能新增的 1 个用例）。原始输出：[results/ticket-assignment-r3-regression.txt](results/ticket-assignment-r3-regression.txt)
 
 端到端新增 `e2e/ticket-assignment.spec.ts`：
 - 管理员在工单页“工单分配规则”中新建规则：分配方式“未解决最少”，分配给自己，条件为优先级等于紧急，然后保存。

@@ -122,7 +122,7 @@
 | 通用审批流程（#91） | ✅ | ✅ | ✅ | [approval-processes.md](approval-processes.md) |
 | 线索与工单看板（#92） | ✅ | ✅ | ✅ | [status-boards.md](status-boards.md) |
 | 工作时间与节假日（#93） | ✅ | ✅ | ✅ | [business-hours.md](business-hours.md) |
-| 工单分配规则（#94） | ✅ | ✅ | ⏳ | [ticket-assignment.md](ticket-assignment.md) |
+| 工单分配规则（#94） | ✅ | ✅ | ✅ | [ticket-assignment.md](ticket-assignment.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)
