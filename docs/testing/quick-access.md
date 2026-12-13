@@ -59,7 +59,7 @@
 
 ## 第三轮：回归测试
 命令：`bash scripts/regression.sh quick-access`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
-R3_PLACEHOLDER
+结果：**第 1 次通过**：lint、typecheck 通过；220 个测试文件 1509/1509；两种构建成功；端到端 184/184（含本功能新增的 1 个用例，原有的 `notifications.spec` 也通过）。原始输出：[results/quick-access-r3-regression.txt](results/quick-access-r3-regression.txt)
 
 端到端新增 `e2e/quick-access.spec.ts`：
 - 打开客户详情并点星标收藏；顶部栏“最近访问”和“收藏”都列出该客户，链接正确。
@@ -70,4 +70,4 @@ R3_PLACEHOLDER
 - **端到端发现的真实问题**：已在客户列表页时点击“收藏”中的客户，详情没有打开。原因是列表页只在首次加载时读取地址中的 `?id=`。
   - 修复：与通知的做法一致，已在目标列表页时改为直接打开详情（`OPEN_RECORD` 事件）。
   - 测试中曾误以为是定位问题而改了定位方式，确认原因后已改回。
-- **端到端偶发**：同一批运行中原有的 `notifications.spec`“分配通知”失败一次（通知中心未读数未出现），单独重跑通过；失败截图已被重跑覆盖，无法进一步确认原因，留待第三轮观察。
+- **端到端偶发**：同一批运行中原有的 `notifications.spec`“分配通知”失败一次（通知中心未读数未出现），单独重跑通过；失败截图已被重跑覆盖，无法进一步确认原因，留待第三轮观察；第三轮中该用例通过，未再出现。
