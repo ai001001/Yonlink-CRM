@@ -29,9 +29,9 @@ export const MAX_VIEWS = 50;
 
 /** 各列表可保存的筛选条件（与列表查询参数一致）/ savable filters per list (same as the list query) */
 export const FILTER_SCHEMAS: Record<ViewEntity, z.ZodType<Record<string, string | undefined>>> = {
-  leads: z.strictObject(leadListSchema.pick({ q: true, status: true, source: true, tagId: true, ownerId: true }).shape),
-  accounts: z.strictObject(accountListSchema.pick({ q: true, industry: true, tagId: true, ownerId: true }).shape),
-  deals: z.strictObject(dealListSchema.pick({ q: true, stage: true, tagId: true, ownerId: true, pipelineId: true }).shape),
+  leads: z.strictObject(leadListSchema.pick({ q: true, status: true, source: true, tagId: true, ownerId: true, adv: true }).shape),
+  accounts: z.strictObject(accountListSchema.pick({ q: true, industry: true, tagId: true, ownerId: true, adv: true }).shape),
+  deals: z.strictObject(dealListSchema.pick({ q: true, stage: true, tagId: true, ownerId: true, pipelineId: true, adv: true }).shape),
   activities: z.strictObject(activityListSchema.pick({ q: true, type: true, completed: true, ownerId: true }).shape),
 };
 

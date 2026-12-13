@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { AdvancedFilter } from '@/components/AdvancedFilter';
 import { LayoutScope } from '@/components/LayoutScope';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { App, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
@@ -103,12 +104,15 @@ export default function LeadsPage() {
   const [source, setSource] = useState<string>();
   const [grade, setGrade] = useState<string>();
   const [sort, setSort] = useState<string>();
-  const { data, loading, reload, pagination } = usePagedList<Lead>('/api/leads', { q, status, source, tagId, campaignId, grade, sort });
+  // 高级筛选（#96，JSON 字符串）/ advanced filters (#96, a JSON string)
+  const [adv, setAdv] = useState<string | undefined>();
+  const { data, loading, reload, pagination } = usePagedList<Lead>('/api/leads', { q, status, source, tagId, campaignId, grade, sort, adv });
   const scoring = useScoring('lead');
   const [scoringOpen, setScoringOpen] = useState(false);
   const [assignmentOpen, setAssignmentOpen] = useState(false);
   /** 套用视图（null 恢复列表默认筛选）/ apply a saved view (null resets the list filters) */
   const applyView = (f: Record<string, string> | null) => {
+    setAdv(f?.adv);
     search.set(f?.q ?? '');
     setStatus(f?.status);
     setSource(f?.source);
@@ -224,7 +228,7 @@ export default function LeadsPage() {
           <Button icon={<ApartmentOutlined />} onClick={() => setAssignmentOpen(true)} data-testid="assignment-open">
             {t('assignment.title')}
           </Button>
-          <ExportButton excel resource="leads" filters={{ q, status, source, campaignId, grade }} />
+          <ExportButton excel resource="leads" filters={{ q, status, source, campaignId, grade, adv }} />
           {perm.canCreate && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm('new')}>
               {t('leads.new')}
@@ -243,8 +247,9 @@ export default function LeadsPage() {
           ]}
           data-testid="lead-view"
         />
-        {view === 'list' && <SavedViews entity="leads" filters={{ q, status, source, tagId }} onApply={applyView} />}
+        {view === 'list' && <SavedViews entity="leads" filters={{ q, status, source, tagId, adv }} onApply={applyView} />}
         <Input.Search allowClear placeholder={t('leads.searchPlaceholder')} style={{ width: 280 }} {...search.inputProps} data-testid="leads-search" />
+        {view === 'list' && <AdvancedFilter entity="LEAD" value={adv} onChange={setAdv} />}
         {view === 'list' && <TagFilter value={tagId} onChange={setTagId} onManaged={() => void reload()} />}
         {view === 'list' && <Select allowClear aria-label={t('leads.status')} placeholder={t('leads.status')} style={{ width: 140 }} options={pickOptions('leadStatus', STATUSES)} value={status} onChange={setStatus} />}
         <Select allowClear aria-label={t('leads.source')} placeholder={t('leads.source')} style={{ width: 140 }} options={pickOptions('leadSource', SOURCES)} value={source} onChange={setSource} />

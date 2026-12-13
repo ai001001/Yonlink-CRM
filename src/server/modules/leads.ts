@@ -10,6 +10,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
+import { advancedWhere, advParam } from './advanced-filters';
 import { assertNotLocked } from './record-locks';
 import { notifyFollowers } from './follows';
 import { assertOption, lockCustomOption, picklistCode } from './picklists';
@@ -70,6 +71,8 @@ export const leadListSchema = listQuery.extend({
   tagId: z.uuid().optional(),
   campaignId: z.uuid().optional(),
   ...scoreListFields,
+  /** 高级筛选（#96，JSON 字符串）/ advanced filters (#96, a JSON string) */
+  adv: advParam,
 });
 
 const include = {
@@ -101,7 +104,7 @@ export function leadWhere(ctx: AuthContext, query: Omit<z.infer<typeof leadListS
  * Search leads with pagination.
  */
 export async function listLeads(ctx: AuthContext, query: z.infer<typeof leadListSchema>): Promise<Page<unknown>> {
-  const where = leadWhere(ctx, query, await gradeRange(ctx.organizationId, 'LEAD', query.grade));
+  const where = { AND: [leadWhere(ctx, query, await gradeRange(ctx.organizationId, 'LEAD', query.grade)), await advancedWhere(ctx, 'LEAD', query.adv)] };
   const [items, total] = await prisma.$transaction([
     prisma.lead.findMany({
       where,

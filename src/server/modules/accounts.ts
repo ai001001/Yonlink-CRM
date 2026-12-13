@@ -9,6 +9,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, can, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
+import { advancedWhere, advParam } from './advanced-filters';
 import { assertNotLocked } from './record-locks';
 import { notifyFollowers } from './follows';
 import { assertOption, lockCustomOption, picklistCode } from './picklists';
@@ -52,6 +53,8 @@ export const accountCreateSchema = z.strictObject({ ...accountFields, ...cloneSo
 export const accountUpdateSchema = accountCreateSchema.partial();
 /** 客户列表查询 / Account list query */
 export const accountListSchema = listQuery.extend({
+  /** 高级筛选（#96，JSON 字符串）/ advanced filters (#96, a JSON string) */
+  adv: advParam,
   industry: picklistCode.optional(),
   ownerId: z.uuid().optional(),
   tagId: z.uuid().optional(),
@@ -130,7 +133,7 @@ export function accountWhere(
  */
 export async function listAccounts(ctx: AuthContext, query: z.infer<typeof accountListSchema>): Promise<Page<unknown>> {
   const scope = await territoryReadScope(ctx);
-  const where = accountWhere(ctx, query, await gradeRange(ctx.organizationId, 'ACCOUNT', query.grade), await territoryIdsFor(ctx, query.territoryId), scope);
+  const where = { AND: [accountWhere(ctx, query, await gradeRange(ctx.organizationId, 'ACCOUNT', query.grade), await territoryIdsFor(ctx, query.territoryId), scope), await advancedWhere(ctx, 'ACCOUNT', query.adv)] };
   const [items, total] = await prisma.$transaction([
     prisma.account.findMany({
       where,

@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { AdvancedFilter } from '@/components/AdvancedFilter';
 import { LayoutScope } from '@/components/LayoutScope';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
@@ -59,11 +60,14 @@ export default function AccountsPage() {
   const canTerritory = perm.can('territory.manage');
   const [grade, setGrade] = useState<string>();
   const [sort, setSort] = useState<string>();
-  const { data, loading, reload, pagination } = usePagedList<Account>('/api/accounts', { q, industry, tagId, grade, sort, territoryId });
+  // 高级筛选（#96，JSON 字符串）/ advanced filters (#96, a JSON string)
+  const [adv, setAdv] = useState<string | undefined>();
+  const { data, loading, reload, pagination } = usePagedList<Account>('/api/accounts', { q, industry, tagId, grade, sort, territoryId, adv });
   const scoring = useScoring('account');
   const [scoringOpen, setScoringOpen] = useState(false);
   /** 套用视图（null 恢复列表默认筛选）/ apply a saved view (null resets the list filters) */
   const applyView = (f: Record<string, string> | null) => {
+    setAdv(f?.adv);
     search.set(f?.q ?? '');
     setIndustry(f?.industry);
     setTagId(f?.tagId);
@@ -158,7 +162,7 @@ export default function AccountsPage() {
           <Button icon={<StarOutlined />} onClick={() => setScoringOpen(true)}>
             {t('scoring.title')}
           </Button>
-          <ExportButton excel resource="accounts" filters={{ q, industry, grade, territoryId }} />
+          <ExportButton excel resource="accounts" filters={{ q, industry, grade, territoryId, adv }} />
           {perm.canCreate && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm('new')}>
               {t('accounts.new')}
@@ -168,8 +172,9 @@ export default function AccountsPage() {
       }
     >
       <Space wrap style={{ marginBottom: 16 }}>
-        <SavedViews entity="accounts" filters={{ q, industry, tagId }} onApply={applyView} />
+        <SavedViews entity="accounts" filters={{ q, industry, tagId, adv }} onApply={applyView} />
         <Input.Search allowClear placeholder={t('accounts.searchPlaceholder')} style={{ width: 320 }} {...search.inputProps} />
+        <AdvancedFilter entity="ACCOUNT" value={adv} onChange={setAdv} />
         <TagFilter value={tagId} onChange={setTagId} onManaged={() => void reload()} />
         <Select allowClear aria-label={t('accounts.industry')} placeholder={t('accounts.industry')} style={{ width: 140 }} options={pickOptions('industry', INDUSTRIES)} value={industry} onChange={setIndustry} />
         <TerritoryFilter items={territoryItems} value={territoryId} onChange={setTerritoryId} />

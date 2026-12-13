@@ -20,6 +20,7 @@ import { excelSerialToDate, readXlsx } from '../xlsx-read';
 import type { PicklistField } from '@/generated/prisma/enums';
 import { prisma } from '../db';
 import { formulaFieldTypes, formulaValue, isCustomKey } from '@/lib/formula';
+import { advancedWhere } from './advanced-filters';
 import { lookupNames, type LookupEntity } from './lookups';
 import { hiddenCustomKeys, hiddenFields, lockedCustomKeys, lockedFields, type FieldEntity } from '../field-security';
 import { ApiError } from '../errors';
@@ -225,7 +226,7 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
 
   if (entity === 'leads') {
     const query = leadListSchema.parse(params);
-    const rows = await prisma.lead.findMany({ where: leadWhere(ctx, query, await gradeRange(ctx.organizationId, 'LEAD', query.grade)), include: { owner: { select: { name: true, email: true } } }, orderBy, take });
+    const rows = await prisma.lead.findMany({ where: { AND: [leadWhere(ctx, query, await gradeRange(ctx.organizationId, 'LEAD', query.grade)), await advancedWhere(ctx, 'LEAD', query.adv)] }, include: { owner: { select: { name: true, email: true } } }, orderBy, take });
     const truncated = rows.length > EXPORT_MAX;
     const data = rows.slice(0, EXPORT_MAX);
     return finish(
@@ -339,7 +340,7 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
   if (entity === 'accounts') {
     const query = accountListSchema.parse(params);
     const rows = await prisma.account.findMany({
-      where: accountWhere(ctx, query, await gradeRange(ctx.organizationId, 'ACCOUNT', query.grade), await territoryIdsFor(ctx, query.territoryId)),
+      where: { AND: [accountWhere(ctx, query, await gradeRange(ctx.organizationId, 'ACCOUNT', query.grade), await territoryIdsFor(ctx, query.territoryId)), await advancedWhere(ctx, 'ACCOUNT', query.adv)] },
       include: { owner: { select: { name: true, email: true } }, territory: { select: { name: true } }, contacts: { where: { isPrimary: true }, take: 1 }, _count: { select: { contacts: true } } },
       orderBy,
       take,
@@ -365,7 +366,7 @@ async function exportList(ctx: AuthContext, entity: ExportEntity, input: Record<
   if (entity === 'deals') {
     const query = dealListSchema.parse(params);
     const rows = await prisma.deal.findMany({
-      where: dealWhere(ctx, query, await gradeRange(ctx.organizationId, 'DEAL', query.grade), await territoryIdsFor(ctx, query.territoryId)),
+      where: { AND: [dealWhere(ctx, query, await gradeRange(ctx.organizationId, 'DEAL', query.grade), await territoryIdsFor(ctx, query.territoryId)), await advancedWhere(ctx, 'DEAL', query.adv)] },
       include: { owner: { select: { name: true, email: true } }, account: { select: { name: true } }, pipeline: { select: { name: true } } },
       orderBy,
       take,

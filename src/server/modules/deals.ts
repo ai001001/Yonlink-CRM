@@ -10,6 +10,7 @@ import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { assertCanDelete, assertCanUpdate, assertOwnerAssignable, requirePermission, visible } from '../permissions';
 import { ApiError, notFound } from '../errors';
+import { advancedWhere, advParam } from './advanced-filters';
 import { assertNotLocked } from './record-locks';
 import { notifyFollowers } from './follows';
 import { assertOption } from './picklists';
@@ -85,6 +86,8 @@ export const dealUpdateSchema = z
   .partial();
 /** 列表查询 / List query */
 export const dealListSchema = listQuery.extend({
+  /** 高级筛选（#96，JSON 字符串）/ advanced filters (#96, a JSON string) */
+  adv: advParam,
   stage: z.enum(DealStage).optional(),
   accountId: z.uuid().optional(),
   ownerId: z.uuid().optional(),
@@ -142,7 +145,7 @@ export async function listDeals(
   ctx: AuthContext,
   query: z.infer<typeof dealListSchema>,
 ): Promise<Page<unknown> & { sums: { currency: string; amount: string }[] }> {
-  const where = dealWhere(ctx, query, await gradeRange(ctx.organizationId, 'DEAL', query.grade), await territoryIdsFor(ctx, query.territoryId), await territoryReadScope(ctx));
+  const where = { AND: [dealWhere(ctx, query, await gradeRange(ctx.organizationId, 'DEAL', query.grade), await territoryIdsFor(ctx, query.territoryId), await territoryReadScope(ctx)), await advancedWhere(ctx, 'DEAL', query.adv)] };
   const [items, total, sums] = await prisma.$transaction([
     prisma.deal.findMany({
       where,

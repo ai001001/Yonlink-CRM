@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { AdvancedFilter } from '@/components/AdvancedFilter';
 import { LayoutScope } from '@/components/LayoutScope';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
@@ -87,11 +88,14 @@ export default function DealsPage() {
   const [pipelineId, setPipelineId] = useState<string>();
   const pipelines = usePipelines();
   const territoryItems = useTerritoryOptions();
-  const { data, loading, reload, pagination } = usePagedList<Deal>('/api/deals', { q, stage, tagId, campaignId, grade, sort, territoryId, pipelineId });
+  // 高级筛选（#96，JSON 字符串）/ advanced filters (#96, a JSON string)
+  const [adv, setAdv] = useState<string | undefined>();
+  const { data, loading, reload, pagination } = usePagedList<Deal>('/api/deals', { q, stage, tagId, campaignId, grade, sort, territoryId, pipelineId, adv });
   const scoring = useScoring('deal');
   const [scoringOpen, setScoringOpen] = useState(false);
   /** 套用视图（null 恢复列表默认筛选）/ apply a saved view (null resets the list filters) */
   const applyView = (f: Record<string, string> | null) => {
+    setAdv(f?.adv);
     search.set(f?.q ?? '');
     setStage(f?.stage);
     setTagId(f?.tagId);
@@ -224,7 +228,7 @@ export default function DealsPage() {
               {t('import.button')}
             </Button>
           )}
-          <ExportButton excel resource="deals" filters={{ q, stage, campaignId, grade, territoryId }} />
+          <ExportButton excel resource="deals" filters={{ q, stage, campaignId, grade, territoryId, adv }} />
           {perm.canCreate && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm('new')}>
               {t('deals.new')}
@@ -243,7 +247,7 @@ export default function DealsPage() {
               { value: 'board', label: t('deals.viewBoard') },
             ]}
           />
-          {view === 'list' && <SavedViews entity="deals" filters={{ q, stage, tagId, pipelineId }} onApply={applyView} />}
+          {view === 'list' && <SavedViews entity="deals" filters={{ q, stage, tagId, pipelineId, adv }} onApply={applyView} />}
           <Select
             allowClear={view === 'list'}
             aria-label={t('pipelines.pipeline')}
@@ -255,6 +259,7 @@ export default function DealsPage() {
             onChange={(v) => setPipelineId(v ?? undefined)}
           />
           <Input.Search allowClear placeholder={t('deals.searchPlaceholder')} style={{ width: 280 }} {...search.inputProps} />
+          {view === 'list' && <AdvancedFilter entity="DEAL" value={adv} onChange={setAdv} />}
           {view === 'list' && <TagFilter value={tagId} onChange={setTagId} onManaged={() => refresh()} />}
           {view === 'list' && <TerritoryFilter items={territoryItems} value={territoryId} onChange={setTerritoryId} />}
           {view === 'list' && (
