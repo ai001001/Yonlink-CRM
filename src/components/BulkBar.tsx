@@ -12,6 +12,7 @@ import { useOwners } from '@/lib/hooks';
 import { usePermissions } from './AuthProvider';
 import { CadenceEnroller } from './Cadences';
 import { MacroRunner, type MacroEntity } from './Macros';
+import { MassUpdate } from './MassUpdate';
 import { useTags } from './Tags';
 
 /** 服务端批量结果 / Server bulk result */
@@ -39,12 +40,14 @@ interface Props {
   macroEntity?: MacroEntity;
   /** 线索/商机：加入销售节奏 / leads, deals: enroll in a cadence */
   cadenceEntity?: MacroEntity;
+  /** 线索/客户/商机：批量修改任意字段（#98）/ leads, accounts, deals: mass update any field (#98) */
+  massEntity?: 'LEAD' | 'ACCOUNT' | 'DEAL';
   /** 完成后回调（刷新列表并清空选择）/ called afterwards (reload and clear selection) */
   onDone: () => void;
   onClear: () => void;
 }
 
-export function BulkBar({ path, selected, names, valueChange, completable, taggable, ruleAssignable, macroEntity, cadenceEntity, onDone, onClear }: Props) {
+export function BulkBar({ path, selected, names, valueChange, completable, taggable, ruleAssignable, macroEntity, cadenceEntity, massEntity, onDone, onClear }: Props) {
   const { message, modal } = App.useApp();
   const perm = usePermissions();
   const owners = useOwners();
@@ -116,6 +119,13 @@ export function BulkBar({ path, selected, names, valueChange, completable, tagga
         <Button size="small" data-testid="bulk-assign-rule" onClick={() => confirm(t('assignment.confirmBulk', { n }), { action: 'assign_rule' })}>
           {t('assignment.bulk')}
         </Button>
+      )}
+      {massEntity && perm.can('record.update.own') && (
+        <MassUpdate
+          entity={massEntity}
+          count={n}
+          onSubmit={(field, value, label) => confirm(t('massUpdate.confirm', { n, field: label }), { action: 'update', field, value })}
+        />
       )}
       {valueChange && (
         <Select

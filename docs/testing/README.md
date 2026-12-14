@@ -126,6 +126,7 @@
 | 最近访问与收藏（#95） | ✅ | ✅ | ✅ | [quick-access.md](quick-access.md) |
 | 高级筛选（#96） | ✅ | ✅ | ✅ | [advanced-filters.md](advanced-filters.md) |
 | 列表列自定义（#97） | ✅ | ✅ | ✅ | [list-columns.md](list-columns.md) |
+| 批量修改任意字段（#98） | ✅ | ✅ | ⏳ | [mass-update.md](mass-update.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

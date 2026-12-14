@@ -265,6 +265,7 @@ export default function LeadsPage() {
       <>
       <BulkBar
         path="/api/leads"
+        massEntity="LEAD"
         taggable
         ruleAssignable
         macroEntity="LEAD"

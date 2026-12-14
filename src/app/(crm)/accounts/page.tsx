@@ -186,6 +186,7 @@ export default function AccountsPage() {
       </Space>
       <BulkBar
         path="/api/accounts"
+        massEntity="ACCOUNT"
         taggable
         selected={sel.selected}
         names={Object.fromEntries(data.items.map((r) => [r.id, r.name]))}

@@ -6,18 +6,19 @@
  * and every failure is reported with its reason.
  */
 import { z } from 'zod';
-import { DealStage, LeadStatus } from '@/generated/prisma/enums';
+import { type CustomEntity, DealStage, LeadStatus } from '@/generated/prisma/enums';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { ApiError, type ErrorCode } from '../errors';
 import { toApiError } from '../http';
 import { assertOwnerAssignable, requirePermission } from '../permissions';
 import { resolveOwner } from '../validation';
-import { deleteAccount, updateAccount } from './accounts';
+import { accountUpdateSchema, deleteAccount, updateAccount } from './accounts';
 import { deleteActivity, updateActivity } from './activities';
 import { reassignLead } from './assignment-rules';
-import { deleteDeal, updateDeal } from './deals';
-import { deleteLead, updateLead } from './leads';
+import { dealUpdateSchema, deleteDeal, updateDeal } from './deals';
+import { deleteLead, leadUpdateSchema, updateLead } from './leads';
+import { fieldsOf } from './custom-fields';
 import { changeRecordTags, type TaggableEntity } from './tags';
 
 /** 单次最多处理的记录数 / Maximum records per request */
@@ -34,6 +35,16 @@ const assign = z.strictObject({ action: z.literal('assign'), ids, ownerId: z.uui
 const remove = z.strictObject({ action: z.literal('delete'), ids });
 const tagAdd = z.strictObject({ action: z.literal('tag_add'), ids, tagId: z.uuid() });
 const tagRemove = z.strictObject({ action: z.literal('tag_remove'), ids, tagId: z.uuid() });
+/** 批量修改任意字段（#98）：标准字段白名单或 custom.<键>；值按单条修改的规则校验 / mass update (#98): whitelisted fields or custom.<key> */
+const update = z.strictObject({ action: z.literal('update'), ids, field: z.string().min(1).max(60), value: z.unknown() });
+
+/** 可批量修改的标准字段（名称与负责人不在其中：负责人用“指派”）/ standard fields for mass update (not name; owners use "assign") */
+export const MASS_UPDATE_FIELDS: Record<CustomEntity, readonly string[]> = {
+  LEAD: ['company', 'title', 'phone', 'mobile', 'email', 'source', 'status', 'description', 'emailOptOut', 'campaignId'],
+  ACCOUNT: ['industry', 'phone', 'website', 'address', 'description'],
+  DEAL: ['stage', 'amount', 'currency', 'expectedCloseDate', 'description', 'campaignId'],
+  CONTACT: [],
+};
 
 /** 线索批量操作 / Lead bulk actions */
 export const leadBulkSchema = z.discriminatedUnion('action', [
@@ -44,9 +55,10 @@ export const leadBulkSchema = z.discriminatedUnion('action', [
   remove,
   tagAdd,
   tagRemove,
+  update,
 ]);
 /** 客户批量操作 / Account bulk actions */
-export const accountBulkSchema = z.discriminatedUnion('action', [assign, remove, tagAdd, tagRemove]);
+export const accountBulkSchema = z.discriminatedUnion('action', [assign, remove, tagAdd, tagRemove, update]);
 /** 商机批量操作 / Deal bulk actions */
 export const dealBulkSchema = z.discriminatedUnion('action', [
   assign,
@@ -54,6 +66,7 @@ export const dealBulkSchema = z.discriminatedUnion('action', [
   remove,
   tagAdd,
   tagRemove,
+  update,
 ]);
 /** 跟进批量操作 / Activity bulk actions */
 export const activityBulkSchema = z.discriminatedUnion('action', [assign, z.strictObject({ action: z.literal('complete'), ids, completed: z.boolean() }), remove]);
@@ -102,6 +115,32 @@ async function precheck(ctx: AuthContext, input: { action: string; ownerId?: str
 }
 
 /**
+ * 批量修改的请求体（整批先校验）：字段须在白名单内或为启用的自定义字段，值按单条修改的输入规则校验。
+ * The mass-update body (validated for the whole batch first): the field must be whitelisted or an active custom
+ * field, and the value must pass the single-record update rules.
+ * @throws ApiError 400 field invalid_field / value 字段错误 / field invalid_field or value errors
+ */
+async function massBody(ctx: AuthContext, entity: CustomEntity, input: { field: string; value: unknown }, schema: z.ZodType<unknown>): Promise<Record<string, unknown>> {
+  let body: Record<string, unknown>;
+  if (input.field.startsWith('custom.')) {
+    const key = input.field.slice(7);
+    const def = (await fieldsOf(ctx.organizationId, entity)).find((d) => d.key === key && d.isActive);
+    if (!def || def.type === 'FORMULA' || def.type === 'AUTO_NUMBER') throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid field', { field: ['invalid_field'] });
+    body = { custom: { [key]: input.value } };
+  } else {
+    if (!MASS_UPDATE_FIELDS[entity].includes(input.field)) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid field', { field: ['invalid_field'] });
+    body = { [input.field]: input.value };
+  }
+  const r = schema.safeParse(body);
+  if (!r.success) {
+    const details: Record<string, string[]> = {};
+    for (const issue of r.error.issues) (details[issue.path.length ? `value.${issue.path.join('.')}` : 'value'] ??= []).push(issue.message);
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid value', details);
+  }
+  return r.data as Record<string, unknown>;
+}
+
+/**
  * 批量加/减标签（逐条按记录编辑权限）。
  * Bulk add/remove a tag (per-record edit rights).
  */
@@ -126,6 +165,10 @@ export async function bulkLeads(ctx: AuthContext, input: z.infer<typeof leadBulk
     case 'tag_add':
     case 'tag_remove':
       return bulkTag(ctx, 'lead', input);
+    case 'update': {
+      const body = (await massBody(ctx, 'LEAD', input, leadUpdateSchema)) as z.infer<typeof leadUpdateSchema>;
+      return runBulk(input.ids, (id) => updateLead(ctx, id, body));
+    }
   }
 }
 
@@ -140,6 +183,10 @@ export async function bulkAccounts(ctx: AuthContext, input: z.infer<typeof accou
     case 'tag_add':
     case 'tag_remove':
       return bulkTag(ctx, 'account', input);
+    case 'update': {
+      const body = (await massBody(ctx, 'ACCOUNT', input, accountUpdateSchema)) as z.infer<typeof accountUpdateSchema>;
+      return runBulk(input.ids, (id) => updateAccount(ctx, id, body));
+    }
   }
 }
 
@@ -156,6 +203,10 @@ export async function bulkDeals(ctx: AuthContext, input: z.infer<typeof dealBulk
     case 'tag_add':
     case 'tag_remove':
       return bulkTag(ctx, 'deal', input);
+    case 'update': {
+      const body = (await massBody(ctx, 'DEAL', input, dealUpdateSchema)) as z.infer<typeof dealUpdateSchema>;
+      return runBulk(input.ids, (id) => updateDeal(ctx, id, body));
+    }
   }
 }
 

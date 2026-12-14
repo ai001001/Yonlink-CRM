@@ -286,6 +286,7 @@ export default function DealsPage() {
       {view === 'list' && (
         <BulkBar
           path="/api/deals"
+          massEntity="DEAL"
           taggable
           macroEntity="DEAL"
           cadenceEntity="DEAL"
