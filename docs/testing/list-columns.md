@@ -46,7 +46,7 @@
 
 ## 第三轮：回归测试
 命令：`bash scripts/regression.sh list-columns`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
-R3_PLACEHOLDER
+结果：**第 1 次通过**：lint、typecheck 通过；224 个测试文件 1519/1519；两种构建成功；端到端 186/186（含本功能新增的 1 个用例）。原始输出：[results/list-columns-r3-regression.txt](results/list-columns-r3-regression.txt)
 
 端到端新增 `e2e/list-columns.spec.ts`：
 - 线索列表打开“列设置”，取消勾选“公司”并保存：表头不再显示“公司”，刷新后保持。
