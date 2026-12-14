@@ -65,7 +65,7 @@
 
 ## 第三轮：回归测试
 命令：`bash scripts/regression.sh advanced-filters`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
-R3_PLACEHOLDER
+结果：**第 1 次通过**：lint、typecheck 通过；222 个测试文件 1515/1515；两种构建成功；端到端 185/185（含本功能新增的 1 个用例）。原始输出：[results/advanced-filters-r3-regression.txt](results/advanced-filters-r3-regression.txt)
 
 端到端新增 `e2e/advanced-filters.spec.ts`：
 - 线索页打开“高级筛选”，添加“公司 包含 …”后应用：列表只剩匹配的线索，按钮显示条件数 1。
