@@ -44,7 +44,8 @@
 - **布局规则**：规则要求“已确认”线索必须填写公司。批量改为“已确认”时，有公司的成功，没有公司的返回 VALIDATION_ERROR。
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh mass-update`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
+结果：**第 1 次通过**：lint、typecheck 通过；226 个测试文件 1524/1524；两种构建成功；端到端 187/187（含本功能新增的 1 个用例）。原始输出：[results/mass-update-r3-regression.txt](results/mass-update-r3-regression.txt)
 
 端到端新增 `e2e/mass-update.spec.ts`：线索列表勾选两条线索，点“修改字段”，选“公司”并填写新值，下一步后确认；两行的公司都变为新值。
 
