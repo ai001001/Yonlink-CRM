@@ -378,6 +378,11 @@ model Account {
   territory       Territory?     @relation(fields: [organizationId, territoryId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
   /// 手工指定的区域不被规则覆盖 / a hand-set territory is not overridden by rules
   territoryManual Boolean        @default(false) @map("territory_manual")
+  /// 上级客户（#99，母公司；同组织，删除上级时置空，数据库触发器禁止成环并限制 10 级）
+  /// parent account (#99; same organization, cleared when the parent is deleted, a trigger forbids cycles and caps depth at 10)
+  parentId        String?        @map("parent_id") @db.Uuid
+  parent          Account?       @relation("AccountHierarchy", fields: [organizationId, parentId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  children        Account[]      @relation("AccountHierarchy")
   customRecords   CustomRecord[]
 
   @@unique([organizationId, id])
@@ -385,6 +390,7 @@ model Account {
   @@index([organizationId, territoryId])
   @@index([organizationId, priceBookId])
   @@index([organizationId, score(sort: Desc)])
+  @@index([organizationId, parentId])
   @@map("accounts")
 }
 

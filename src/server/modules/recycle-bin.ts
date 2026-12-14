@@ -291,6 +291,11 @@ export async function restoreItem(ctx: AuthContext, itemId: string) {
         rec.territoryManual = false;
         skipped.push('territory');
       }
+      // 上级客户已删除时置空（#99）/ clear a deleted parent account (#99)
+      if (rec.parentId && !(await exists.account(rec.parentId))) {
+        rec.parentId = null;
+        skipped.push('parent');
+      }
       await tx.account.create({ data: rec });
       await tx.contact.createMany({ data: (p.contacts ?? []).map((c) => revive<Prisma.ContactCreateManyInput>(c, org)) });
     } else {

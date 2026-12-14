@@ -85,6 +85,8 @@ export interface Account {
   /** 区域与是否手工指定 / territory and whether it was set by hand */
   territoryId?: string | null;
   territoryManual?: boolean;
+  /** 上级客户（#99）/ parent account (#99) */
+  parentId?: string | null;
   territory?: Ref | null;
   createdAt: string;
   updatedAt: string;

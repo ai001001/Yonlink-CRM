@@ -881,6 +881,9 @@ export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 
 /** 演示收藏（#95，演示数据）：林管理收藏前两个客户 / demo favorites (#95): the admin stars the first two accounts */
 export const DEMO_FAVORITE_ACCOUNTS = 2;
 
+/** 演示客户层级（#99，演示数据）：北方重卡配件集团为上级，下设两个子公司 / demo hierarchy (#99): one parent with two children */
+export const DEMO_HIERARCHY = { parent: 'beifang', children: ['zhongyuan', 'dongbei'] } as const;
+
 /**
  * 演示工作时间与节假日（#93，演示数据）：周一到周五 09:00–18:00（上海）；元旦休息、春节调休上班与春节休息。
  * Demo business hours and holidays (#93, demo data): Monday–Friday 09:00–18:00 (Shanghai); New Year's Day off, a

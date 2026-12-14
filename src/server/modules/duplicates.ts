@@ -12,6 +12,7 @@
  * - 被合并的记录放入回收站（相关数据已转移，恢复只找回记录本身）；已转化的线索不能合并；一次最多 10 条。
  * - 在一个事务内完成并写审计（merge：合并了哪些记录、字段变化、转移数量）。
  */
+import { moveChildren } from './account-hierarchy';
 import { z } from 'zod';
 import type { Prisma } from '@/generated/prisma/client';
 import { audit, by, diff, snapshot } from '../audit';
@@ -237,6 +238,8 @@ export async function mergeDuplicates(ctx: AuthContext, input: z.infer<typeof me
       moved.notes = (await tx.note.updateMany({ where: { organizationId: org, accountId: { in: dupIds } }, data: { accountId: master.id } })).count;
       moved.activities = (await tx.activity.updateMany({ where: { organizationId: org, accountId: { in: dupIds } }, data: { accountId: master.id } })).count;
       moved.attachments = (await tx.attachment.updateMany({ where: { organizationId: org, accountId: { in: dupIds } }, data: { accountId: master.id } })).count;
+      // 下级客户转到主客户（#99）/ child accounts move to the master (#99)
+      moved.children = await moveChildren(tx, org, master.id, dupIds);
       moved.conversions = (await tx.lead.updateMany({ where: { organizationId: org, convertedAccountId: { in: dupIds } }, data: { convertedAccountId: master.id } })).count;
       await tx.accountTag.createMany({ data: tagIds.map((tagId) => ({ organizationId: org, accountId: master.id, tagId })), skipDuplicates: true });
       if (Object.keys(data).length) await tx.account.update({ where: { id: master.id }, data: data as Prisma.AccountUncheckedUpdateInput });

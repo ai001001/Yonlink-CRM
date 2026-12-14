@@ -28,6 +28,8 @@ import { gradeRange, scoreListFields, scoreOrder } from './scoring-grades';
 import { tagFilter, tagsInclude } from './tags';
 import { containsText, listQuery, optionalEmail, optionalText, optionalUuid, requiredText, resolveOwner, type Page } from '../validation';
 import { assertCloneSource, cloneSource } from './clone';
+import { assertParent } from './account-hierarchy';
+import { lookupNames } from './lookups';
 
 /** 行业字典（定义在 dictionaries，此处转出以兼容旧引用）/ industry dictionary (re-exported from dictionaries) */
 export { INDUSTRIES };
@@ -45,6 +47,8 @@ const accountFields = {
   custom: customInput,
   /** 区域：ID 或 null 为手工指定，AUTO 为按规则（需 territory.manage）/ territory: an id or null sets it by hand, AUTO uses rules (territory.manage) */
   territoryId: territoryInput,
+  /** 上级客户（#99）/ parent account (#99) */
+  parentId: optionalUuid.optional(),
 };
 
 /** 新建客户 / Create account */
@@ -158,7 +162,9 @@ export async function getAccount(ctx: AuthContext, id: string) {
     include: { ...listInclude(ctx, scope), contacts: { orderBy: contactOrder }, priceBook: { select: { id: true, name: true, isActive: true } } },
   });
   if (!account) throw notFound();
-  return account;
+  // 上级客户名称（不可见时为 null）/ the parent's name (null when hidden)
+  const parentName = account.parentId ? ((await lookupNames(ctx, 'ACCOUNT', [account.parentId]))[account.parentId] ?? null) : null;
+  return { ...account, parentName };
 }
 
 /**
@@ -181,6 +187,7 @@ export async function createAccount(ctx: AuthContext, input: z.infer<typeof acco
   const created = await prisma.$transaction(async (tx) => {
     // 自定义选项：与删除选项互斥并在事务内复核 / custom options: exclusive with removal, re-checked in the transaction
     await lockCustomOption(tx, ctx.organizationId, 'INDUSTRY', data.industry, 'industry');
+    await assertParent(tx, ctx, null, data.parentId ?? null);
     const account = await tx.account.create({ data: { ...data, ...territory, custom: cf.values as Prisma.InputJsonValue, organizationId: ctx.organizationId, ownerId: owner } });
     const customChanges = customDiff(cf.defs, null, cf.values);
     await audit(tx, { ...by(ctx), action: 'account.create', entityType: 'account', entityId: account.id, changes: { after: snapshot('account', account), ...(Object.keys(customChanges).length ? { custom: customChanges } : {}), ...(clonedFrom ? { clonedFrom } : {}) } });
@@ -213,6 +220,7 @@ export async function updateAccount(ctx: AuthContext, id: string, input: z.infer
   await prisma.$transaction(async (tx) => {
     // 自定义选项：与删除选项互斥并在事务内复核 / custom options: exclusive with removal, re-checked in the transaction
     if (data.industry !== current.industry) await lockCustomOption(tx, ctx.organizationId, 'INDUSTRY', data.industry, 'industry');
+    if (data.parentId !== undefined && data.parentId !== current.parentId) await assertParent(tx, ctx, id, data.parentId ?? null);
     const updated = await tx.account.update({ where: { id: current.id }, data: { ...data, ...territory, ownerId: owner, ...(cf ? { custom: cf.values as Prisma.InputJsonValue } : {}) } });
     await notifyAssigned(tx, ctx, { entity: 'account', id }, updated.name, updated.ownerId, current.ownerId);
     const fields = diff('account', current, updated);

@@ -91,6 +91,9 @@ export function useOwners(): UserOption[] {
   return users;
 }
 
+/** 上级字段的错误代码 / parent field error codes */
+const PARENT_ERRORS = new Set(['not_found', 'cycle', 'too_deep']);
+
 /**
  * 把服务端字段错误映射到 antd Form。
  * Map server field errors onto an antd Form.
@@ -102,7 +105,8 @@ export function toFormErrors(details: Record<string, string[]> | undefined) {
     name.startsWith('custom.')
       ? { name: ['custom', name.slice(7)], errors: errors.map((e) => t(`customFields.error.${e}` as MessageKey)) }
       : // 布局规则要求的字段（#78）显示为提示文字 / layout-rule requirements (#78) shown as text
-        { name, errors: errors.map((e) => (e === 'layout_required' ? t('layoutRules.required') : e)) },
+        // 上级（客户层级 #99、区域树）的错误代码翻译为提示 / parent errors (account hierarchy #99, territory tree) translated
+        { name, errors: errors.map((e) => (e === 'layout_required' ? t('layoutRules.required') : name === 'parentId' && PARENT_ERRORS.has(e) ? t(`accountHierarchy.error.${e}` as MessageKey) : e)) },
   );
 }
 

@@ -41,7 +41,8 @@ import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/componen
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
 import { TerritoryFilter, TerritoryFormItem, TerritoryLabel, territoryFormValue, territorySubmitValue, useTerritoryOptions } from '@/components/Territories';
 import { cloneValues } from '@/lib/clone';
-import { RelatedLookups } from '@/components/Lookup';
+import { LookupInput, LookupName, RelatedLookups } from '@/components/Lookup';
+import { AccountHierarchy } from '@/components/AccountHierarchy';
 
 const INDUSTRIES = ['MANUFACTURING', 'IT', 'FINANCE', 'RETAIL', 'EDUCATION', 'HEALTHCARE', 'CONSTRUCTION', 'LOGISTICS', 'GOVERNMENT', 'OTHER'];
 
@@ -290,6 +291,10 @@ export default function AccountsPage() {
                 <Input maxLength={500} />
               </Form.Item>
             </FieldGuard>
+            {/* 上级客户（#99）/ parent account (#99) */}
+            <Form.Item name="parentId" label={t('accountHierarchy.parent')}>
+              <LookupInput entity="ACCOUNT" label={t('accountHierarchy.parent')} />
+            </Form.Item>
             {canTerritory && <TerritoryFormItem items={territoryItems} />}
             <CustomFieldItems defs={customDefs} />
             <FieldGuard entity="ACCOUNT" field="description">
@@ -374,6 +379,9 @@ export default function AccountsPage() {
                       <Descriptions.Item label={t('territories.territory')}>
                         <TerritoryLabel territory={detail.territory} manual={detail.territoryManual} />
                       </Descriptions.Item>
+                      <Descriptions.Item label={t('accountHierarchy.parent')}>
+                        <LookupName entity="ACCOUNT" id={detail.parentId} />
+                      </Descriptions.Item>
                       <Descriptions.Item label={t('accounts.dealCount')}>{detail._count.deals}</Descriptions.Item>
                       <Descriptions.Item label={t('scoring.score')} span={2}>
                         <Space orientation="vertical" size={4}>
@@ -431,6 +439,7 @@ export default function AccountsPage() {
                   />
                 ),
               },
+              { key: 'hierarchy', label: t('accountHierarchy.tab'), children: <AccountHierarchy accountId={detail.id} version={detail.updatedAt} /> },
               { key: 'deals', label: `${t('accounts.tabDeals')} (${detail._count.deals})`, children: <AccountDeals accountId={detail.id} /> },
               { key: 'activities', label: t('accounts.tabActivities'), children: <RelatedActivities relation={{ accountId: detail.id }} /> },
               { key: 'modules', label: t('nav.group.modules'), children: <AccountModuleRecords accountId={detail.id} /> },

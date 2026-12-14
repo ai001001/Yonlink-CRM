@@ -30,7 +30,7 @@ export const AUDIT_FIELDS: Record<Exclude<AuditEntity, 'auth'>, Record<string, P
   },
   account: {
     name: 'plain', industry: 'plain', phone: 'mask', website: 'plain', address: 'redact', description: 'redact', ownerId: 'plain',
-    territoryId: 'plain', territoryManual: 'plain',
+    territoryId: 'plain', territoryManual: 'plain', parentId: 'plain',
   },
   contact: { name: 'plain', title: 'plain', phone: 'mask', email: 'mask', isPrimary: 'plain', accountId: 'plain', emailOptOut: 'plain' },
   deal: {
