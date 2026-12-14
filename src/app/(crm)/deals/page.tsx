@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { useListColumns } from '@/components/ColumnSettings';
 import { AdvancedFilter } from '@/components/AdvancedFilter';
 import { LayoutScope } from '@/components/LayoutScope';
 import Link from 'next/link';
@@ -91,6 +92,8 @@ export default function DealsPage() {
   // 高级筛选（#96，JSON 字符串）/ advanced filters (#96, a JSON string)
   const [adv, setAdv] = useState<string | undefined>();
   const { data, loading, reload, pagination } = usePagedList<Deal>('/api/deals', { q, stage, tagId, campaignId, grade, sort, territoryId, pipelineId, adv });
+  // 列表列设置（#97）/ list column settings (#97)
+  const listColumns = useListColumns('deals');
   const scoring = useScoring('deal');
   const [scoringOpen, setScoringOpen] = useState(false);
   /** 套用视图（null 恢复列表默认筛选）/ apply a saved view (null resets the list filters) */
@@ -260,6 +263,7 @@ export default function DealsPage() {
           />
           <Input.Search allowClear placeholder={t('deals.searchPlaceholder')} style={{ width: 280 }} {...search.inputProps} />
           {view === 'list' && <AdvancedFilter entity="DEAL" value={adv} onChange={setAdv} />}
+          {view === 'list' && listColumns.button}
           {view === 'list' && <TagFilter value={tagId} onChange={setTagId} onManaged={() => refresh()} />}
           {view === 'list' && <TerritoryFilter items={territoryItems} value={territoryId} onChange={setTerritoryId} />}
           {view === 'list' && (
@@ -302,9 +306,9 @@ export default function DealsPage() {
           loading={loading}
           dataSource={data.items}
           pagination={{ ...pagination, showTotal: (total) => t('common.total', { total }) }}
-          columns={[
+          columns={listColumns.apply<Deal>([
             {
-              title: t('deals.name'),
+              key: 'deals.name', title: t('deals.name'),
               dataIndex: 'name',
               render: (v: string, r) => (
                 <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setDetail(r)}>
@@ -312,20 +316,20 @@ export default function DealsPage() {
                 </Button>
               ),
             },
-            { title: t('deals.account'), render: (_, r) => r.account.name },
-            { title: t('deals.amount'), dataIndex: 'amount', align: 'right', render: (v: string, r) => fmtMoney(v, r.currency) },
-            { title: t('deals.stage'), dataIndex: 'stage', render: (v: string) => <Tag color={STAGE_COLOR[v]}>{tEnum('dealStage', v)}</Tag> },
-            { title: t('pipelines.pipeline'), render: (_, r) => r.pipeline?.name },
-            { title: t('scoring.score'), dataIndex: 'score', render: (v: number) => <ScoreTag score={v} config={scoring.config} /> },
+            { key: 'deals.account', title: t('deals.account'), render: (_, r) => r.account.name },
+            { key: 'deals.amount', title: t('deals.amount'), dataIndex: 'amount', align: 'right', render: (v: string, r) => fmtMoney(v, r.currency) },
+            { key: 'deals.stage', title: t('deals.stage'), dataIndex: 'stage', render: (v: string) => <Tag color={STAGE_COLOR[v]}>{tEnum('dealStage', v)}</Tag> },
+            { key: 'pipelines.pipeline', title: t('pipelines.pipeline'), render: (_, r) => r.pipeline?.name },
+            { key: 'scoring.score', title: t('scoring.score'), dataIndex: 'score', render: (v: number) => <ScoreTag score={v} config={scoring.config} /> },
             {
-              title: t('deals.expectedCloseDate'),
+              key: 'deals.expectedCloseDate', title: t('deals.expectedCloseDate'),
               dataIndex: 'expectedCloseDate',
               render: (v: string | null, r) => <span style={isOverdue(r) ? { color: '#d4380d' } : undefined}>{fmtDate(v?.slice(0, 10))}</span>,
             },
-            { title: t('tags.title'), render: (_, r) => <TagList tags={tagsOf(r)} /> },
-            { title: t('common.owner'), render: (_, r) => r.owner?.name ?? t('common.unassigned') },
+            { key: 'tags.title', title: t('tags.title'), render: (_, r) => <TagList tags={tagsOf(r)} /> },
+            { key: 'common.owner', title: t('common.owner'), render: (_, r) => r.owner?.name ?? t('common.unassigned') },
             {
-              title: t('common.actions'),
+              key: 'common.actions', title: t('common.actions'),
               render: (_, r) => (
                 <Space>
                   {perm.canEdit(r, 'DEAL') && (
@@ -343,7 +347,7 @@ export default function DealsPage() {
                 </Space>
               ),
             },
-          ]}
+          ])}
         />
       )}
 

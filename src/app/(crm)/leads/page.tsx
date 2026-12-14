@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { useListColumns } from '@/components/ColumnSettings';
 import { AdvancedFilter } from '@/components/AdvancedFilter';
 import { LayoutScope } from '@/components/LayoutScope';
 import { Fragment, useCallback, useEffect, useState } from 'react';
@@ -107,6 +108,8 @@ export default function LeadsPage() {
   // 高级筛选（#96，JSON 字符串）/ advanced filters (#96, a JSON string)
   const [adv, setAdv] = useState<string | undefined>();
   const { data, loading, reload, pagination } = usePagedList<Lead>('/api/leads', { q, status, source, tagId, campaignId, grade, sort, adv });
+  // 列表列设置（#97）/ list column settings (#97)
+  const listColumns = useListColumns('leads');
   const scoring = useScoring('lead');
   const [scoringOpen, setScoringOpen] = useState(false);
   const [assignmentOpen, setAssignmentOpen] = useState(false);
@@ -250,6 +253,7 @@ export default function LeadsPage() {
         {view === 'list' && <SavedViews entity="leads" filters={{ q, status, source, tagId, adv }} onApply={applyView} />}
         <Input.Search allowClear placeholder={t('leads.searchPlaceholder')} style={{ width: 280 }} {...search.inputProps} data-testid="leads-search" />
         {view === 'list' && <AdvancedFilter entity="LEAD" value={adv} onChange={setAdv} />}
+        {view === 'list' && listColumns.button}
         {view === 'list' && <TagFilter value={tagId} onChange={setTagId} onManaged={() => void reload()} />}
         {view === 'list' && <Select allowClear aria-label={t('leads.status')} placeholder={t('leads.status')} style={{ width: 140 }} options={pickOptions('leadStatus', STATUSES)} value={status} onChange={setStatus} />}
         <Select allowClear aria-label={t('leads.source')} placeholder={t('leads.source')} style={{ width: 140 }} options={pickOptions('leadSource', SOURCES)} value={source} onChange={setSource} />
@@ -280,22 +284,22 @@ export default function LeadsPage() {
         loading={loading}
         dataSource={data.items}
         pagination={{ ...pagination, showTotal: (total) => t('common.total', { total }) }}
-        columns={[
-          { title: t('leads.name'), dataIndex: 'name', render: (v: string, r) => (
+        columns={listColumns.apply<Lead>([
+          { key: 'leads.name', title: t('leads.name'), dataIndex: 'name', render: (v: string, r) => (
               <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setDetail(r)}>
                 {v}
               </Button>
             ), },
-          { title: t('leads.company'), dataIndex: 'company' },
-          { title: t('leads.contact'), render: (_, r) => r.mobile ?? r.phone ?? r.email },
-          { title: t('leads.source'), dataIndex: 'source', render: (v: string | null) => tEnum('leadSource', v) },
-          { title: t('leads.status'), dataIndex: 'status', render: (v: string) => <Tag color={STATUS_COLOR[v]}>{tEnum('leadStatus', v)}</Tag> },
-          { title: t('scoring.score'), dataIndex: 'score', render: (v: number) => <ScoreTag score={v} config={scoring.config} /> },
-          { title: t('tags.title'), render: (_, r) => <TagList tags={tagsOf(r)} /> },
-          { title: t('common.owner'), render: (_, r) => r.owner?.name ?? t('common.unassigned') },
-          { title: t('common.createdAt'), dataIndex: 'createdAt', render: fmtDateTime },
+          { key: 'leads.company', title: t('leads.company'), dataIndex: 'company' },
+          { key: 'leads.contact', title: t('leads.contact'), render: (_, r) => r.mobile ?? r.phone ?? r.email },
+          { key: 'leads.source', title: t('leads.source'), dataIndex: 'source', render: (v: string | null) => tEnum('leadSource', v) },
+          { key: 'leads.status', title: t('leads.status'), dataIndex: 'status', render: (v: string) => <Tag color={STATUS_COLOR[v]}>{tEnum('leadStatus', v)}</Tag> },
+          { key: 'scoring.score', title: t('scoring.score'), dataIndex: 'score', render: (v: number) => <ScoreTag score={v} config={scoring.config} /> },
+          { key: 'tags.title', title: t('tags.title'), render: (_, r) => <TagList tags={tagsOf(r)} /> },
+          { key: 'common.owner', title: t('common.owner'), render: (_, r) => r.owner?.name ?? t('common.unassigned') },
+          { key: 'common.createdAt', title: t('common.createdAt'), dataIndex: 'createdAt', render: fmtDateTime },
           {
-            title: t('common.actions'),
+            key: 'common.actions', title: t('common.actions'),
             render: (_, r) => (
               <Space>
                 {perm.canEdit(r, 'LEAD') && (
@@ -318,7 +322,7 @@ export default function LeadsPage() {
               </Space>
             ),
           },
-        ]}
+        ])}
       />
       </>
       )}

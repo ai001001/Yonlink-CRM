@@ -114,6 +114,7 @@ model Organization {
   recordFollows        RecordFollow[]
   recentViews          RecentView[]
   favorites            Favorite[]
+  listColumnPrefs      ListColumnPref[]
   pipelines            Pipeline[]
   dashboards           Dashboard[]
   importBatches        ImportBatch[]
@@ -159,6 +160,7 @@ model User {
   recordFollows        RecordFollow[]          @relation("RecordFollowUser")
   recentViews          RecentView[]            @relation("RecentViewUser")
   favorites            Favorite[]              @relation("FavoriteUser")
+  listColumnPrefs      ListColumnPref[]        @relation("ListColumnPrefUser")
   /// 两步验证密钥（AES-256-GCM 加密，密钥在环境变量中；未启用时为设置中的待确认密钥）/ TOTP secret (AES-256-GCM encrypted with a key from the environment; while not enabled, the pending secret)
   mfaSecretEnc         String?                 @map("mfa_secret_enc") @db.VarChar(200)
   /// 两步验证启用时间（为空表示未启用）/ when two-step verification was enabled (null = off)
@@ -2906,6 +2908,24 @@ model RecentView {
   @@unique([organizationId, userId, entity, recordId])
   @@index([organizationId, userId, viewedAt(sort: Desc)])
   @@map("recent_views")
+}
+
+/// 列表列设置（#97）：每人每个列表一行，按顺序保存各列是否显示
+/// List column preferences (#97): one row per user and list, the columns in order with their visibility
+model ListColumnPref {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  /// leads、accounts、deals
+  list           String       @db.VarChar(20)
+  /// [{ key, visible }]，最多 30 列 / up to 30 columns
+  columns        Json
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation("ListColumnPrefUser", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([organizationId, userId, list])
+  @@map("list_column_prefs")
 }
 
 /// 收藏（#95）：用户收藏的线索、客户、联系人、商机，每人最多 200 条；记录删除时由触发器删除

@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { useListColumns } from '@/components/ColumnSettings';
 import { AdvancedFilter } from '@/components/AdvancedFilter';
 import { LayoutScope } from '@/components/LayoutScope';
 import Link from 'next/link';
@@ -63,6 +64,8 @@ export default function AccountsPage() {
   // 高级筛选（#96，JSON 字符串）/ advanced filters (#96, a JSON string)
   const [adv, setAdv] = useState<string | undefined>();
   const { data, loading, reload, pagination } = usePagedList<Account>('/api/accounts', { q, industry, tagId, grade, sort, territoryId, adv });
+  // 列表列设置（#97）/ list column settings (#97)
+  const listColumns = useListColumns('accounts');
   const scoring = useScoring('account');
   const [scoringOpen, setScoringOpen] = useState(false);
   /** 套用视图（null 恢复列表默认筛选）/ apply a saved view (null resets the list filters) */
@@ -175,6 +178,7 @@ export default function AccountsPage() {
         <SavedViews entity="accounts" filters={{ q, industry, tagId, adv }} onApply={applyView} />
         <Input.Search allowClear placeholder={t('accounts.searchPlaceholder')} style={{ width: 320 }} {...search.inputProps} />
         <AdvancedFilter entity="ACCOUNT" value={adv} onChange={setAdv} />
+        {listColumns.button}
         <TagFilter value={tagId} onChange={setTagId} onManaged={() => void reload()} />
         <Select allowClear aria-label={t('accounts.industry')} placeholder={t('accounts.industry')} style={{ width: 140 }} options={pickOptions('industry', INDUSTRIES)} value={industry} onChange={setIndustry} />
         <TerritoryFilter items={territoryItems} value={territoryId} onChange={setTerritoryId} />
@@ -197,9 +201,9 @@ export default function AccountsPage() {
         loading={loading}
         dataSource={data.items}
         pagination={{ ...pagination, showTotal: (total) => t('common.total', { total }) }}
-        columns={[
+        columns={listColumns.apply<Account>([
           {
-            title: t('accounts.name'),
+            key: 'accounts.name', title: t('accounts.name'),
             dataIndex: 'name',
             render: (v: string, r) => (
               <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openDetail(r.id)}>
@@ -207,17 +211,17 @@ export default function AccountsPage() {
               </Button>
             ),
           },
-          { title: t('accounts.industry'), dataIndex: 'industry', render: (v: string | null) => tEnum('industry', v) },
-          { title: t('accounts.phone'), render: (_, r) => <PhoneLink value={r.phone} />, hidden: !show('phone') },
-          { title: t('territories.territory'), render: (_, r) => r.territory?.name ?? '—' },
-          { title: t('accounts.contactCount'), render: (_, r) => r._count.contacts },
-          { title: t('accounts.dealCount'), render: (_, r) => r._count.deals },
-          { title: t('scoring.score'), dataIndex: 'score', render: (v: number) => <ScoreTag score={v} config={scoring.config} /> },
-          { title: t('tags.title'), render: (_, r) => <TagList tags={tagsOf(r)} /> },
-          { title: t('common.owner'), render: (_, r) => r.owner?.name ?? t('common.unassigned') },
-          { title: t('common.createdAt'), dataIndex: 'createdAt', render: fmtDateTime },
+          { key: 'accounts.industry', title: t('accounts.industry'), dataIndex: 'industry', render: (v: string | null) => tEnum('industry', v) },
+          { key: 'accounts.phone', title: t('accounts.phone'), render: (_, r) => <PhoneLink value={r.phone} />, hidden: !show('phone') },
+          { key: 'territories.territory', title: t('territories.territory'), render: (_, r) => r.territory?.name ?? '—' },
+          { key: 'accounts.contactCount', title: t('accounts.contactCount'), render: (_, r) => r._count.contacts },
+          { key: 'accounts.dealCount', title: t('accounts.dealCount'), render: (_, r) => r._count.deals },
+          { key: 'scoring.score', title: t('scoring.score'), dataIndex: 'score', render: (v: number) => <ScoreTag score={v} config={scoring.config} /> },
+          { key: 'tags.title', title: t('tags.title'), render: (_, r) => <TagList tags={tagsOf(r)} /> },
+          { key: 'common.owner', title: t('common.owner'), render: (_, r) => r.owner?.name ?? t('common.unassigned') },
+          { key: 'common.createdAt', title: t('common.createdAt'), dataIndex: 'createdAt', render: fmtDateTime },
           {
-            title: t('common.actions'),
+            key: 'common.actions', title: t('common.actions'),
             render: (_, r) => (
               <Space>
                 {perm.canEdit(r, 'ACCOUNT') && (
@@ -235,7 +239,7 @@ export default function AccountsPage() {
               </Space>
             ),
           },
-        ]}
+        ])}
       />
 
       <Modal
