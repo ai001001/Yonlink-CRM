@@ -75,6 +75,8 @@ const include = {
   account: { select: { id: true, name: true } },
   contact: { select: { id: true, name: true, phone: true, email: true } },
   owner: { select: { id: true, name: true } },
+  // 满意度评价（#101）/ satisfaction rating (#101)
+  rating: { select: { score: true, comment: true, source: true, updatedAt: true, recordedBy: { select: { id: true, name: true } } } },
 } satisfies Prisma.TicketInclude;
 
 /**

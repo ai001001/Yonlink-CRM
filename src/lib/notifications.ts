@@ -10,7 +10,7 @@ import { fmtDateTime } from './format';
 /** 通知 / Notification */
 export interface AppNotification {
   id: string;
-  type: 'ASSIGNED' | 'ACTIVITY_DUE' | 'TICKET_COMMENT' | 'TICKET_ESCALATED' | 'WEB_FORM_LEAD' | 'WORKFLOW' | 'APPROVAL_REQUEST' | 'APPROVAL_DECIDED' | 'LOW_STOCK' | 'RECORD_SHARED' | 'MENTIONED' | 'FOLLOWED_UPDATE' | 'RECORD_APPROVAL_REQUEST' | 'RECORD_APPROVAL_DECIDED';
+  type: 'ASSIGNED' | 'ACTIVITY_DUE' | 'TICKET_COMMENT' | 'TICKET_ESCALATED' | 'WEB_FORM_LEAD' | 'WORKFLOW' | 'APPROVAL_REQUEST' | 'APPROVAL_DECIDED' | 'LOW_STOCK' | 'RECORD_SHARED' | 'MENTIONED' | 'FOLLOWED_UPDATE' | 'RECORD_APPROVAL_REQUEST' | 'RECORD_APPROVAL_DECIDED' | 'TICKET_RATING';
   title: string;
   dueAt: string | null;
   readAt: string | null;
@@ -74,6 +74,7 @@ export function notificationText(n: AppNotification, now = Date.now()): string {
   if (n.type === 'TICKET_ESCALATED') return t('notifications.ticketEscalated', { title: n.title });
   if (n.type === 'WEB_FORM_LEAD') return t('notifications.webFormLead', { title: n.title });
   if (n.type === 'WORKFLOW') return t('notifications.workflow', { title: n.title });
+  if (n.type === 'TICKET_RATING') return t('notifications.ticketRating', { title: n.title });
   if (n.type === 'LOW_STOCK') return t('notifications.lowStock', { title: n.title });
   if (n.type === 'RECORD_SHARED') {
     const entity = t(`notifications.entity.${notificationTarget(n).entity}` as MessageKey);

@@ -128,6 +128,7 @@ model Organization {
   validationRules      ValidationRule[]
   workflowScheduleRuns WorkflowScheduleRun[]
   printTemplates       PrintTemplate[]
+  ticketRatings        TicketRating[]
 
   @@map("organizations")
 }
@@ -232,6 +233,8 @@ model User {
   cadenceEnrollments    CadenceEnrollment[]     @relation("CadenceEnroller")
   territoryMembers      TerritoryMember[]
   createdPrintTemplates PrintTemplate[]         @relation("PrintTemplateCreator")
+  recordedTicketRatings TicketRating[]          @relation("TicketRatingRecorder")
+  ownedTicketRatings    TicketRating[]          @relation("TicketRatingOwner")
 
   // 支持 (organization_id, id) 复合外键，防止跨组织引用负责人
   // composite key so owner FKs cannot point at another organization's user
@@ -997,6 +1000,8 @@ enum NotificationType {
   RECORD_APPROVAL_REQUEST
   /// 我提交的记录审批已有结果（#91）/ my record approval was decided (#91)
   RECORD_APPROVAL_DECIDED
+  /// 我负责的工单收到低分满意度评价（#101）/ a ticket I own got a low satisfaction rating (#101)
+  TICKET_RATING
 
   @@map("notification_type")
 }
@@ -1468,6 +1473,7 @@ model Ticket {
 
   articles TicketArticle[]
   comments TicketComment[]
+  rating   TicketRating?
 
   @@unique([organizationId, id])
   @@unique([organizationId, ticketNumber])
@@ -2557,6 +2563,7 @@ model PortalUser {
   invitedBy       User             @relation("PortalInviter", fields: [organizationId, invitedById], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
   sessions        PortalSession[]
   comments        TicketComment[]
+  ticketRatings   TicketRating[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, contactId])
@@ -3400,4 +3407,41 @@ model PrintTemplate {
 
   @@index([organizationId, docType])
   @@map("print_templates")
+}
+
+/// 满意度来源（#101）/ rating source (#101)
+enum TicketRatingSource {
+  PORTAL
+  STAFF
+}
+
+/// 工单满意度评价（#101，参考 Zoho Desk Happiness Rating）：每张工单一条（重新解决后可再次评价，覆盖原评价）。
+/// 客户在门户中对已解决或已关闭的工单评 1–5 分并可留言；服务主管（sla.manage）可代为录入电话回访结果，但不能覆盖客户
+/// 本人的评价。ownerId 记录评价时的工单负责人，用于按负责人统计。
+/// A ticket satisfaction rating (#101, cf. Zoho Desk Happiness Rating): one per ticket (rating again after a new
+/// resolution overwrites it). Customers rate resolved or closed tickets 1–5 with an optional comment in the portal;
+/// service supervisors (sla.manage) may record phone follow-ups but never overwrite a customer's own rating. ownerId keeps
+/// the ticket owner at rating time for per-agent statistics.
+model TicketRating {
+  id             String             @id @default(uuid()) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  ticketId       String             @map("ticket_id") @db.Uuid
+  score          Int                @db.SmallInt
+  comment        String?            @db.VarChar(1000)
+  source         TicketRatingSource
+  portalUserId   String?            @map("portal_user_id") @db.Uuid
+  recordedById   String?            @map("recorded_by_id") @db.Uuid
+  ownerId        String?            @map("owner_id") @db.Uuid
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket         Ticket             @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  portalUser     PortalUser?        @relation(fields: [organizationId, portalUserId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  recordedBy     User?              @relation("TicketRatingRecorder", fields: [organizationId, recordedById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  owner          User?              @relation("TicketRatingOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([organizationId, ticketId])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, ownerId])
+  @@map("ticket_ratings")
 }

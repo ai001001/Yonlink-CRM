@@ -881,6 +881,14 @@ export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 
 /** 演示收藏（#95，演示数据）：林管理收藏前两个客户 / demo favorites (#95): the admin stars the first two accounts */
 export const DEMO_FAVORITE_ACCOUNTS = 2;
 
+/** 演示满意度评价（#101，演示数据）：按工单号顺序给已解决、已关闭的工单录入回访评价（经理录入）/ demo ratings (#101): follow-ups recorded by the manager on resolved and closed tickets in number order */
+export const DEMO_TICKET_RATINGS = [
+  { score: 5, comment: '【演示】回访：问题当天解决，客户很满意。' },
+  { score: 4, comment: '【演示】回访：处理及时，希望多一些进度通知。' },
+  { score: 2, comment: '【演示】回访：等待配件时间较长。' },
+  { score: 5, comment: null },
+] as const;
+
 /** 演示打印模板（#100，演示数据）：报价单默认模板，抬头与条款均为虚构 / demo print template (#100): a default quote template with fictional text */
 export const DEMO_PRINT_TEMPLATE = {
   docType: 'QUOTE',

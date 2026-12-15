@@ -36,6 +36,7 @@ import { getContact } from './accounts';
 import { activePolicy, slaDue } from './ticket-sla';
 import { nextNumber } from './tickets';
 import { runWorkflows } from './workflows';
+import { myRating } from './ticket-ratings';
 
 /** 门户设置 / portal settings */
 export const portalSettingsSchema = z.strictObject({ isEnabled: z.boolean(), welcome: optionalText(500) }).partial();
@@ -233,8 +234,11 @@ export async function getMyTicket(ctx: PortalContext, id: string) {
     select: { id: true, body: true, createdAt: true, author: { select: { name: true } }, portalUserId: true, portalUser: { select: { contact: { select: { name: true } } } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
+  // 客户本人的满意度评价（#101）/ the customer's own rating (#101)
+  const rating = await myRating(ctx, id);
   return {
     ...ticket,
+    rating,
     comments: comments.map((c) => ({
       id: c.id,
       body: c.body,

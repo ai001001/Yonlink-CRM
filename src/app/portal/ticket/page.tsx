@@ -10,6 +10,7 @@ import { PortalShell } from '@/components/PortalShell';
 import { t, tEnum } from '@/i18n';
 import { fmtDateTime } from '@/lib/format';
 import { portalApi, siteUrl } from '@/lib/portal-api';
+import { PortalRating, type TicketRatingValue } from '@/components/TicketRating';
 
 interface Detail {
   id: string;
@@ -19,6 +20,8 @@ interface Detail {
   status: string;
   type: string;
   resolution: string | null;
+  /** 自己的满意度评价（#101）/ own satisfaction rating (#101) */
+  rating: TicketRatingValue | null;
   createdAt: string;
   comments: { id: string; body: string; createdAt: string; author: { kind: 'staff'; name: string } | { kind: 'customer'; name: string | null; mine: boolean } }[];
 }
@@ -81,6 +84,7 @@ function TicketDetail() {
             </Descriptions.Item>
           )}
         </Descriptions>
+        <PortalRating key={`${data.status}:${data.rating?.updatedAt ?? ''}`} ticketId={data.id} status={data.status} rating={data.rating} onSaved={load} />
         <Typography.Title level={5} style={{ marginTop: 16 }}>
           {t('portal.conversation')}
         </Typography.Title>

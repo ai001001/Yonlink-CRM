@@ -21,6 +21,7 @@ import { TicketComments } from '@/components/TicketComments';
 import { t, tEnum } from '@/i18n';
 import { api, ClientApiError } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
+import { CsatModal, StaffRating, type TicketRatingValue } from '@/components/TicketRating';
 import { useOpenFromUrl, useOwners, usePagedList, useSearch } from '@/lib/hooks';
 import { TicketBoard } from '@/components/TicketBoard';
 import { TicketAssignmentRulesModal } from '@/components/TicketAssignmentRules';
@@ -56,6 +57,8 @@ interface Ticket {
   escalatedAt: string | null;
   resolution: string | null;
   resolvedAt: string | null;
+  /** 满意度评价（#101）/ satisfaction rating (#101) */
+  rating?: TicketRatingValue | null;
   createdAt: string;
   updatedAt: string;
   overdue: boolean;
@@ -243,6 +246,7 @@ export default function TicketsPage() {
   const openCount = (counts.OPEN ?? 0) + (counts.IN_PROGRESS ?? 0) + (counts.WAITING_CUSTOMER ?? 0);
   const editable = detail ? perm.canEdit(detail) : false;
   const [assignmentOpen, setAssignmentOpen] = useState(false);
+  const [csatOpen, setCsatOpen] = useState(false);
 
   /** 按工单分配规则重新分配（#94）/ reassign by the ticket rules (#94) */
   const reassignByRules = async (tk: Ticket) => {
@@ -269,6 +273,10 @@ export default function TicketsPage() {
           {/* 工单分配规则（#94，所有人可查看）/ ticket assignment rules (#94, everyone views) */}
           <Button onClick={() => setAssignmentOpen(true)} data-testid="ticket-assignment-open">
             {t('ticketAssignment.title')}
+          </Button>
+          {/* 满意度统计（#101）/ satisfaction statistics (#101) */}
+          <Button onClick={() => setCsatOpen(true)} data-testid="csat-open">
+            {t('ticketRating.statsTitle')}
           </Button>
           <ExportButton excel resource="tickets" filters={filters} />
           {perm.can('record.create') && (
@@ -450,6 +458,9 @@ export default function TicketsPage() {
                   {detail.resolution}
                 </span>
               </Descriptions.Item>
+              <Descriptions.Item label={t('ticketRating.title')} span={2}>
+                <StaffRating ticket={detail} canRecord={perm.can('sla.manage')} onSaved={() => openDetail(detail.id)} />
+              </Descriptions.Item>
             </Descriptions>
             <TicketArticles key={`articles-${detail.id}`} ticket={detail} />
             <TicketComments key={`comments-${detail.id}`} ticket={detail} />
@@ -539,6 +550,14 @@ export default function TicketsPage() {
           </Form.Item>
         </Form>
       </Modal>
+      <CsatModal
+        open={csatOpen}
+        onClose={() => setCsatOpen(false)}
+        onOpenTicket={(id) => {
+          setCsatOpen(false);
+          openDetail(id);
+        }}
+      />
       <TicketAssignmentRulesModal open={assignmentOpen} onClose={() => setAssignmentOpen(false)} canManage={perm.can('assignment.manage')} />
     </Card>
   );
