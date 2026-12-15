@@ -881,6 +881,19 @@ export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 
 /** 演示收藏（#95，演示数据）：林管理收藏前两个客户 / demo favorites (#95): the admin stars the first two accounts */
 export const DEMO_FAVORITE_ACCOUNTS = 2;
 
+/** 演示打印模板（#100，演示数据）：报价单默认模板，抬头与条款均为虚构 / demo print template (#100): a default quote template with fictional text */
+export const DEMO_PRINT_TEMPLATE = {
+  docType: 'QUOTE',
+  name: '【演示】标准报价单',
+  isDefault: true,
+  title: '报价单（演示）',
+  header: '【演示】虚构地址：演示市演示路 1 号\n电话：000-0000-0000（虚构）',
+  footer: '【演示】付款条款：合同签订后 30 天内付款（虚构示例）。\n本报价单为演示数据。',
+  accentColor: '#0f766e',
+  showSignature: true,
+  showNotes: true,
+} as const;
+
 /** 演示客户层级（#99，演示数据）：北方重卡配件集团为上级，下设两个子公司 / demo hierarchy (#99): one parent with two children */
 export const DEMO_HIERARCHY = { parent: 'beifang', children: ['zhongyuan', 'dongbei'] } as const;
 

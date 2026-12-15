@@ -127,109 +127,111 @@ model Organization {
   webhookDeliveries    WebhookDelivery[]
   validationRules      ValidationRule[]
   workflowScheduleRuns WorkflowScheduleRun[]
+  printTemplates       PrintTemplate[]
 
   @@map("organizations")
 }
 
 model User {
-  id                   String                  @id @default(uuid()) @db.Uuid
-  organizationId       String                  @map("organization_id") @db.Uuid
-  email                String                  @db.VarChar(254)
-  name                 String                  @db.VarChar(100)
-  passwordHash         String                  @map("password_hash")
-  notifications        Notification[]          @relation("NotificationRecipient")
-  notificationsSent    Notification[]          @relation("NotificationActor")
-  createdOrders        SalesOrder[]            @relation("OrderCreator")
-  createdInvoices      Invoice[]               @relation("InvoiceCreator")
-  recordedPayments     InvoicePayment[]        @relation("PaymentRecorder")
-  ratesCreated         ExchangeRate[]          @relation("RateCreator")
-  ownedCampaigns       Campaign[]              @relation("CampaignOwner")
+  id                    String                  @id @default(uuid()) @db.Uuid
+  organizationId        String                  @map("organization_id") @db.Uuid
+  email                 String                  @db.VarChar(254)
+  name                  String                  @db.VarChar(100)
+  passwordHash          String                  @map("password_hash")
+  notifications         Notification[]          @relation("NotificationRecipient")
+  notificationsSent     Notification[]          @relation("NotificationActor")
+  createdOrders         SalesOrder[]            @relation("OrderCreator")
+  createdInvoices       Invoice[]               @relation("InvoiceCreator")
+  recordedPayments      InvoicePayment[]        @relation("PaymentRecorder")
+  ratesCreated          ExchangeRate[]          @relation("RateCreator")
+  ownedCampaigns        Campaign[]              @relation("CampaignOwner")
   /// 角色（服务端每个请求从数据库读取）/ role (read from the DB on every request)
-  role                 UserRole                @default(SALES)
+  role                  UserRole                @default(SALES)
   /// 自定义角色（为空时按 role 的系统权限；系统管理员不能套用）/ custom role (null = the system permissions of role; never for admins)
-  customRoleId         String?                 @map("custom_role_id") @db.Uuid
-  customRole           CustomRole?             @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  customRoleId          String?                 @map("custom_role_id") @db.Uuid
+  customRole            CustomRole?             @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
   /// 汇报上级（同组织；上级可查看、编辑下属负责的记录）/ reports to (same organization; superiors see and edit their reports' records)
-  reportsToId          String?                 @map("reports_to_id") @db.Uuid
-  reportsTo            User?                   @relation("UserReportsTo", fields: [organizationId, reportsToId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
-  directReports        User[]                  @relation("UserReportsTo")
-  sharingFrom          SharingRule[]           @relation("SharingSourceUser")
-  sharingTo            SharingRule[]           @relation("SharingTargetUser")
-  recordSharesTo       RecordShare[]           @relation("RecordShareUser")
-  recordSharesBy       RecordShare[]           @relation("RecordShareBy")
-  recordFollows        RecordFollow[]          @relation("RecordFollowUser")
-  recentViews          RecentView[]            @relation("RecentViewUser")
-  favorites            Favorite[]              @relation("FavoriteUser")
-  listColumnPrefs      ListColumnPref[]        @relation("ListColumnPrefUser")
+  reportsToId           String?                 @map("reports_to_id") @db.Uuid
+  reportsTo             User?                   @relation("UserReportsTo", fields: [organizationId, reportsToId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  directReports         User[]                  @relation("UserReportsTo")
+  sharingFrom           SharingRule[]           @relation("SharingSourceUser")
+  sharingTo             SharingRule[]           @relation("SharingTargetUser")
+  recordSharesTo        RecordShare[]           @relation("RecordShareUser")
+  recordSharesBy        RecordShare[]           @relation("RecordShareBy")
+  recordFollows         RecordFollow[]          @relation("RecordFollowUser")
+  recentViews           RecentView[]            @relation("RecentViewUser")
+  favorites             Favorite[]              @relation("FavoriteUser")
+  listColumnPrefs       ListColumnPref[]        @relation("ListColumnPrefUser")
   /// 两步验证密钥（AES-256-GCM 加密，密钥在环境变量中；未启用时为设置中的待确认密钥）/ TOTP secret (AES-256-GCM encrypted with a key from the environment; while not enabled, the pending secret)
-  mfaSecretEnc         String?                 @map("mfa_secret_enc") @db.VarChar(200)
+  mfaSecretEnc          String?                 @map("mfa_secret_enc") @db.VarChar(200)
   /// 两步验证启用时间（为空表示未启用）/ when two-step verification was enabled (null = off)
-  mfaEnabledAt         DateTime?               @map("mfa_enabled_at") @db.Timestamptz(6)
+  mfaEnabledAt          DateTime?               @map("mfa_enabled_at") @db.Timestamptz(6)
   /// 最近使用的时间步（防止同一验证码重放）/ last used time step (prevents code replay)
-  mfaLastStep          BigInt?                 @map("mfa_last_step")
-  mfaRecoveryCodes     MfaRecoveryCode[]
-  loginChallenges      LoginChallenge[]
-  dashboards           Dashboard[]             @relation("DashboardOwner")
-  importBatches        ImportBatch[]           @relation("ImportBatchUser")
-  aiRequests           AiRequest[]             @relation("AiRequestUser")
-  emailsSent           EmailMessage[]          @relation("EmailMessageSender")
-  emailTemplates       EmailTemplate[]         @relation("EmailTemplateCreator")
-  layoutRules          LayoutRule[]            @relation("LayoutRuleCreator")
-  recordLockRules      RecordLockRule[]        @relation("RecordLockRuleCreator")
-  approvalProcesses    ApprovalProcess[]       @relation("ApprovalProcessCreator")
-  recordApprovalsSent  RecordApproval[]        @relation("RecordApprovalSubmitter")
-  recordApprovalsDone  RecordApproval[]        @relation("RecordApprovalDecider")
-  fieldDependencies    FieldDependency[]       @relation("FieldDependencyCreator")
-  isActive             Boolean                 @default(true) @map("is_active")
+  mfaLastStep           BigInt?                 @map("mfa_last_step")
+  mfaRecoveryCodes      MfaRecoveryCode[]
+  loginChallenges       LoginChallenge[]
+  dashboards            Dashboard[]             @relation("DashboardOwner")
+  importBatches         ImportBatch[]           @relation("ImportBatchUser")
+  aiRequests            AiRequest[]             @relation("AiRequestUser")
+  emailsSent            EmailMessage[]          @relation("EmailMessageSender")
+  emailTemplates        EmailTemplate[]         @relation("EmailTemplateCreator")
+  layoutRules           LayoutRule[]            @relation("LayoutRuleCreator")
+  recordLockRules       RecordLockRule[]        @relation("RecordLockRuleCreator")
+  approvalProcesses     ApprovalProcess[]       @relation("ApprovalProcessCreator")
+  recordApprovalsSent   RecordApproval[]        @relation("RecordApprovalSubmitter")
+  recordApprovalsDone   RecordApproval[]        @relation("RecordApprovalDecider")
+  fieldDependencies     FieldDependency[]       @relation("FieldDependencyCreator")
+  isActive              Boolean                 @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
-  isDemo               Boolean                 @default(false) @map("is_demo")
-  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization         Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  sessions             Session[]
-  ownedLeads           Lead[]                  @relation("LeadOwner")
-  ownedAccounts        Account[]               @relation("AccountOwner")
-  ownedDeals           Deal[]                  @relation("DealOwner")
-  ownedActivities      Activity[]              @relation("ActivityOwner")
-  auditLogs            AuditLog[]              @relation("AuditActor")
-  notes                Note[]                  @relation("NoteAuthor")
-  createdQuotes        Quote[]                 @relation("QuoteCreator")
-  deletedItems         RecycleBinItem[]        @relation("RecycleDeleter")
-  savedViews           SavedView[]
-  viewDefaults         UserViewDefault[]
-  dashboardLayout      UserDashboardLayout?
-  tickets              Ticket[]                @relation("TicketOwner")
-  slaEscalations       TicketSlaPolicy[]       @relation("SlaEscalateTo")
-  kbArticles           KbArticle[]             @relation("KbArticleAuthor")
-  ticketArticleLinks   TicketArticle[]         @relation("TicketArticleLinker")
-  purchaseOrders       PurchaseOrder[]         @relation("PurchaseOrderCreator")
-  webFormsOwned        WebForm[]               @relation("WebFormOwner")
-  webFormsCreated      WebForm[]               @relation("WebFormCreator")
-  ticketComments       TicketComment[]         @relation("TicketCommentAuthor")
-  uploads              Attachment[]            @relation("AttachmentUploader")
-  salesTargets         SalesTarget[]           @relation("TargetOwner")
-  targetsUpdated       SalesTarget[]           @relation("TargetUpdater")
-  assignmentRules      AssignmentRuleUser[]
-  dealStageChanges     DealStageHistory[]      @relation("StageChanger")
-  workflowRules        WorkflowRule[]          @relation("WorkflowCreator")
-  quoteApprovals       QuoteApproval[]         @relation("ApprovalActor")
-  approvalSettings     QuoteApprovalSettings[] @relation("ApprovalSettingsUpdater")
-  stockMovements       StockMovement[]         @relation("StockActor")
-  apiKeys              ApiKey[]                @relation("ApiKeyUser")
-  apiKeysCreated       ApiKey[]                @relation("ApiKeyCreator")
-  webhooksCreated      Webhook[]               @relation("WebhookCreator")
-  validationRules      ValidationRule[]        @relation("ValidationCreator")
-  territoriesManaged   Territory[]             @relation("TerritoryManager")
-  customModulesCreated CustomModule[]          @relation("CustomModuleCreator")
-  customRecordsOwned   CustomRecord[]          @relation("CustomRecordOwner")
-  customRecordsCreated CustomRecord[]          @relation("CustomRecordCreator")
-  customReports        CustomReport[]          @relation("CustomReportOwner")
-  macrosCreated        Macro[]                 @relation("MacroCreator")
-  blueprintsCreated    Blueprint[]             @relation("BlueprintCreator")
-  cadencesCreated      Cadence[]               @relation("CadenceCreator")
-  portalInvites        PortalUser[]            @relation("PortalInviter")
-  cadenceEnrollments   CadenceEnrollment[]     @relation("CadenceEnroller")
-  territoryMembers     TerritoryMember[]
+  isDemo                Boolean                 @default(false) @map("is_demo")
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sessions              Session[]
+  ownedLeads            Lead[]                  @relation("LeadOwner")
+  ownedAccounts         Account[]               @relation("AccountOwner")
+  ownedDeals            Deal[]                  @relation("DealOwner")
+  ownedActivities       Activity[]              @relation("ActivityOwner")
+  auditLogs             AuditLog[]              @relation("AuditActor")
+  notes                 Note[]                  @relation("NoteAuthor")
+  createdQuotes         Quote[]                 @relation("QuoteCreator")
+  deletedItems          RecycleBinItem[]        @relation("RecycleDeleter")
+  savedViews            SavedView[]
+  viewDefaults          UserViewDefault[]
+  dashboardLayout       UserDashboardLayout?
+  tickets               Ticket[]                @relation("TicketOwner")
+  slaEscalations        TicketSlaPolicy[]       @relation("SlaEscalateTo")
+  kbArticles            KbArticle[]             @relation("KbArticleAuthor")
+  ticketArticleLinks    TicketArticle[]         @relation("TicketArticleLinker")
+  purchaseOrders        PurchaseOrder[]         @relation("PurchaseOrderCreator")
+  webFormsOwned         WebForm[]               @relation("WebFormOwner")
+  webFormsCreated       WebForm[]               @relation("WebFormCreator")
+  ticketComments        TicketComment[]         @relation("TicketCommentAuthor")
+  uploads               Attachment[]            @relation("AttachmentUploader")
+  salesTargets          SalesTarget[]           @relation("TargetOwner")
+  targetsUpdated        SalesTarget[]           @relation("TargetUpdater")
+  assignmentRules       AssignmentRuleUser[]
+  dealStageChanges      DealStageHistory[]      @relation("StageChanger")
+  workflowRules         WorkflowRule[]          @relation("WorkflowCreator")
+  quoteApprovals        QuoteApproval[]         @relation("ApprovalActor")
+  approvalSettings      QuoteApprovalSettings[] @relation("ApprovalSettingsUpdater")
+  stockMovements        StockMovement[]         @relation("StockActor")
+  apiKeys               ApiKey[]                @relation("ApiKeyUser")
+  apiKeysCreated        ApiKey[]                @relation("ApiKeyCreator")
+  webhooksCreated       Webhook[]               @relation("WebhookCreator")
+  validationRules       ValidationRule[]        @relation("ValidationCreator")
+  territoriesManaged    Territory[]             @relation("TerritoryManager")
+  customModulesCreated  CustomModule[]          @relation("CustomModuleCreator")
+  customRecordsOwned    CustomRecord[]          @relation("CustomRecordOwner")
+  customRecordsCreated  CustomRecord[]          @relation("CustomRecordCreator")
+  customReports         CustomReport[]          @relation("CustomReportOwner")
+  macrosCreated         Macro[]                 @relation("MacroCreator")
+  blueprintsCreated     Blueprint[]             @relation("BlueprintCreator")
+  cadencesCreated       Cadence[]               @relation("CadenceCreator")
+  portalInvites         PortalUser[]            @relation("PortalInviter")
+  cadenceEnrollments    CadenceEnrollment[]     @relation("CadenceEnroller")
+  territoryMembers      TerritoryMember[]
+  createdPrintTemplates PrintTemplate[]         @relation("PrintTemplateCreator")
 
   // 支持 (organization_id, id) 复合外键，防止跨组织引用负责人
   // composite key so owner FKs cannot point at another organization's user
@@ -3360,4 +3362,42 @@ model FieldDependency {
   @@unique([organizationId, entity, childField])
   @@index([organizationId, entity, isActive])
   @@map("field_dependencies")
+}
+
+/// 打印模板文档类型（#100）/ print template document types (#100)
+enum PrintDocType {
+  QUOTE
+  INVOICE
+}
+
+/// 打印模板（#100，参考 Zoho CRM Inventory Templates）：报价单、发票打印页的抬头、标题、条款、主题色与签字栏；每类文档最多
+/// 一个默认模板（部分唯一索引），没有默认模板时使用内置样式。
+/// A print template (#100, cf. Zoho CRM Inventory Templates): header, title, terms, accent colour and signature lines
+/// for printed quotes and invoices; at most one default per document type (partial unique index), else the built-in look.
+model PrintTemplate {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  docType        PrintDocType @map("doc_type")
+  name           String       @db.VarChar(100)
+  isDefault      Boolean      @default(false) @map("is_default")
+  /// 文档标题（为空时用默认标题）/ document title (default title when empty)
+  title          String?      @db.VarChar(60)
+  /// 抬头：公司地址、电话、税号等（纯文本）/ header: address, phone, tax id and so on (plain text)
+  header         String?      @db.VarChar(1000)
+  /// 页脚：条款与说明（纯文本）/ footer: terms and notes (plain text)
+  footer         String?      @db.VarChar(3000)
+  /// 主题色 #RRGGBB / accent colour #RRGGBB
+  accentColor    String       @default("#1677ff") @map("accent_color") @db.VarChar(7)
+  /// 是否显示签字栏 / show signature lines
+  showSignature  Boolean      @default(false) @map("show_signature")
+  /// 是否显示单据备注 / show the document notes
+  showNotes      Boolean      @default(true) @map("show_notes")
+  createdById    String?      @map("created_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User?        @relation("PrintTemplateCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([organizationId, docType])
+  @@map("print_templates")
 }

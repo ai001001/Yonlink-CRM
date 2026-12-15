@@ -12,6 +12,7 @@ import { PrinterOutlined } from '@ant-design/icons';
 import { useAuth } from '@/components/AuthProvider';
 import { balanceOf, InvoiceStatusTag } from '@/components/InvoiceDrawer';
 import { QuoteLinesTable } from '@/components/QuoteDrawer';
+import { accentOf, PrintFooter, PrintHeaderText, usePrintTemplate } from '@/components/PrintTemplate';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
@@ -22,6 +23,8 @@ export default function PrintInvoicePage() {
   const router = useRouter();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [failed, setFailed] = useState(false);
+  // 打印模板（#100）/ print template (#100)
+  const { template, picker } = usePrintTemplate('INVOICE');
 
   useEffect(() => {
     if (loading) return;
@@ -55,6 +58,7 @@ export default function PrintInvoicePage() {
         <Button type="primary" icon={<PrinterOutlined />} onClick={() => window.print()}>
           {t('invoices.print')}
         </Button>
+        {picker}
         <InvoiceStatusTag invoice={invoice} />
       </Space>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24, marginBottom: 16 }}>
@@ -62,11 +66,11 @@ export default function PrintInvoicePage() {
           <Typography.Title level={3} style={{ margin: 0 }}>
             {invoice.organization?.name}
           </Typography.Title>
-          <Typography.Text type="secondary">{t('app.name')}</Typography.Text>
+          {template?.header ? <PrintHeaderText template={template} /> : <Typography.Text type="secondary">{t('app.name')}</Typography.Text>}
         </div>
         <div style={{ textAlign: 'right' }}>
-          <Typography.Title level={2} style={{ margin: 0 }}>
-            {t('invoices.printTitle')}
+          <Typography.Title level={2} style={{ margin: 0, color: accentOf(template) }} data-testid="print-title">
+            {template?.title ?? t('invoices.printTitle')}
           </Typography.Title>
           <Typography.Text strong>{invoice.invoiceNumber}</Typography.Text>
         </div>
@@ -83,12 +87,13 @@ export default function PrintInvoicePage() {
         </Descriptions.Item>
       </Descriptions>
       <QuoteLinesTable quote={invoice} size="middle" />
-      {invoice.notes && (
+      {(template?.showNotes ?? true) && invoice.notes && (
         <div style={{ marginTop: 24 }}>
           <Typography.Title level={5}>{t('invoices.notes')}</Typography.Title>
           <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{invoice.notes}</Typography.Paragraph>
         </div>
       )}
+      <PrintFooter template={template} />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { Alert, Button, Descriptions, Space, Spin, Typography } from 'antd';
 import { PrinterOutlined } from '@ant-design/icons';
 import { useAuth } from '@/components/AuthProvider';
 import { QuoteLinesTable, QuoteStatusTag } from '@/components/QuoteDrawer';
+import { accentOf, PrintFooter, PrintHeaderText, usePrintTemplate } from '@/components/PrintTemplate';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
@@ -21,6 +22,8 @@ export default function PrintQuotePage() {
   const router = useRouter();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [failed, setFailed] = useState(false);
+  // 打印模板（#100）/ print template (#100)
+  const { template, picker } = usePrintTemplate('QUOTE');
 
   useEffect(() => {
     if (loading) return;
@@ -54,6 +57,7 @@ export default function PrintQuotePage() {
         <Button type="primary" icon={<PrinterOutlined />} onClick={() => window.print()}>
           {t('quotes.print')}
         </Button>
+        {picker}
         <QuoteStatusTag quote={quote} />
       </Space>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24, marginBottom: 16 }}>
@@ -61,11 +65,11 @@ export default function PrintQuotePage() {
           <Typography.Title level={3} style={{ margin: 0 }}>
             {quote.organization?.name}
           </Typography.Title>
-          <Typography.Text type="secondary">{t('app.name')}</Typography.Text>
+          {template?.header ? <PrintHeaderText template={template} /> : <Typography.Text type="secondary">{t('app.name')}</Typography.Text>}
         </div>
         <div style={{ textAlign: 'right' }}>
-          <Typography.Title level={2} style={{ margin: 0 }}>
-            {t('quotes.printTitle')}
+          <Typography.Title level={2} style={{ margin: 0, color: accentOf(template) }} data-testid="print-title">
+            {template?.title ?? t('quotes.printTitle')}
           </Typography.Title>
           <Typography.Text strong>{quote.quoteNumber}</Typography.Text>
         </div>
@@ -82,12 +86,13 @@ export default function PrintQuotePage() {
         </Descriptions.Item>
       </Descriptions>
       <QuoteLinesTable quote={quote} size="middle" />
-      {quote.terms && (
+      {(template?.showNotes ?? true) && quote.terms && (
         <div style={{ marginTop: 24 }}>
           <Typography.Title level={5}>{t('quotes.terms')}</Typography.Title>
           <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{quote.terms}</Typography.Paragraph>
         </div>
       )}
+      <PrintFooter template={template} />
     </div>
   );
 }
