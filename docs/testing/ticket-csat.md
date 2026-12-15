@@ -79,7 +79,8 @@
 - **演示数据**：评价都是回访录入，对应工单已解决或已关闭，留言带【演示】；重建后数量不变。
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh ticket-csat`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
+结果：**第 1 次通过**：lint、typecheck 通过；232 个测试文件 1546/1546；两种构建成功；端到端 190/190（含本功能新增的 1 个用例）。原始输出：[results/ticket-csat-r3-regression.txt](results/ticket-csat-r3-regression.txt)
 
 端到端新增 `e2e/ticket-csat.spec.ts`：
 - 郑经理为新联系人开通门户，并解决其工单。
