@@ -128,7 +128,7 @@
 | 列表列自定义（#97） | ✅ | ✅ | ✅ | [list-columns.md](list-columns.md) |
 | 批量修改任意字段（#98） | ✅ | ✅ | ✅ | [mass-update.md](mass-update.md) |
 | 客户层级（#99） | ✅ | ✅ | ✅ | [parent-accounts.md](parent-accounts.md) |
-| 报价单与发票打印模板（#100） | ✅ | ✅ | ⏳ | [print-templates.md](print-templates.md) |
+| 报价单与发票打印模板（#100） | ✅ | ✅ | ✅ | [print-templates.md](print-templates.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

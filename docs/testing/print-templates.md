@@ -65,7 +65,8 @@
 - **演示数据**：演示模板名称、抬头、条款都带【演示】，是报价单默认模板；重建演示数据后仍然只有 1 个。
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh print-templates`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
+结果：**第 1 次通过**：lint、typecheck 通过；230 个测试文件 1539/1539；两种构建成功；端到端 189/189（含本功能新增的 1 个用例）。原始输出：[results/print-templates-r3-regression.txt](results/print-templates-r3-regression.txt)
 
 端到端新增 `e2e/print-templates.spec.ts`：
 - 在“打印模板”页新建默认模板，填写标题、抬头、页脚并开启签字栏；预览随输入更新，保存后列表显示“默认”。
