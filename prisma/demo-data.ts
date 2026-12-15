@@ -881,6 +881,12 @@ export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 
 /** 演示收藏（#95，演示数据）：林管理收藏前两个客户 / demo favorites (#95): the admin stars the first two accounts */
 export const DEMO_FAVORITE_ACCOUNTS = 2;
 
+/** 演示商机团队（#102，演示数据）：经理负责的前两个进行中或赢单商机加入两名销售作为团队成员 / demo deal teams (#102): two reps join the manager's first two open or won deals */
+export const DEMO_DEAL_TEAMS = [
+  { members: [{ user: 'sales1', role: 'PRESALES', splitPercent: '30' }] },
+  { members: [{ user: 'sales1', role: 'SALES', splitPercent: '20' }, { user: 'sales2', role: 'ENGINEER', splitPercent: '10' }] },
+] as const;
+
 /** 演示满意度评价（#101，演示数据）：按工单号顺序给已解决、已关闭的工单录入回访评价（经理录入）/ demo ratings (#101): follow-ups recorded by the manager on resolved and closed tickets in number order */
 export const DEMO_TICKET_RATINGS = [
   { score: 5, comment: '【演示】回访：问题当天解决，客户很满意。' },

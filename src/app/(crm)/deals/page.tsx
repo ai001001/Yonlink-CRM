@@ -19,6 +19,7 @@ import { DealItemsPanel } from '@/components/DealItemsPanel';
 import { DealQuotesPanel } from '@/components/DealQuotesPanel';
 import { DealContactRolesPanel } from '@/components/DealContactRolesPanel';
 import { DealCompetitorsPanel } from '@/components/DealCompetitorsPanel';
+import { DealTeamPanel, SplitsModal } from '@/components/DealTeam';
 import { DealStageHistoryPanel } from '@/components/DealStageHistoryPanel';
 import { NotesPanel } from '@/components/NotesPanel';
 import { AttachmentsPanel } from '@/components/AttachmentsPanel';
@@ -96,6 +97,7 @@ export default function DealsPage() {
   const listColumns = useListColumns('deals');
   const scoring = useScoring('deal');
   const [scoringOpen, setScoringOpen] = useState(false);
+  const [splitsOpen, setSplitsOpen] = useState(false);
   /** 套用视图（null 恢复列表默认筛选）/ apply a saved view (null resets the list filters) */
   const applyView = (f: Record<string, string> | null) => {
     setAdv(f?.adv);
@@ -231,6 +233,10 @@ export default function DealsPage() {
               {t('import.button')}
             </Button>
           )}
+          {/* 业绩拆分（#102）/ revenue splits (#102) */}
+          <Button onClick={() => setSplitsOpen(true)} data-testid="deal-splits-open">
+            {t('dealTeam.splitsTitle')}
+          </Button>
           <ExportButton excel resource="deals" filters={{ q, stage, campaignId, grade, territoryId, adv }} />
           {perm.canCreate && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm('new')}>
@@ -562,6 +568,11 @@ export default function DealsPage() {
                 children: <DealContactRolesPanel key={`roles-${detail.id}-${detail.accountId}`} deal={detail} />,
               },
               {
+                key: 'team',
+                label: t('dealTeam.tab'),
+                children: <DealTeamPanel key={`team-${detail.id}`} deal={detail} editable={detailEditable} />,
+              },
+              {
                 key: 'competitors',
                 label: t('competitors.tab'),
                 children: <DealCompetitorsPanel key={`competitors-${detail.id}`} deal={detail} />,
@@ -592,6 +603,7 @@ export default function DealsPage() {
           refresh();
         }}
       />
+      <SplitsModal open={splitsOpen} onClose={() => setSplitsOpen(false)} />
       <ScoringRulesModal entity="deal" open={scoringOpen} onClose={() => setScoringOpen(false)} config={scoring.config} canManage={perm.can('scoring.manage')} onSaved={() => { scoring.reload(); refresh(); }} />
     </Card>
   );

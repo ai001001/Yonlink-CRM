@@ -4,13 +4,15 @@
  * - 共享规则：把某用户（含下属）或某系统角色负责的线索、客户或商机共享给某用户或某系统角色，只读或读写；
  *   联系人随客户。共享只放宽单条记录的访问，不改变统计报表（报表、预测、回款按汇报关系）。
  * - 单条共享（#82）：某条线索、客户或商机单独共享给某用户，只读或读写；只放宽这一条记录，同样不改变统计报表。
+ * - 商机销售团队（#102）：团队成员可只读查看该商机，同样不改变统计报表。
  * - 有“查看全部记录”的角色不受影响；系统管理员不计算。每个请求认证时从数据库读取，修改后立即生效。
  * Record access (cf. Zoho role hierarchy and sharing rules): users see and edit records owned by themselves and all
  * their direct and indirect reports, for every owner-scoped entity. Sharing rules share leads, accounts or deals owned
  * by a user (and their reports) or a system role with a user or a system role, read-only or read/write; contacts follow
- * accounts. Manual shares (#82) give one user read or read/write access to a single lead, account or deal. Sharing
- * widens record access only, not aggregate reports (which follow reporting lines). Roles with
- * read-all are unaffected; nothing is computed for admins. Loaded with the identity on every request.
+ * accounts. Manual shares (#82) give one user read or read/write access to a single lead, account or deal.
+ * Deal team members (#102) may view that deal read-only. Sharing widens record access only, not aggregate reports
+ * (which follow reporting lines). Roles with read-all are unaffected; nothing is computed for admins. Loaded with the
+ * identity on every request.
  */
 import type { UserRole } from '@/generated/prisma/enums';
 import { prisma } from './db';
@@ -39,7 +41,7 @@ const MAX_DEPTH = 100;
  */
 export async function loadRecordAccess(organizationId: string, userId: string, role: UserRole): Promise<RecordAccess | undefined> {
   if (role === 'ADMIN') return undefined;
-  const [down, shares, records] = await Promise.all([
+  const [down, shares, records, teams] = await Promise.all([
     prisma.$queryRaw<{ id: string }[]>`
       WITH RECURSIVE down(id, depth) AS (
         SELECT ${userId}::uuid, 0
@@ -62,6 +64,8 @@ export async function loadRecordAccess(organizationId: string, userId: string, r
       UNION
       SELECT r.entity::text, r.access::text, u.id::text FROM r JOIN users u ON u.organization_id = ${organizationId}::uuid AND u.role = r.source_role`,
     prisma.recordShare.findMany({ where: { organizationId, userId }, select: { entity: true, recordId: true, access: true } }),
+    // 所在的商机团队（#102，只读）/ deal teams the user is on (#102, read-only)
+    prisma.dealTeamMember.findMany({ where: { organizationId, userId }, select: { dealId: true } }),
   ]);
   const shared: RecordAccess['shared'] = {};
   for (const s of shares) {
@@ -73,6 +77,10 @@ export async function loadRecordAccess(organizationId: string, userId: string, r
   for (const r of records) {
     const e = (byRecord[r.entity as SharedEntity] ??= { read: [], write: [] });
     (r.access === 'READ_WRITE' ? e.write : e.read).push(r.recordId);
+  }
+  if (teams.length) {
+    const e = (byRecord.DEAL ??= { read: [], write: [] });
+    for (const m of teams) if (!e.read.includes(m.dealId) && !e.write.includes(m.dealId)) e.read.push(m.dealId);
   }
   return { owners: down.map((d) => d.id), shared, records: byRecord };
 }

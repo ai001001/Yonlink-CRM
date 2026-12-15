@@ -129,6 +129,7 @@ model Organization {
   workflowScheduleRuns WorkflowScheduleRun[]
   printTemplates       PrintTemplate[]
   ticketRatings        TicketRating[]
+  dealTeamMembers      DealTeamMember[]
 
   @@map("organizations")
 }
@@ -235,6 +236,7 @@ model User {
   createdPrintTemplates PrintTemplate[]         @relation("PrintTemplateCreator")
   recordedTicketRatings TicketRating[]          @relation("TicketRatingRecorder")
   ownedTicketRatings    TicketRating[]          @relation("TicketRatingOwner")
+  dealTeams             DealTeamMember[]        @relation("DealTeamMember")
 
   // 支持 (organization_id, id) 复合外键，防止跨组织引用负责人
   // composite key so owner FKs cannot point at another organization's user
@@ -500,6 +502,7 @@ model Deal {
   custom Json @default("{}")
 
   cadenceEnrollments CadenceEnrollment[]
+  teamMembers        DealTeamMember[]
 
   @@unique([organizationId, id])
   @@index([organizationId, campaignId])
@@ -3444,4 +3447,35 @@ model TicketRating {
   @@index([organizationId, createdAt])
   @@index([organizationId, ownerId])
   @@map("ticket_ratings")
+}
+
+/// 商机团队角色（#102）/ deal team roles (#102)
+enum DealTeamRole {
+  SALES
+  PRESALES
+  ENGINEER
+  EXECUTIVE
+  OTHER
+}
+
+/// 商机销售团队成员与业绩拆分（#102，参考 Zoho CRM Team Selling / Deal Splits）：成员可只读查看该商机（如同单条共享）；
+/// 拆分比例 0–100，团队合计不超过 100（数据库触发器），负责人获得剩余比例。负责人不能同时是成员（换负责人时触发器移除）。
+/// A deal team member and revenue split (#102, cf. Zoho CRM Team Selling / Deal Splits): members may view the deal
+/// read-only (like a manual share); splits are 0–100 and total at most 100 per deal (database trigger); the owner gets the
+/// rest. The owner is never also a member (a trigger removes the member row when ownership changes).
+model DealTeamMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  dealId         String       @map("deal_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  role           DealTeamRole @default(SALES)
+  splitPercent   Decimal      @default(0) @map("split_percent") @db.Decimal(5, 2)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deal           Deal         @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  user           User         @relation("DealTeamMember", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([organizationId, dealId, userId])
+  @@index([organizationId, userId])
+  @@map("deal_team_members")
 }
