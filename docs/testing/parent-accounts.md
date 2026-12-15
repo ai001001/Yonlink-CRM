@@ -60,7 +60,8 @@
 - **演示数据**：集团与两个子公司的层级正确，名称带【演示】。
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh parent-accounts`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
+结果：**第 1 次通过**：lint、typecheck 通过；228 个测试文件 1532/1532；两种构建成功；端到端 188/188（含本功能新增的 1 个用例）。原始输出：[results/parent-accounts-r3-regression.txt](results/parent-accounts-r3-regression.txt)
 
 端到端新增 `e2e/parent-accounts.spec.ts`：
 - 编辑子公司，选择上级客户并保存，详情显示上级链接。
