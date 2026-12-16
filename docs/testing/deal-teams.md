@@ -74,7 +74,12 @@
 - **演示数据**：3 条成员记录都属于两名销售的【演示】美元商机；王芳可以查看她所在团队的陈静的商机。
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh deal-teams`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
+结果：运行 3 次（第 3 次经负责人同意）：
+- 第 3 次：lint、typecheck 通过；234 个测试文件 1555/1555；两种构建成功；端到端 190/191。唯一失败的 `workflows.spec` 经理用例在不含本功能的 main 上同样失败（见下方“失败与修复”）。
+- 负责人确认后上线。
+
+原始输出：[results/deal-teams-r3-regression.txt](results/deal-teams-r3-regression.txt)；前两次见 `-run1`、`-run2`。
 
 端到端新增 `e2e/deal-teams.spec.ts`：
 - 郑经理新建商机，在基本信息页签的“销售团队”中添加王芳（售前，30%），看到“负责人获得剩余 70%”；保存后表格中王芳 30%、郑经理 70%。
