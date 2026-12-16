@@ -1224,9 +1224,9 @@ export async function seedDemo(options: { reset?: boolean } = {}): Promise<void>
       await tx.recordLockRule.create({ data: { organizationId: o, name: DEMO_LOCK_RULE.name, entity: DEMO_LOCK_RULE.entity, conditions: DEMO_LOCK_RULE.conditions.map((c) => ({ ...c })), exemptRoles: [...DEMO_LOCK_RULE.exemptRoles], createdById: ids.admin } });
 
       // 商机团队（#102）/ deal teams (#102)
-      {
-        const managerDeals = await tx.deal.findMany({ where: { organizationId: o, ownerId: ids.manager, stage: { not: 'CLOSED_LOST' } }, select: { id: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: DEMO_DEAL_TEAMS.length });
-        await tx.dealTeamMember.createMany({ data: managerDeals.flatMap((d, i) => DEMO_DEAL_TEAMS[i]!.members.map((m) => ({ organizationId: o, dealId: d.id, userId: ids[m.user], role: m.role, splitPercent: m.splitPercent }))) });
+      for (const tm of DEMO_DEAL_TEAMS) {
+        const deal = await tx.deal.findFirst({ where: { organizationId: o, ownerId: ids[tm.owner], currency: 'USD', stage: { not: 'CLOSED_LOST' } }, select: { id: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+        if (deal) await tx.dealTeamMember.createMany({ data: tm.members.map((m) => ({ organizationId: o, dealId: deal.id, userId: ids[m.user], role: m.role, splitPercent: m.splitPercent })) });
       }
 
       // 满意度评价（#101）/ satisfaction ratings (#101)

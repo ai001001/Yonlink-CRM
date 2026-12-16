@@ -88,10 +88,10 @@ describe('deal teams R2', () => {
   it('演示数据 / demo data', async () => {
     await seedDemo();
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
-    const rows = await prisma.dealTeamMember.findMany({ where: { organizationId: org.id }, include: { deal: { select: { name: true, owner: { select: { email: true } } } }, user: { select: { email: true } } } });
+    const rows = await prisma.dealTeamMember.findMany({ where: { organizationId: org.id }, include: { deal: { select: { name: true, currency: true, owner: { select: { email: true } } } }, user: { select: { email: true } } } });
     expect(rows).toHaveLength(3);
-    expect(rows.every((r) => r.deal.owner?.email === 'manager@demo.yonlink.test' && r.deal.name.includes('【演示】'))).toBe(true);
-    // 王芳可以看到这两个经理的商机 / 王芳 can view the manager's two deals
+    expect(rows.every((r) => ['sales1@demo.yonlink.test', 'sales2@demo.yonlink.test'].includes(r.deal.owner?.email ?? '') && r.deal.currency === 'USD' && r.deal.name.includes('【演示】'))).toBe(true);
+    // 王芳可以看到她所在团队的陈静的商机 / 王芳 can view 陈静's deal whose team she is on
     const user = await prisma.user.findUniqueOrThrow({ where: { email: 'sales1@demo.yonlink.test' } });
     const token = `t${Math.random().toString(36).slice(2)}${'x'.repeat(30)}`;
     await prisma.session.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 3600_000) } });

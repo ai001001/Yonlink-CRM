@@ -1,7 +1,7 @@
 /**
- * 商机团队 端到端（第一轮界面功能，第三轮回归）：郑经理新建商机，在“销售团队”页签添加王芳为售前、拆分 30%，看到负责人
+ * 商机团队 端到端（第一轮界面功能，第三轮回归）：郑经理新建商机，在基本信息页签的“销售团队”中添加王芳为售前、拆分 30%，看到负责人
  * 获得剩余 70%；保存后表格显示两行；“业绩拆分”中本月列出郑经理与王芳。结束时删除该商机。只在演示组织（测试库）中操作。
- * Deal teams end to end: the manager creates a deal, adds 王芳 as pre-sales with 30% on the "Sales team" tab, sees the
+ * Deal teams end to end: the manager creates a deal, adds 王芳 as pre-sales with 30% in the "Sales team" section of the profile tab, sees the
  * owner keeps 70%, saves and sees both rows; "Revenue splits" lists both for this month. The deal is deleted at the end.
  * Demo organization in the test database only.
  */
@@ -30,7 +30,6 @@ test('商机销售团队与业绩拆分 / deal team and revenue splits', async (
   try {
     await page.goto(`/deals?id=${deal.id}`);
     const drawer = page.locator('.ant-drawer:visible');
-    await drawer.getByRole('tab', { name: '销售团队' }).click();
     const panel = drawer.getByTestId('deal-team');
     await expect(panel).toContainText('郑经理');
     await expect(panel).toContainText('100%');

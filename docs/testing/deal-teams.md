@@ -10,7 +10,7 @@
   - 触发器二：商机换负责人时，若新负责人原是成员，删除其成员行。
 
 ## 功能
-- **销售团队页签**：商机详情新增“销售团队”页签。
+- **销售团队**：商机详情的基本信息页签中新增“销售团队”区域（不另加页签，避免页签栏溢出）。
   - 列出负责人和成员的角色、拆分比例，负责人获得剩余比例。
   - 能编辑商机的人可以编辑团队：选择成员、角色和比例（两位小数），编辑时实时显示负责人剩余比例，超过 100% 时不能保存。
   - 每个商机最多 10 名成员。
@@ -28,10 +28,10 @@
 - **接口**：
   - `GET/PUT /api/deals/:id/team`（整体替换）。
   - `GET /api/deals/splits?period=&currency=`（期间支持 `YYYY-MM` 与 `YYYY-Qn`）。
-- **演示数据**：郑经理最早的两个未输单商机加入团队成员：
-  - 第一个：王芳（售前）30%。
-  - 第二个：王芳（销售）20%、陈静（技术支持）10%。
-  - 因此王芳和陈静可以只读查看这两个商机。
+- **演示数据**：两名销售最早的未输单美元商机各设一个团队：
+  - 陈静的商机：王芳（售前）30%。
+  - 王芳的商机：陈静（销售）20%、郑经理（高管支持）10%。
+  - 郑经理的人民币商机不受影响，销售对经理商机的可见范围保持不变。
 - **不做**：
   - 销售预测与目标达成按拆分计算：预测仍按负责人。
   - 回收站恢复商机时恢复团队：恢复后团队为空。
@@ -61,8 +61,8 @@
   - 负责人换成某个成员后，该成员的成员行被移除，新负责人获得 80%。
 
 ## 第二轮：集成测试
-命令：`npx vitest run tests/deal-teams/deal-teams.r2-integration.test.ts tests/approval-processes tests/audit tests/deals tests/demo tests/field-permissions tests/forecasts tests/i18n tests/notifications tests/record-locks tests/record-shares tests/recycle tests/reports tests/sharing tests/territories`
-结果：**31 个文件 275/275 通过**（第一次运行即通过）。原始输出：[results/deal-teams-r2-integration.txt](results/deal-teams-r2-integration.txt)
+命令：`npx vitest run tests/deal-teams/deal-teams.r2-integration.test.ts tests/approval-processes tests/audit tests/custom-reports tests/deals tests/demo tests/field-permissions tests/forecasts tests/i18n tests/notifications tests/record-locks tests/record-shares tests/recycle tests/reports tests/sharing tests/territories`
+结果：**33 个文件 285/285 通过**。第一次是 31 个文件 275/275 通过；第三轮第 1 次失败后调整了演示数据，并加入 `tests/custom-reports` 重新运行，以本次为准。原始输出：[results/deal-teams-r2-integration.txt](results/deal-teams-r2-integration.txt)
 
 覆盖：
 - **锁定与审批**：赢单锁定的商机返回 423；审批中的商机返回 `APPROVAL_PENDING`；两者都没有写入。
@@ -71,15 +71,19 @@
 - **数据库兜底与并发**：
   - 直接写库时，合计超过 100、负责人作为成员、比例超过 100 都被拒绝。
   - 两种团队方案同时保存，结果是其中一种，合计不超过 100。
-- **演示数据**：3 条成员记录都属于郑经理的【演示】商机；王芳可以查看她所在团队的商机。
+- **演示数据**：3 条成员记录都属于两名销售的【演示】美元商机；王芳可以查看她所在团队的陈静的商机。
 
 ## 第三轮：回归测试
 R3_PLACEHOLDER
 
 端到端新增 `e2e/deal-teams.spec.ts`：
-- 郑经理新建商机，在“销售团队”中添加王芳（售前，30%），看到“负责人获得剩余 70%”；保存后表格中王芳 30%、郑经理 70%。
+- 郑经理新建商机，在基本信息页签的“销售团队”中添加王芳（售前，30%），看到“负责人获得剩余 70%”；保存后表格中王芳 30%、郑经理 70%。
 - “业绩拆分”中列出郑经理和王芳。
 - 结束时删除该商机。
 
 ### 失败与修复
+- **第三轮第 1 次失败**（原始输出：[results/deal-teams-r3-regression-run1.txt](results/deal-teams-r3-regression-run1.txt)）：lint、typecheck、两种构建通过；单元/集成 1554/1555；端到端 187/191（另有 4 个失败）。两个原因：
+  1. **页签栏溢出**：新增的“销售团队”页签使商机详情的页签栏溢出，“备注”“产品明细”等页签进入“更多”菜单。`deal-competitors`、`notes`（2 个）、`products` 共 4 个端到端用例找不到页签，`deal-competitors` 对溢出菜单数量的断言也失败。修复：不再新增页签，改为放在基本信息页签中。
+  2. **演示数据改变了销售的可见范围**：演示团队起初放在郑经理的人民币商机上，王芳因此能看到这些商机，与 `custom-reports` 演示报表测试中“经理的人民币商机不在王芳范围内”的前提冲突。这是功能按设计生效带来的数据变化。修复：演示团队改为放在两名销售的美元商机上。本功能第二轮的演示用例随之更新，并重新运行第二轮。
+  - 修复后先单独运行受影响的用例：`custom-reports`、`deal-teams`、`demo` 共 36 个通过；4 个失败的端到端用例与本功能用例共 7 个通过。之后再运行一次完整回归。
 - **自查**：拆分比例的默认值起初写成数字，类型检查发现与字符串类型不符，已改为字符串 `'0'`。

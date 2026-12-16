@@ -538,6 +538,11 @@ export default function DealsPage() {
                     <CustomFieldValues defs={customDefs} values={detail.custom} record={detail} />
                     {/* 查找字段的相关列表（#87）/ lookup related lists (#87) */}
                     <RelatedLookups entity="DEAL" id={detail.id} version={detailVersion} />
+                    {/* 销售团队（#102，放在基本信息页签中，避免页签过多）/ sales team (#102, inside the profile tab to keep the tab bar short) */}
+                    <Typography.Title level={5} style={{ marginTop: 16 }}>
+                      {t('dealTeam.tab')}
+                    </Typography.Title>
+                    <DealTeamPanel key={`team-${detail.id}`} deal={detail} editable={detailEditable} />
                   </>
                 ),
               },
@@ -566,11 +571,6 @@ export default function DealsPage() {
                 key: 'contact-roles',
                 label: t('contactRoles.tab'),
                 children: <DealContactRolesPanel key={`roles-${detail.id}-${detail.accountId}`} deal={detail} />,
-              },
-              {
-                key: 'team',
-                label: t('dealTeam.tab'),
-                children: <DealTeamPanel key={`team-${detail.id}`} deal={detail} editable={detailEditable} />,
               },
               {
                 key: 'competitors',
