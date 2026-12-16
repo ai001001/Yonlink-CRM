@@ -34,7 +34,7 @@ test('商机销售团队与业绩拆分 / deal team and revenue splits', async (
     await expect(panel).toContainText('郑经理');
     await expect(panel).toContainText('100%');
     await panel.getByTestId('deal-team-edit').click();
-    const dialog = page.getByRole('dialog', { name: '编辑销售团队' });
+    const dialog = page.getByRole('dialog', { name: '设置销售团队' });
     await dialog.getByTestId('deal-team-add').click();
     await pickOption(page, dialog, '成员 1', '王芳');
     await pickOption(page, dialog, '角色 1', '售前');

@@ -179,7 +179,7 @@ export const enUS: Record<MessageKey, string> = {
   'dealTeam.role': 'Role',
   'dealTeam.split': 'Split',
   'dealTeam.owner': 'Owner',
-  'dealTeam.edit': 'Edit sales team',
+  'dealTeam.edit': 'Set up sales team',
   'dealTeam.add': 'Add member',
   'dealTeam.ownerShare': 'The owner gets the remaining {percent}%',
   'dealTeam.overLimit': 'Members total more than 100%',

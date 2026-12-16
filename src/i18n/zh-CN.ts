@@ -177,7 +177,7 @@ export const zhCN = {
   'dealTeam.role': '角色',
   'dealTeam.split': '拆分比例',
   'dealTeam.owner': '负责人',
-  'dealTeam.edit': '编辑销售团队',
+  'dealTeam.edit': '设置销售团队',
   'dealTeam.add': '添加成员',
   'dealTeam.ownerShare': '负责人获得剩余 {percent}%',
   'dealTeam.overLimit': '成员合计超过 100%',
