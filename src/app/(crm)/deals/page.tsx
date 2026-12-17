@@ -33,6 +33,7 @@ import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
 import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
 import { RecordApprovalPanel } from '@/components/RecordApproval';
+import { CustomButtonsBar } from '@/components/CustomButtons';
 import { FollowButton } from '@/components/FollowButton';
 import { FavoriteButton } from '@/components/QuickAccess';
 import { RecordSelect } from '@/components/RecordSelect';
@@ -475,6 +476,8 @@ export default function DealsPage() {
             <RecordLockTag status={lock} />
             <RecordShareButton entity="DEAL" recordId={detail.id} />
             <FollowButton entity="DEAL" recordId={detail.id} />
+            {/* 自定义按钮（#103）/ custom buttons (#103) */}
+            <CustomButtonsBar entity="DEAL" recordId={detail.id} version={detail.updatedAt} />
             <FavoriteButton entity="DEAL" recordId={detail.id} />
             {/* 复制（#86）/ clone (#86) */}
             {perm.canCreate && (

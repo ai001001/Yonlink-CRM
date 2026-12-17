@@ -130,6 +130,7 @@ model Organization {
   printTemplates       PrintTemplate[]
   ticketRatings        TicketRating[]
   dealTeamMembers      DealTeamMember[]
+  customButtons        CustomButton[]
 
   @@map("organizations")
 }
@@ -237,6 +238,7 @@ model User {
   recordedTicketRatings TicketRating[]          @relation("TicketRatingRecorder")
   ownedTicketRatings    TicketRating[]          @relation("TicketRatingOwner")
   dealTeams             DealTeamMember[]        @relation("DealTeamMember")
+  createdCustomButtons  CustomButton[]          @relation("CustomButtonCreator")
 
   // 支持 (organization_id, id) 复合外键，防止跨组织引用负责人
   // composite key so owner FKs cannot point at another organization's user
@@ -3478,4 +3480,31 @@ model DealTeamMember {
   @@unique([organizationId, dealId, userId])
   @@index([organizationId, userId])
   @@map("deal_team_members")
+}
+
+/// 自定义按钮与链接（#103，参考 Zoho CRM Custom Buttons / Custom Links）：在线索、客户、商机详情中显示的按钮，打开由
+/// URL 模板与记录字段生成的外部链接（新窗口）。合并字段在服务端按字段权限取值并逐个 URL 编码；协议只能是 http/https，
+/// 合并字段不能出现在协议与主机部分。可限定可见的系统角色（为空表示全部）。
+/// A custom button / link (#103, cf. Zoho CRM Custom Buttons / Custom Links): shown in lead, account and deal details,
+/// opening an external link (new window) built from a URL template and the record's fields. Merge fields are filled
+/// server-side under field security and URL-encoded one by one; only http/https, and merge fields may not appear in the
+/// scheme or host. May be limited to some system roles (empty = everyone).
+model CustomButton {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  entity         CustomEntity
+  label          String       @db.VarChar(40)
+  urlTemplate    String       @map("url_template") @db.VarChar(2000)
+  /// 可见的系统角色（为空表示全部）/ system roles that see it (empty = everyone)
+  roles          UserRole[]   @default([])
+  isActive       Boolean      @default(true) @map("is_active")
+  position       Int          @default(0)
+  createdById    String?      @map("created_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User?        @relation("CustomButtonCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([organizationId, entity])
+  @@map("custom_buttons")
 }

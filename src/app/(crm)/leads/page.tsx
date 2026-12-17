@@ -33,6 +33,7 @@ import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
 import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
 import { RecordApprovalPanel } from '@/components/RecordApproval';
+import { CustomButtonsBar } from '@/components/CustomButtons';
 import { FollowButton } from '@/components/FollowButton';
 import { FavoriteButton } from '@/components/QuickAccess';
 import { PrivacyControls } from '@/components/PrivacyControls';
@@ -458,6 +459,8 @@ export default function LeadsPage() {
             <RecordLockTag status={lock} />
             <RecordShareButton entity="LEAD" recordId={detail.id} />
             <FollowButton entity="LEAD" recordId={detail.id} />
+            {/* 自定义按钮（#103）/ custom buttons (#103) */}
+            <CustomButtonsBar entity="LEAD" recordId={detail.id} version={detail.updatedAt} />
             <FavoriteButton entity="LEAD" recordId={detail.id} />
             {/* 复制（#86）/ clone (#86) */}
             {perm.canCreate && (

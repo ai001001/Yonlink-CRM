@@ -881,6 +881,9 @@ export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 
 /** 演示收藏（#95，演示数据）：林管理收藏前两个客户 / demo favorites (#95): the admin stars the first two accounts */
 export const DEMO_FAVORITE_ACCOUNTS = 2;
 
+/** 演示自定义按钮（#103，演示数据）：客户详情中按客户名称打开保留域名 example.com 的示例查询页 / demo custom button (#103): opens a sample lookup page on the reserved example.com domain with the account name */
+export const DEMO_CUSTOM_BUTTON = { entity: 'ACCOUNT', label: '【演示】外部资料查询', urlTemplate: 'https://example.com/company-lookup?name={{name}}&id={{id}}', roles: [], isActive: true, position: 0 } as const;
+
 /** 演示商机团队（#102，演示数据）：两名销售在彼此最早的未输单美元商机中担任团队成员（人民币商机不受影响，保持销售对经理商机的可见范围）
  * demo deal teams (#102): the two reps join each other's earliest open or won USD deal (CNY deals are untouched, so the
  * reps' view of the manager's deals stays the same) */

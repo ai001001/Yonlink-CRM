@@ -23,6 +23,7 @@ import { ImportModal } from '@/components/ImportModal';
 import { RecordShareButton } from '@/components/RecordShareButton';
 import { RecordLockTag, useRecordLock } from '@/components/RecordLock';
 import { RecordApprovalPanel } from '@/components/RecordApproval';
+import { CustomButtonsBar } from '@/components/CustomButtons';
 import { FollowButton } from '@/components/FollowButton';
 import { FavoriteButton } from '@/components/QuickAccess';
 import { NotesPanel } from '@/components/NotesPanel';
@@ -341,6 +342,8 @@ export default function AccountsPage() {
             <RecordLockTag status={lock} />
             <RecordShareButton entity="ACCOUNT" recordId={detail.id} />
             <FollowButton entity="ACCOUNT" recordId={detail.id} />
+            {/* 自定义按钮（#103）/ custom buttons (#103) */}
+            <CustomButtonsBar entity="ACCOUNT" recordId={detail.id} version={detail.updatedAt} />
             <FavoriteButton entity="ACCOUNT" recordId={detail.id} />
           </div>
         )}
