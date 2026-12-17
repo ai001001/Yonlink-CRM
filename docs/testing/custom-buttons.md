@@ -70,7 +70,8 @@
 - **演示数据**：只有 1 个客户按钮，名称带【演示】，域名是 `example.com`；重建演示数据后仍是 1 个。
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh custom-buttons`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
+结果：**第 1 次通过**：lint、typecheck 通过；236 个测试文件 1561/1561；两种构建成功；端到端 192/192（含本功能新增的 1 个用例；之前在 main 上也会失败的 `workflows.spec` 经理用例这次也通过）。原始输出：[results/custom-buttons-r3-regression.txt](results/custom-buttons-r3-regression.txt)
 
 端到端新增 `e2e/custom-buttons.spec.ts`：
 - 管理员新建线索按钮，点击 `{{name}}` 标签插入合并字段，保存后列表显示“全部角色”。
