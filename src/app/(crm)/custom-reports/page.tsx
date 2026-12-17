@@ -8,6 +8,7 @@
  */
 'use client';
 
+import { ReportScheduleButton } from '@/components/ReportSchedules';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -162,6 +163,8 @@ function ReportView({ id, catalog }: { id: string; catalog: Catalog }) {
           <Link href="/custom-reports">{t('customReports.back')}</Link>
           {report.ownerId === perm.meId && <Link href={`/custom-reports?edit=${report.id}`}>{t('common.edit')}</Link>}
           <ExportButton resource={`custom-reports/${report.id}`} fileName="report" filters={{}} excel />
+          {/* 定时发送（#104）/ scheduled delivery (#104) */}
+          <ReportScheduleButton reportId={report.id} ownerId={report.ownerId} shared={report.shared} />
         </Space>
       }
     >

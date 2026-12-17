@@ -627,10 +627,11 @@ const select = {
   updatedAt: true,
   owner: { select: { id: true, name: true } },
 } satisfies Prisma.CustomReportSelect;
-type Saved = Prisma.CustomReportGetPayload<{ select: typeof select }>;
+/** 已保存的报表 / a saved report */
+export type Saved = Prisma.CustomReportGetPayload<{ select: typeof select }>;
 
-/** 已保存的定义 / the stored definition */
-const definitionOf = (r: Saved): ReportDefinition => definitionSchema.parse({ entity: r.entity, moduleId: r.moduleId, columns: r.columns, filters: r.filters, groupBy: r.groupBy, measures: r.measures, chart: r.chart, sort: r.sort });
+/** 已保存的定义（定时报表 #104 也使用）/ the stored definition (also used by scheduled reports, #104) */
+export const definitionOf = (r: Pick<Saved, 'entity' | 'moduleId' | 'columns' | 'filters' | 'groupBy' | 'measures' | 'chart' | 'sort'>): ReportDefinition => definitionSchema.parse({ entity: r.entity, moduleId: r.moduleId, columns: r.columns, filters: r.filters, groupBy: r.groupBy, measures: r.measures, chart: r.chart, sort: r.sort });
 
 /** 名称重复 / duplicate name */
 function nameTaken(err: unknown): never {

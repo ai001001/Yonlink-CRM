@@ -10,7 +10,7 @@ import { fmtDateTime } from './format';
 /** 通知 / Notification */
 export interface AppNotification {
   id: string;
-  type: 'ASSIGNED' | 'ACTIVITY_DUE' | 'TICKET_COMMENT' | 'TICKET_ESCALATED' | 'WEB_FORM_LEAD' | 'WORKFLOW' | 'APPROVAL_REQUEST' | 'APPROVAL_DECIDED' | 'LOW_STOCK' | 'RECORD_SHARED' | 'MENTIONED' | 'FOLLOWED_UPDATE' | 'RECORD_APPROVAL_REQUEST' | 'RECORD_APPROVAL_DECIDED' | 'TICKET_RATING';
+  type: 'ASSIGNED' | 'ACTIVITY_DUE' | 'TICKET_COMMENT' | 'TICKET_ESCALATED' | 'WEB_FORM_LEAD' | 'WORKFLOW' | 'APPROVAL_REQUEST' | 'APPROVAL_DECIDED' | 'LOW_STOCK' | 'RECORD_SHARED' | 'MENTIONED' | 'FOLLOWED_UPDATE' | 'RECORD_APPROVAL_REQUEST' | 'RECORD_APPROVAL_DECIDED' | 'TICKET_RATING' | 'REPORT_READY';
   title: string;
   dueAt: string | null;
   readAt: string | null;
@@ -23,6 +23,8 @@ export interface AppNotification {
   ticketId?: string | null;
   /** 低库存提醒的产品 / product of a low-stock alert */
   productId?: string | null;
+  /** 定时报表结果（#104）/ scheduled report result (#104) */
+  reportSnapshotId?: string | null;
   /** 自定义模块记录（工作流通知）/ custom module record (workflow notifications) */
   customRecord?: { id: string; moduleId: string } | null;
   actor: { id: string; name: string } | null;
@@ -51,7 +53,9 @@ export function notifyChanged(): void {
  * 通知关联记录的列表页与记录 ID。
  * The list page and record id a notification points at.
  */
-export function notificationTarget(n: AppNotification): { path: string; id: string; entity: 'lead' | 'account' | 'deal' | 'activity' | 'ticket' | 'product' | 'customrecord'; query?: string } {
+export function notificationTarget(n: AppNotification): { path: string; id: string; entity: 'lead' | 'account' | 'deal' | 'activity' | 'ticket' | 'product' | 'customrecord' | 'report'; query?: string } {
+  // 定时报表结果（#104）/ scheduled report results (#104)
+  if (n.reportSnapshotId) return { path: '/report-snapshot', id: n.reportSnapshotId, entity: 'report' };
   if (n.customRecord) return { path: '/modules', id: n.customRecord.id, entity: 'customrecord', query: `m=${encodeURIComponent(n.customRecord.moduleId)}&` };
   if (n.productId) return { path: '/products', id: n.productId, entity: 'product' };
   if (n.ticketId) return { path: '/tickets', id: n.ticketId, entity: 'ticket' };
@@ -74,6 +78,7 @@ export function notificationText(n: AppNotification, now = Date.now()): string {
   if (n.type === 'TICKET_ESCALATED') return t('notifications.ticketEscalated', { title: n.title });
   if (n.type === 'WEB_FORM_LEAD') return t('notifications.webFormLead', { title: n.title });
   if (n.type === 'WORKFLOW') return t('notifications.workflow', { title: n.title });
+  if (n.type === 'REPORT_READY') return t('notifications.reportReady', { title: n.title });
   if (n.type === 'TICKET_RATING') return t('notifications.ticketRating', { title: n.title });
   if (n.type === 'LOW_STOCK') return t('notifications.lowStock', { title: n.title });
   if (n.type === 'RECORD_SHARED') {

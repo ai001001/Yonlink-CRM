@@ -132,6 +132,7 @@
 | 工单满意度评价（#101） | ✅ | ✅ | ✅ | [ticket-csat.md](ticket-csat.md) |
 | 商机销售团队与业绩拆分（#102） | ✅ | ✅ | ⚠️ 190/191（唯一失败为既有问题，负责人确认上线） | [deal-teams.md](deal-teams.md) |
 | 自定义按钮与链接（#103） | ✅ | ✅ | ✅ | [custom-buttons.md](custom-buttons.md) |
+| 定时报表（#104） | ✅ | ✅ | ⏳ | [report-schedules.md](report-schedules.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

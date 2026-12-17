@@ -881,6 +881,9 @@ export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 
 /** 演示收藏（#95，演示数据）：林管理收藏前两个客户 / demo favorites (#95): the admin stars the first two accounts */
 export const DEMO_FAVORITE_ACCOUNTS = 2;
 
+/** 演示定时报表（#104，演示数据）：每周一 8:00（上海）把“各阶段商机金额（美元）”发给郑经理与王芳，各按自己的可见范围 / demo report schedule (#104): every Monday 08:00 Shanghai, the USD stage report goes to the manager and 王芳, each within their own scope */
+export const DEMO_REPORT_SCHEDULE = { report: '【演示】各阶段商机金额（美元）', frequency: 'WEEKLY', hour: 8, weekday: 1, timezone: 'Asia/Shanghai', recipients: ['manager', 'sales1'] } as const;
+
 /** 演示自定义按钮（#103，演示数据）：客户详情中按客户名称打开保留域名 example.com 的示例查询页 / demo custom button (#103): opens a sample lookup page on the reserved example.com domain with the account name */
 export const DEMO_CUSTOM_BUTTON = { entity: 'ACCOUNT', label: '【演示】外部资料查询', urlTemplate: 'https://example.com/company-lookup?name={{name}}&id={{id}}', roles: [], isActive: true, position: 0 } as const;
 

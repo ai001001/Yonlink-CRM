@@ -131,114 +131,119 @@ model Organization {
   ticketRatings        TicketRating[]
   dealTeamMembers      DealTeamMember[]
   customButtons        CustomButton[]
+  reportSchedules      ReportSchedule[]
+  reportSnapshots      ReportSnapshot[]
 
   @@map("organizations")
 }
 
 model User {
-  id                    String                  @id @default(uuid()) @db.Uuid
-  organizationId        String                  @map("organization_id") @db.Uuid
-  email                 String                  @db.VarChar(254)
-  name                  String                  @db.VarChar(100)
-  passwordHash          String                  @map("password_hash")
-  notifications         Notification[]          @relation("NotificationRecipient")
-  notificationsSent     Notification[]          @relation("NotificationActor")
-  createdOrders         SalesOrder[]            @relation("OrderCreator")
-  createdInvoices       Invoice[]               @relation("InvoiceCreator")
-  recordedPayments      InvoicePayment[]        @relation("PaymentRecorder")
-  ratesCreated          ExchangeRate[]          @relation("RateCreator")
-  ownedCampaigns        Campaign[]              @relation("CampaignOwner")
+  id                       String                    @id @default(uuid()) @db.Uuid
+  organizationId           String                    @map("organization_id") @db.Uuid
+  email                    String                    @db.VarChar(254)
+  name                     String                    @db.VarChar(100)
+  passwordHash             String                    @map("password_hash")
+  notifications            Notification[]            @relation("NotificationRecipient")
+  notificationsSent        Notification[]            @relation("NotificationActor")
+  createdOrders            SalesOrder[]              @relation("OrderCreator")
+  createdInvoices          Invoice[]                 @relation("InvoiceCreator")
+  recordedPayments         InvoicePayment[]          @relation("PaymentRecorder")
+  ratesCreated             ExchangeRate[]            @relation("RateCreator")
+  ownedCampaigns           Campaign[]                @relation("CampaignOwner")
   /// 角色（服务端每个请求从数据库读取）/ role (read from the DB on every request)
-  role                  UserRole                @default(SALES)
+  role                     UserRole                  @default(SALES)
   /// 自定义角色（为空时按 role 的系统权限；系统管理员不能套用）/ custom role (null = the system permissions of role; never for admins)
-  customRoleId          String?                 @map("custom_role_id") @db.Uuid
-  customRole            CustomRole?             @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  customRoleId             String?                   @map("custom_role_id") @db.Uuid
+  customRole               CustomRole?               @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
   /// 汇报上级（同组织；上级可查看、编辑下属负责的记录）/ reports to (same organization; superiors see and edit their reports' records)
-  reportsToId           String?                 @map("reports_to_id") @db.Uuid
-  reportsTo             User?                   @relation("UserReportsTo", fields: [organizationId, reportsToId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
-  directReports         User[]                  @relation("UserReportsTo")
-  sharingFrom           SharingRule[]           @relation("SharingSourceUser")
-  sharingTo             SharingRule[]           @relation("SharingTargetUser")
-  recordSharesTo        RecordShare[]           @relation("RecordShareUser")
-  recordSharesBy        RecordShare[]           @relation("RecordShareBy")
-  recordFollows         RecordFollow[]          @relation("RecordFollowUser")
-  recentViews           RecentView[]            @relation("RecentViewUser")
-  favorites             Favorite[]              @relation("FavoriteUser")
-  listColumnPrefs       ListColumnPref[]        @relation("ListColumnPrefUser")
+  reportsToId              String?                   @map("reports_to_id") @db.Uuid
+  reportsTo                User?                     @relation("UserReportsTo", fields: [organizationId, reportsToId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  directReports            User[]                    @relation("UserReportsTo")
+  sharingFrom              SharingRule[]             @relation("SharingSourceUser")
+  sharingTo                SharingRule[]             @relation("SharingTargetUser")
+  recordSharesTo           RecordShare[]             @relation("RecordShareUser")
+  recordSharesBy           RecordShare[]             @relation("RecordShareBy")
+  recordFollows            RecordFollow[]            @relation("RecordFollowUser")
+  recentViews              RecentView[]              @relation("RecentViewUser")
+  favorites                Favorite[]                @relation("FavoriteUser")
+  listColumnPrefs          ListColumnPref[]          @relation("ListColumnPrefUser")
   /// 两步验证密钥（AES-256-GCM 加密，密钥在环境变量中；未启用时为设置中的待确认密钥）/ TOTP secret (AES-256-GCM encrypted with a key from the environment; while not enabled, the pending secret)
-  mfaSecretEnc          String?                 @map("mfa_secret_enc") @db.VarChar(200)
+  mfaSecretEnc             String?                   @map("mfa_secret_enc") @db.VarChar(200)
   /// 两步验证启用时间（为空表示未启用）/ when two-step verification was enabled (null = off)
-  mfaEnabledAt          DateTime?               @map("mfa_enabled_at") @db.Timestamptz(6)
+  mfaEnabledAt             DateTime?                 @map("mfa_enabled_at") @db.Timestamptz(6)
   /// 最近使用的时间步（防止同一验证码重放）/ last used time step (prevents code replay)
-  mfaLastStep           BigInt?                 @map("mfa_last_step")
-  mfaRecoveryCodes      MfaRecoveryCode[]
-  loginChallenges       LoginChallenge[]
-  dashboards            Dashboard[]             @relation("DashboardOwner")
-  importBatches         ImportBatch[]           @relation("ImportBatchUser")
-  aiRequests            AiRequest[]             @relation("AiRequestUser")
-  emailsSent            EmailMessage[]          @relation("EmailMessageSender")
-  emailTemplates        EmailTemplate[]         @relation("EmailTemplateCreator")
-  layoutRules           LayoutRule[]            @relation("LayoutRuleCreator")
-  recordLockRules       RecordLockRule[]        @relation("RecordLockRuleCreator")
-  approvalProcesses     ApprovalProcess[]       @relation("ApprovalProcessCreator")
-  recordApprovalsSent   RecordApproval[]        @relation("RecordApprovalSubmitter")
-  recordApprovalsDone   RecordApproval[]        @relation("RecordApprovalDecider")
-  fieldDependencies     FieldDependency[]       @relation("FieldDependencyCreator")
-  isActive              Boolean                 @default(true) @map("is_active")
+  mfaLastStep              BigInt?                   @map("mfa_last_step")
+  mfaRecoveryCodes         MfaRecoveryCode[]
+  loginChallenges          LoginChallenge[]
+  dashboards               Dashboard[]               @relation("DashboardOwner")
+  importBatches            ImportBatch[]             @relation("ImportBatchUser")
+  aiRequests               AiRequest[]               @relation("AiRequestUser")
+  emailsSent               EmailMessage[]            @relation("EmailMessageSender")
+  emailTemplates           EmailTemplate[]           @relation("EmailTemplateCreator")
+  layoutRules              LayoutRule[]              @relation("LayoutRuleCreator")
+  recordLockRules          RecordLockRule[]          @relation("RecordLockRuleCreator")
+  approvalProcesses        ApprovalProcess[]         @relation("ApprovalProcessCreator")
+  recordApprovalsSent      RecordApproval[]          @relation("RecordApprovalSubmitter")
+  recordApprovalsDone      RecordApproval[]          @relation("RecordApprovalDecider")
+  fieldDependencies        FieldDependency[]         @relation("FieldDependencyCreator")
+  isActive                 Boolean                   @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
-  isDemo                Boolean                 @default(false) @map("is_demo")
-  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  sessions              Session[]
-  ownedLeads            Lead[]                  @relation("LeadOwner")
-  ownedAccounts         Account[]               @relation("AccountOwner")
-  ownedDeals            Deal[]                  @relation("DealOwner")
-  ownedActivities       Activity[]              @relation("ActivityOwner")
-  auditLogs             AuditLog[]              @relation("AuditActor")
-  notes                 Note[]                  @relation("NoteAuthor")
-  createdQuotes         Quote[]                 @relation("QuoteCreator")
-  deletedItems          RecycleBinItem[]        @relation("RecycleDeleter")
-  savedViews            SavedView[]
-  viewDefaults          UserViewDefault[]
-  dashboardLayout       UserDashboardLayout?
-  tickets               Ticket[]                @relation("TicketOwner")
-  slaEscalations        TicketSlaPolicy[]       @relation("SlaEscalateTo")
-  kbArticles            KbArticle[]             @relation("KbArticleAuthor")
-  ticketArticleLinks    TicketArticle[]         @relation("TicketArticleLinker")
-  purchaseOrders        PurchaseOrder[]         @relation("PurchaseOrderCreator")
-  webFormsOwned         WebForm[]               @relation("WebFormOwner")
-  webFormsCreated       WebForm[]               @relation("WebFormCreator")
-  ticketComments        TicketComment[]         @relation("TicketCommentAuthor")
-  uploads               Attachment[]            @relation("AttachmentUploader")
-  salesTargets          SalesTarget[]           @relation("TargetOwner")
-  targetsUpdated        SalesTarget[]           @relation("TargetUpdater")
-  assignmentRules       AssignmentRuleUser[]
-  dealStageChanges      DealStageHistory[]      @relation("StageChanger")
-  workflowRules         WorkflowRule[]          @relation("WorkflowCreator")
-  quoteApprovals        QuoteApproval[]         @relation("ApprovalActor")
-  approvalSettings      QuoteApprovalSettings[] @relation("ApprovalSettingsUpdater")
-  stockMovements        StockMovement[]         @relation("StockActor")
-  apiKeys               ApiKey[]                @relation("ApiKeyUser")
-  apiKeysCreated        ApiKey[]                @relation("ApiKeyCreator")
-  webhooksCreated       Webhook[]               @relation("WebhookCreator")
-  validationRules       ValidationRule[]        @relation("ValidationCreator")
-  territoriesManaged    Territory[]             @relation("TerritoryManager")
-  customModulesCreated  CustomModule[]          @relation("CustomModuleCreator")
-  customRecordsOwned    CustomRecord[]          @relation("CustomRecordOwner")
-  customRecordsCreated  CustomRecord[]          @relation("CustomRecordCreator")
-  customReports         CustomReport[]          @relation("CustomReportOwner")
-  macrosCreated         Macro[]                 @relation("MacroCreator")
-  blueprintsCreated     Blueprint[]             @relation("BlueprintCreator")
-  cadencesCreated       Cadence[]               @relation("CadenceCreator")
-  portalInvites         PortalUser[]            @relation("PortalInviter")
-  cadenceEnrollments    CadenceEnrollment[]     @relation("CadenceEnroller")
-  territoryMembers      TerritoryMember[]
-  createdPrintTemplates PrintTemplate[]         @relation("PrintTemplateCreator")
-  recordedTicketRatings TicketRating[]          @relation("TicketRatingRecorder")
-  ownedTicketRatings    TicketRating[]          @relation("TicketRatingOwner")
-  dealTeams             DealTeamMember[]        @relation("DealTeamMember")
-  createdCustomButtons  CustomButton[]          @relation("CustomButtonCreator")
+  isDemo                   Boolean                   @default(false) @map("is_demo")
+  createdAt                DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization             Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sessions                 Session[]
+  ownedLeads               Lead[]                    @relation("LeadOwner")
+  ownedAccounts            Account[]                 @relation("AccountOwner")
+  ownedDeals               Deal[]                    @relation("DealOwner")
+  ownedActivities          Activity[]                @relation("ActivityOwner")
+  auditLogs                AuditLog[]                @relation("AuditActor")
+  notes                    Note[]                    @relation("NoteAuthor")
+  createdQuotes            Quote[]                   @relation("QuoteCreator")
+  deletedItems             RecycleBinItem[]          @relation("RecycleDeleter")
+  savedViews               SavedView[]
+  viewDefaults             UserViewDefault[]
+  dashboardLayout          UserDashboardLayout?
+  tickets                  Ticket[]                  @relation("TicketOwner")
+  slaEscalations           TicketSlaPolicy[]         @relation("SlaEscalateTo")
+  kbArticles               KbArticle[]               @relation("KbArticleAuthor")
+  ticketArticleLinks       TicketArticle[]           @relation("TicketArticleLinker")
+  purchaseOrders           PurchaseOrder[]           @relation("PurchaseOrderCreator")
+  webFormsOwned            WebForm[]                 @relation("WebFormOwner")
+  webFormsCreated          WebForm[]                 @relation("WebFormCreator")
+  ticketComments           TicketComment[]           @relation("TicketCommentAuthor")
+  uploads                  Attachment[]              @relation("AttachmentUploader")
+  salesTargets             SalesTarget[]             @relation("TargetOwner")
+  targetsUpdated           SalesTarget[]             @relation("TargetUpdater")
+  assignmentRules          AssignmentRuleUser[]
+  dealStageChanges         DealStageHistory[]        @relation("StageChanger")
+  workflowRules            WorkflowRule[]            @relation("WorkflowCreator")
+  quoteApprovals           QuoteApproval[]           @relation("ApprovalActor")
+  approvalSettings         QuoteApprovalSettings[]   @relation("ApprovalSettingsUpdater")
+  stockMovements           StockMovement[]           @relation("StockActor")
+  apiKeys                  ApiKey[]                  @relation("ApiKeyUser")
+  apiKeysCreated           ApiKey[]                  @relation("ApiKeyCreator")
+  webhooksCreated          Webhook[]                 @relation("WebhookCreator")
+  validationRules          ValidationRule[]          @relation("ValidationCreator")
+  territoriesManaged       Territory[]               @relation("TerritoryManager")
+  customModulesCreated     CustomModule[]            @relation("CustomModuleCreator")
+  customRecordsOwned       CustomRecord[]            @relation("CustomRecordOwner")
+  customRecordsCreated     CustomRecord[]            @relation("CustomRecordCreator")
+  customReports            CustomReport[]            @relation("CustomReportOwner")
+  macrosCreated            Macro[]                   @relation("MacroCreator")
+  blueprintsCreated        Blueprint[]               @relation("BlueprintCreator")
+  cadencesCreated          Cadence[]                 @relation("CadenceCreator")
+  portalInvites            PortalUser[]              @relation("PortalInviter")
+  cadenceEnrollments       CadenceEnrollment[]       @relation("CadenceEnroller")
+  territoryMembers         TerritoryMember[]
+  createdPrintTemplates    PrintTemplate[]           @relation("PrintTemplateCreator")
+  recordedTicketRatings    TicketRating[]            @relation("TicketRatingRecorder")
+  ownedTicketRatings       TicketRating[]            @relation("TicketRatingOwner")
+  dealTeams                DealTeamMember[]          @relation("DealTeamMember")
+  createdCustomButtons     CustomButton[]            @relation("CustomButtonCreator")
+  createdReportSchedules   ReportSchedule[]          @relation("ReportScheduleCreator")
+  reportScheduleRecipients ReportScheduleRecipient[] @relation("ReportScheduleRecipient")
+  reportSnapshots          ReportSnapshot[]          @relation("ReportSnapshotRecipient")
 
   // 支持 (organization_id, id) 复合外键，防止跨组织引用负责人
   // composite key so owner FKs cannot point at another organization's user
@@ -1007,6 +1012,8 @@ enum NotificationType {
   RECORD_APPROVAL_DECIDED
   /// 我负责的工单收到低分满意度评价（#101）/ a ticket I own got a low satisfaction rating (#101)
   TICKET_RATING
+  /// 定时报表已生成（#104）/ a scheduled report is ready (#104)
+  REPORT_READY
 
   @@map("notification_type")
 }
@@ -1016,35 +1023,38 @@ enum NotificationType {
 /// In-app notification owned by its recipient; linked to exactly one lead, account, deal or activity and removed
 /// with it. title snapshots the record name; dedup_key keeps a reminder from being generated twice per recipient.
 model Notification {
-  id             String           @id @default(uuid()) @db.Uuid
-  organizationId String           @map("organization_id") @db.Uuid
-  userId         String           @map("user_id") @db.Uuid
-  type           NotificationType
-  actorId        String?          @map("actor_id") @db.Uuid
-  leadId         String?          @map("lead_id") @db.Uuid
-  accountId      String?          @map("account_id") @db.Uuid
-  dealId         String?          @map("deal_id") @db.Uuid
-  activityId     String?          @map("activity_id") @db.Uuid
-  ticketId       String?          @map("ticket_id") @db.Uuid
+  id               String           @id @default(uuid()) @db.Uuid
+  organizationId   String           @map("organization_id") @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  type             NotificationType
+  actorId          String?          @map("actor_id") @db.Uuid
+  leadId           String?          @map("lead_id") @db.Uuid
+  accountId        String?          @map("account_id") @db.Uuid
+  dealId           String?          @map("deal_id") @db.Uuid
+  activityId       String?          @map("activity_id") @db.Uuid
+  ticketId         String?          @map("ticket_id") @db.Uuid
   /// 低库存提醒的产品 / product of a low-stock alert
-  productId      String?          @map("product_id") @db.Uuid
+  productId        String?          @map("product_id") @db.Uuid
   /// 自定义模块记录（工作流通知）/ custom module record (workflow notifications)
-  customRecordId String?          @map("custom_record_id") @db.Uuid
-  title          String           @db.VarChar(200)
-  dueAt          DateTime?        @map("due_at") @db.Timestamptz(6)
-  dedupKey       String?          @map("dedup_key") @db.VarChar(100)
-  readAt         DateTime?        @map("read_at") @db.Timestamptz(6)
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user           User             @relation("NotificationRecipient", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade)
-  actor          User?            @relation("NotificationActor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
-  lead           Lead?            @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
-  account        Account?         @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: Cascade)
-  deal           Deal?            @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Cascade)
-  activity       Activity?        @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade)
-  ticket         Ticket?          @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Cascade)
-  product        Product?         @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Cascade)
-  customRecord   CustomRecord?    @relation(fields: [organizationId, customRecordId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  customRecordId   String?          @map("custom_record_id") @db.Uuid
+  title            String           @db.VarChar(200)
+  dueAt            DateTime?        @map("due_at") @db.Timestamptz(6)
+  dedupKey         String?          @map("dedup_key") @db.VarChar(100)
+  readAt           DateTime?        @map("read_at") @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user             User             @relation("NotificationRecipient", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade)
+  actor            User?            @relation("NotificationActor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  lead             Lead?            @relation(fields: [organizationId, leadId], references: [organizationId, id], onDelete: Cascade)
+  account          Account?         @relation(fields: [organizationId, accountId], references: [organizationId, id], onDelete: Cascade)
+  deal             Deal?            @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Cascade)
+  activity         Activity?        @relation(fields: [organizationId, activityId], references: [organizationId, id], onDelete: Cascade)
+  ticket           Ticket?          @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Cascade)
+  product          Product?         @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Cascade)
+  customRecord     CustomRecord?    @relation(fields: [organizationId, customRecordId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  /// 定时报表结果（#104）/ scheduled report result (#104)
+  reportSnapshotId String?          @map("report_snapshot_id") @db.Uuid
+  reportSnapshot   ReportSnapshot?  @relation(fields: [organizationId, reportSnapshotId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([userId, dedupKey])
   @@index([organizationId, userId, createdAt(sort: Desc)])
@@ -2749,33 +2759,36 @@ enum ReportEntity {
 
 /// 自定义报表（定义保存，运行时按查看者的可见范围取数）/ a custom report (definition stored; data follows the viewer's visibility at run time)
 model CustomReport {
-  id             String        @id @default(uuid()) @db.Uuid
-  organizationId String        @map("organization_id") @db.Uuid
-  ownerId        String        @map("owner_id") @db.Uuid
-  name           String        @db.VarChar(100)
-  description    String?       @db.VarChar(500)
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  ownerId        String           @map("owner_id") @db.Uuid
+  name           String           @db.VarChar(100)
+  description    String?          @db.VarChar(500)
   entity         ReportEntity
   /// 自定义模块（对象为 CUSTOM 时必填；模块删除时报表一并删除）/ custom module (required for CUSTOM; reports go with a deleted module)
-  moduleId       String?       @map("module_id") @db.Uuid
-  module         CustomModule? @relation(fields: [organizationId, moduleId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  moduleId       String?          @map("module_id") @db.Uuid
+  module         CustomModule?    @relation(fields: [organizationId, moduleId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
   /// 明细列（字段键数组）/ detail columns (field keys)
-  columns        Json          @default("[]")
+  columns        Json             @default("[]")
   /// 筛选条件（全部满足）/ filters (all must hold)
-  filters        Json          @default("[]")
+  filters        Json             @default("[]")
   /// 分组（字段键与日期粒度），为空时为明细报表 / grouping (field key and date unit); null for a detail report
-  groupBy        Json?         @map("group_by")
+  groupBy        Json?            @map("group_by")
   /// 汇总指标 / summary measures
-  measures       Json          @default("[]")
+  measures       Json             @default("[]")
   /// 图表：NONE、BAR、COLUMN / chart type
-  chart          String        @default("NONE") @db.VarChar(10)
+  chart          String           @default("NONE") @db.VarChar(10)
   /// 明细排序 / detail sort
   sort           Json?
-  shared         Boolean       @default(false)
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  owner          User          @relation("CustomReportOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  shared         Boolean          @default(false)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner          User             @relation("CustomReportOwner", fields: [organizationId, ownerId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  schedules      ReportSchedule[]
+  snapshots      ReportSnapshot[]
 
+  @@unique([organizationId, id])
   @@index([organizationId, ownerId])
   @@index([organizationId, shared])
   @@map("custom_reports")
@@ -3507,4 +3520,83 @@ model CustomButton {
 
   @@index([organizationId, entity])
   @@map("custom_buttons")
+}
+
+/// 定时报表频率（#104）/ scheduled report frequency (#104)
+enum ReportFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+/// 定时报表（#104，参考 Zoho CRM Schedule Reports）：按日、周或月在指定时区的整点运行已保存的自定义报表，为每位收件人
+/// 按其本人的可见范围生成结果快照并发送站内通知（不发邮件）。由定时任务（workflow-sweep）执行。
+/// A report schedule (#104, cf. Zoho CRM Schedule Reports): runs a saved custom report daily, weekly or monthly at a
+/// whole hour in a time zone, producing a result snapshot per recipient within that recipient's own visibility and an
+/// in-app notification (no email). Run by the timer job (workflow-sweep).
+model ReportSchedule {
+  id             String                    @id @default(uuid()) @db.Uuid
+  organizationId String                    @map("organization_id") @db.Uuid
+  reportId       String                    @map("report_id") @db.Uuid
+  createdById    String?                   @map("created_by_id") @db.Uuid
+  frequency      ReportFrequency
+  /// 运行的整点（0–23，按 timezone）/ the hour to run (0–23, in timezone)
+  hour           Int                       @db.SmallInt
+  /// 每周几（1=周一 … 7=周日，WEEKLY 时必填）/ weekday (1 = Monday … 7 = Sunday; WEEKLY only)
+  weekday        Int?                      @db.SmallInt
+  /// 每月几号（1–28，MONTHLY 时必填）/ day of month (1–28; MONTHLY only)
+  monthDay       Int?                      @map("month_day") @db.SmallInt
+  timezone       String                    @default("Asia/Shanghai") @db.VarChar(60)
+  isActive       Boolean                   @default(true) @map("is_active")
+  nextRunAt      DateTime                  @map("next_run_at") @db.Timestamptz(6)
+  lastRunAt      DateTime?                 @map("last_run_at") @db.Timestamptz(6)
+  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  report         CustomReport              @relation(fields: [organizationId, reportId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  createdBy      User?                     @relation("ReportScheduleCreator", fields: [organizationId, createdById], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  recipients     ReportScheduleRecipient[]
+  snapshots      ReportSnapshot[]
+
+  @@unique([organizationId, id])
+  @@index([isActive, nextRunAt])
+  @@index([organizationId, reportId])
+  @@map("report_schedules")
+}
+
+/// 定时报表的收件人（#104）/ a scheduled report recipient (#104)
+model ReportScheduleRecipient {
+  organizationId String         @map("organization_id") @db.Uuid
+  scheduleId     String         @map("schedule_id") @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  schedule       ReportSchedule @relation(fields: [organizationId, scheduleId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  user           User           @relation("ReportScheduleRecipient", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([scheduleId, userId])
+  @@index([organizationId, userId])
+  @@map("report_schedule_recipients")
+}
+
+/// 定时报表结果快照（#104）：某次运行为某位收件人生成的结果（按其可见范围），只有该收件人可以查看；每人每个定时任务保留最近 10 份。
+/// A scheduled report result snapshot (#104): one run's result for one recipient (within their visibility), viewable by
+/// that recipient only; the latest 10 per recipient and schedule are kept.
+model ReportSnapshot {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  scheduleId     String?         @map("schedule_id") @db.Uuid
+  reportId       String          @map("report_id") @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  reportName     String          @map("report_name") @db.VarChar(100)
+  result         Json
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  schedule       ReportSchedule? @relation(fields: [organizationId, scheduleId], references: [organizationId, id], onDelete: NoAction, onUpdate: NoAction)
+  report         CustomReport    @relation(fields: [organizationId, reportId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  user           User            @relation("ReportSnapshotRecipient", fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  notifications  Notification[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, userId, createdAt(sort: Desc)])
+  @@index([scheduleId, userId, createdAt(sort: Desc)])
+  @@map("report_snapshots")
 }
