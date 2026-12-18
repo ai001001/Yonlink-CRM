@@ -8,6 +8,9 @@ import { closeDrawer, nav, searchList, selectOption, signIn } from './helpers';
 const SAVE = /保\s*存/;
 
 test('客户完整业务流程 / full accounts flow', async ({ page }) => {
+  // 流程步骤多，2 核机器负载高时单独运行也会超过默认 30 秒（负责人 2026-12-18 同意放宽）
+  // many steps: on the 2-core machine under load it exceeds the default 30 s even alone (owner approved 2026-12-18)
+  test.setTimeout(60_000);
   await signIn(page);
   await nav(page, '客户');
   await expect(page.getByText('客户管理')).toBeVisible();
