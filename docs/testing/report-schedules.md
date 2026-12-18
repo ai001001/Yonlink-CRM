@@ -74,7 +74,8 @@
 - **演示数据**：1 个任务，对应带【演示】的共享报表；收件人为郑经理和王芳，下次运行时间在未来；重建后仍是 1 个。
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh report-schedules`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
+结果：**第 2 次通过**（第 1 次失败见下方“失败与修复”）：lint、typecheck 通过；238 个测试文件 1567/1567；两种构建成功；端到端 193/193（含本功能新增的 1 个用例）。原始输出：[results/report-schedules-r3-regression.txt](results/report-schedules-r3-regression.txt)
 
 端到端新增 `e2e/report-schedules.spec.ts`：
 - 郑经理打开演示共享报表的“定时发送”，看到“每周一 08:00”。
