@@ -61,13 +61,18 @@
 - **演示数据**：组合包名称带【演示】；组成和顺序正确；可组装数量与按库存计算的结果一致；重建后仍是 3 个组件。
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh product-bundles`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
+结果：**第 2 次通过**：lint、typecheck 通过；240 个测试文件 1573/1573；两种构建成功；端到端 194/194（含本功能新增的 1 个用例）。原始输出：[results/product-bundles-r3-regression.txt](results/product-bundles-r3-regression.txt)
 
 端到端新增 `e2e/product-bundles.spec.ts`：
 - 管理员搜索新建的套装，打开“组合包”，显示“这个产品还不是组合包”。
 - 添加垫片 ×2、油管 ×1 并保存后，可组装数量为 4，参考价为 35.00；关闭后列表行显示“组合包”标记。
 
 ### 失败与修复
+- **第三轮第 1 次失败**（原始输出：[results/product-bundles-r3-regression-run1.txt](results/product-bundles-r3-regression-run1.txt)）：lint、typecheck、单元/集成 1573/1573、两种构建都通过；端到端 189/194。失败原因均与本功能无关：
+  - 最先运行的 4 个用例（`account-contact-scoring` 2 个、`accounts`、`activities`）在开始阶段打开页面超时（`browserContext.newPage` 30 秒），当时机器负载约 4–5，浏览器启动卡住。
+  - `notifications` 用例点击通知后，详情抽屉超过 5 秒才出现。
+  - 单独重跑这些文件，6 个用例全部通过。按“负载偶发失败最多再完整跑一次”的规则重跑，第 2 次全部通过。
 - **测试写法**：
   - 第二轮的仓库用例起初在入库前就建了广州仓，广州仓因此成为默认仓库，两次入库都进了广州仓。改为先入默认仓库、再建广州仓。
   - 端到端起初用“搜索”模糊匹配输入框，匹配到了顶部的全局搜索，改为产品列表搜索框的完整提示文字。
