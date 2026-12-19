@@ -141,7 +141,7 @@ export interface Product {
   stockQuantity: string;
   /** 再订货水平 / reorder level */
   reorderLevel: string | null;
-  _count?: { lineItems: number };
+  _count?: { lineItems: number; bundleItems?: number };
 }
 
 /** 商机产品明细 / Deal line item */

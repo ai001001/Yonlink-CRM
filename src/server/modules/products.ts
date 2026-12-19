@@ -71,7 +71,7 @@ export async function listProducts(ctx: AuthContext, query: z.infer<typeof produ
   const [items, total] = await prisma.$transaction([
     prisma.product.findMany({
       where,
-      include: { _count: { select: { lineItems: true } } },
+      include: { _count: { select: { lineItems: true, bundleItems: true } } },
       orderBy: [{ isActive: 'desc' }, { sku: 'asc' }],
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
@@ -86,7 +86,7 @@ export async function listProducts(ctx: AuthContext, query: z.infer<typeof produ
  * Product detail; 404 across organizations.
  */
 export async function getProduct(ctx: AuthContext, id: string) {
-  const product = await prisma.product.findFirst({ where: { id, organizationId: ctx.organizationId }, include: { _count: { select: { lineItems: true, stockMovements: true } } } });
+  const product = await prisma.product.findFirst({ where: { id, organizationId: ctx.organizationId }, include: { _count: { select: { lineItems: true, stockMovements: true, bundleItems: true, componentOf: true } } } });
   if (!product) throw notFound();
   return product;
 }
@@ -129,6 +129,8 @@ export async function deleteProduct(ctx: AuthContext, id: string): Promise<void>
   if (product._count.lineItems > 0) throw new ApiError(409, 'CONFLICT', 'Product is used by deals', { product: ['in_use'] });
   // 有库存流水的产品保留历史，只能停用 / products with stock history are kept; deactivate instead
   if (product._count.stockMovements > 0) throw new ApiError(409, 'CONFLICT', 'Product has stock history', { product: ['has_stock'] });
+  // 被组合包用作组件的产品不能删除（#105）/ products used as bundle components cannot be deleted (#105)
+  if (product._count.componentOf > 0) throw new ApiError(409, 'CONFLICT', 'Product is a bundle component', { product: ['bundle_component'] });
   // 并发新增明细时，数据库 RESTRICT 外键仍会拒绝（P2003 → 409）/ the RESTRICT FK still blocks concurrent use
   await prisma.$transaction(async (tx) => {
     await tx.product.delete({ where: { id } });

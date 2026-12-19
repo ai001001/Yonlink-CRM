@@ -11,6 +11,7 @@
  * cancelled orders are final. Orders are never deleted; quotes and deals with orders cannot be deleted. Visibility
  * and edit rights follow the deal; create, update and status changes are audited.
  */
+import { expandBundles } from './product-bundles';
 import { z } from 'zod';
 import type { Prisma } from '@/generated/prisma/client';
 import { QuoteStatus, SalesOrderStatus } from '@/generated/prisma/enums';
@@ -250,7 +251,9 @@ export async function changeOrderStatus(ctx: AuthContext, id: string, input: z.i
     // 发货减少库存；已发货订单取消时退回 / shipping takes stock out; cancelling a shipped order returns it
     let stock: { sku: string; quantity: string; balance: string; warehouse: string }[] = [];
     if (input.status === SalesOrderStatus.SHIPPED) {
-      stock = await recordMovements(tx, ctx, 'SALES_SHIPMENT', current.lines.map((l) => ({ sku: l.productSku, quantity: l.quantity })), { salesOrderId: id }, input.warehouseId);
+      // 组合包按组件扣减（#105）/ bundles take stock from their components (#105)
+      const lines = await expandBundles(tx, ctx.organizationId, current.lines.map((l) => ({ sku: l.productSku, quantity: l.quantity })));
+      stock = await recordMovements(tx, ctx, 'SALES_SHIPMENT', lines, { salesOrderId: id }, input.warehouseId);
     }
     if (input.status === SalesOrderStatus.CANCELLED && current.status === SalesOrderStatus.SHIPPED) stock = await returnShipment(tx, ctx, id);
     const fields: Record<string, unknown> = { status: [current.status, input.status] };

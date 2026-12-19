@@ -881,6 +881,16 @@ export const DEMO_LOCK_RULE = { name: '【演示】赢单商机锁定', entity: 
 /** 演示收藏（#95，演示数据）：林管理收藏前两个客户 / demo favorites (#95): the admin stars the first two accounts */
 export const DEMO_FAVORITE_ACCOUNTS = 2;
 
+/** 演示组合包（#105，演示数据）：虚构的增压器维修套装（美元），由垫片套件、进回油管与压气机轮组成；另作一个产品，不参与演示商机明细 / demo bundle (#105): a fictional turbo service kit (USD) of gasket kits, oil lines and a compressor wheel; an extra product not used by demo deal lines */
+export const DEMO_BUNDLE = {
+  product: { sku: 'DT-KIT-SVC', name: '【演示】增压器维修套装', category: '配件', unit: '套', unitPrice: '99.00', currency: 'USD' },
+  items: [
+    { sku: 'DT-GK-01', quantity: '2' },
+    { sku: 'DT-OP-01', quantity: '2' },
+    { sku: 'DT-CW-01', quantity: '1' },
+  ],
+} as const;
+
 /** 演示定时报表（#104，演示数据）：每周一 8:00（上海）把“各阶段商机金额（美元）”发给郑经理与王芳，各按自己的可见范围 / demo report schedule (#104): every Monday 08:00 Shanghai, the USD stage report goes to the manager and 王芳, each within their own scope */
 export const DEMO_REPORT_SCHEDULE = { report: '【演示】各阶段商机金额（美元）', frequency: 'WEEKLY', hour: 8, weekday: 1, timezone: 'Asia/Shanghai', recipients: ['manager', 'sales1'] } as const;
 

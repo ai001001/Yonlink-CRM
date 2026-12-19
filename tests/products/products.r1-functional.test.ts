@@ -124,7 +124,8 @@ describe('products R1 deal line items', () => {
     await seedDemo();
     const org = await prisma.organization.findFirstOrThrow({ where: { name: DEMO_ORG_NAME } });
     const data = buildDemoData();
-    expect(await prisma.product.count({ where: { organizationId: org.id } })).toBe(data.products.length);
+    // 另有 1 个演示组合包（#105，不在目录中）/ plus one demo bundle (#105, outside the catalog)
+    expect(await prisma.product.count({ where: { organizationId: org.id } })).toBe(data.products.length + 1);
     const dealsWithItems = await prisma.deal.findMany({ where: { organizationId: org.id, lineItems: { some: {} } }, include: { lineItems: true } });
     expect(dealsWithItems).toHaveLength(new Set(data.items.map((i) => i.deal)).size);
     for (const d of dealsWithItems) {

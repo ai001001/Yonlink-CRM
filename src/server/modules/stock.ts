@@ -1,13 +1,13 @@
 /**
  * 产品库存（对标 Zoho Inventory 的库存数量与再订货水平）。
  * - 库存只通过流水改变：手工调整（增减或盘点为指定数量，需 product.manage，须填写原因）、采购收货（增加）、
- *   销售订单发货（减少）、已发货订单取消（按原发货数量退回）。流水写入时由数据库触发器原子更新产品库存并记录余额。
+ *   销售订单发货（减少；组合包按组件扣减，#105）、已发货订单取消（按原发货数量退回）。流水写入时由数据库触发器原子更新产品库存并记录余额。
  * - 单据明细按 SKU 对应产品（含已停用产品）；找不到产品的明细不影响库存。允许库存为负（发货不被库存阻挡），界面以红色提示。
  * - 低库存：设置了再订货水平且库存不高于它；列表可筛选低库存与缺货（≤ 0），并汇总数量。
  * - 所有用户可查看库存与流水；采购单号只对有 purchase.read 的用户显示。
  * Product stock (cf. Zoho Inventory quantity in stock and reorder level). Stock changes only through movements: manual
  * adjustments (add/subtract or count to a quantity; product.manage; a reason is required), purchase receipts (in),
- * sales-order shipments (out) and cancellations of shipped orders (the shipped quantities return). A database trigger
+ *  sales-order shipments (out; bundles from their components, #105) and cancellations of shipped orders (the shipped quantities return). A database trigger
  * applies each movement atomically and records the balance. Lines map to products by SKU (inactive included); lines
  * without a product do not touch stock. Negative stock is allowed (shipping is never blocked) and highlighted. Low stock
  * means a reorder level is set and stock is at or below it; lists filter low and out-of-stock (≤ 0) with counts.

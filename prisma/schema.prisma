@@ -133,6 +133,7 @@ model Organization {
   customButtons        CustomButton[]
   reportSchedules      ReportSchedule[]
   reportSnapshots      ReportSnapshot[]
+  productBundleItems   ProductBundleItem[]
 
   @@map("organizations")
 }
@@ -668,9 +669,11 @@ model Product {
   stockMovements   StockMovement[]
 
   /// 本次低库存已提醒的时间（库存回到再订货水平以上时清空）/ when the current low-stock spell was alerted (cleared once stock recovers)
-  lowStockAlertedAt DateTime?      @map("low_stock_alerted_at") @db.Timestamptz(6)
+  lowStockAlertedAt DateTime?           @map("low_stock_alerted_at") @db.Timestamptz(6)
   notifications     Notification[]
   warehouseStocks   ProductStock[]
+  bundleItems       ProductBundleItem[] @relation("BundleItems")
+  componentOf       ProductBundleItem[] @relation("BundleComponentOf")
 
   @@unique([organizationId, id])
   @@unique([organizationId, sku])
@@ -3599,4 +3602,27 @@ model ReportSnapshot {
   @@index([organizationId, userId, createdAt(sort: Desc)])
   @@index([scheduleId, userId, createdAt(sort: Desc)])
   @@map("report_snapshots")
+}
+
+/// 产品组合包的组成（#105，参考 Zoho CRM / Inventory 的组合产品）：一个产品有组件即为组合包；组合包与组件同组织；
+/// 不允许嵌套（组合包不能作组件，组件不能是组合包）与包含自身（数据库触发器）；组合包删除时组成一并删除，被用作组件
+/// 的产品不能删除。销售订单发货时组合包按组件扣减库存。
+/// A product bundle component (#105, cf. Zoho CRM / Inventory composite items): a product with components is a bundle;
+/// same organization; no nesting (a bundle cannot be a component and a component cannot be a bundle) and no self
+/// reference (database trigger); components go with a deleted bundle, products used as components cannot be deleted.
+/// Shipping a bundle on a sales order takes stock from its components.
+model ProductBundleItem {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  bundleId       String       @map("bundle_id") @db.Uuid
+  componentId    String       @map("component_id") @db.Uuid
+  quantity       Decimal      @db.Decimal(18, 2)
+  position       Int          @default(0)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bundle         Product      @relation("BundleItems", fields: [organizationId, bundleId], references: [organizationId, id], onDelete: Cascade, onUpdate: NoAction)
+  component      Product      @relation("BundleComponentOf", fields: [organizationId, componentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, bundleId, componentId])
+  @@index([organizationId, componentId])
+  @@map("product_bundle_items")
 }
