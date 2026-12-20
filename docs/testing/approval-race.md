@@ -32,3 +32,8 @@
 ## 第三轮：回归测试
 命令：`bash scripts/regression.sh approval-race`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
 结果：**第 1 次通过**：lint、typecheck 通过；241 个测试文件 1576/1576；两种构建成功；端到端 195/195。原始输出：[results/approval-race-r3-regression.txt](results/approval-race-r3-regression.txt)
+
+## 线上检查（2026-12-20）
+部署 `e99c612`：Pages 流水线成功。这是部署脚本第一次用 `migrate.env` 中的表属主连接执行迁移，迁移状态为最新。
+
+只读检查：用演示经理郑经理登录，待审批列表中有 1 张报价单（QT-2026-0019，第一级，可审批），线索接口正常；之后退出（204，再请求 401）。本修复针对并发审批，线上不做实际审批操作，修复效果以三轮测试为准。
