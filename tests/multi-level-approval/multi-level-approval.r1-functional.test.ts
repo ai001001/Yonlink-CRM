@@ -91,8 +91,10 @@ describe('multi-level approval R1 flow', () => {
     const added = await prisma.notification.findMany({ where: { type: 'APPROVAL_REQUEST' }, orderBy: { createdAt: 'desc' }, take: (await prisma.notification.count({ where: { type: 'APPROVAL_REQUEST' } })) - before });
     expect(added.map((n) => n.userId).sort()).toEqual([a.user.id, admin2.user.id].sort());
     expect((await prisma.quote.findUniqueOrThrow({ where: { id: q.id } })).approvalStep).toBe(1);
-    // 第二级：经理不能批；第一级的批准人不能再批；仍不能发送 / managers cannot; the level-1 approver cannot; not sendable
-    expect((await doDecide(q.id, mgr2.token)).json.error.details).toEqual({ approvalStatus: ['not_your_level'] });
+    // 第二级：经理不能批——经理级刚被他人批准，返回 409“已变化”而非 403；仍不能发送
+    // level 2: managers cannot — their level was just approved by someone else, so 409 "changed" rather than 403; not sendable
+    const late = await doDecide(q.id, mgr2.token);
+    expect([late.status, late.json.error.details]).toEqual([409, { approvalStatus: ['changed'] }]);
     expect((await call(quoteStatus.POST, { token: rep.token, params: { id: q.id }, body: { status: 'SENT' } })).json.error.details).toEqual({ approvalStatus: ['pending'] });
     expect((await doDecide(q.id, admin2.token)).json).toMatchObject({ approvalStatus: 'APPROVED', step: null });
     expect(await prisma.notification.count({ where: { type: 'APPROVAL_DECIDED', userId: rep.user.id } })).toBe(1);
@@ -120,7 +122,8 @@ describe('multi-level approval R1 flow', () => {
     // 改级别：已提交的仍按快照 / changing levels keeps the snapshot
     await settings([{ name: '只要经理', approverRole: 'MANAGER', minDiscountPercent: null, minTotal: null }]);
     expect((await prisma.quote.findUniqueOrThrow({ where: { id: q.id } })).approvalSteps).toEqual([{ name: '经理审批', role: 'MANAGER' }, { name: '管理员复核', role: 'ADMIN' }]);
-    expect((await doDecide(q.id, mgr.token)).status).toBe(403);
+    // 快照中第二级仍是管理员：经理级已过，经理再批得到 409“已变化”/ the snapshot still has admins at level 2: the manager level has passed, so 409
+    expect((await doDecide(q.id, mgr.token)).json.error.details).toEqual({ approvalStatus: ['changed'] });
     expect((await doDecide(q.id, admin2.token, 'REJECT', '金额过大')).json).toMatchObject({ approvalStatus: 'REJECTED', step: null });
     // 重新提交：按新级别从第一级开始，之前的批准不算 / resubmission uses the new levels from level 1
     const again = await doSubmit(q.id);

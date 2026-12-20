@@ -302,7 +302,12 @@ export async function decideApproval(ctx: AuthContext, id: string, input: z.infe
   const steps = stepsOf(quote.approvalSteps);
   const step = quote.approvalStep ?? 0;
   // 当前级别的审批角色；同一人不能批准同一次提交的两个级别 / the level's role; one person cannot approve two levels
-  if (!rolesFor(steps[step]).includes(ctx.role)) throw new ApiError(403, 'FORBIDDEN', 'Not an approver for this level', { approvalStatus: ['not_your_level'] });
+  if (!rolesFor(steps[step]).includes(ctx.role)) {
+    // 自己角色的级别刚被他人批准、已进入下一级（并发审批中较晚的一方）：返回 409 而不是 403
+    // the user's level was just approved by someone else and moved on (the later of concurrent decisions): 409, not 403
+    if (steps.slice(0, step).some((s) => rolesFor(s).includes(ctx.role))) throw changed();
+    throw new ApiError(403, 'FORBIDDEN', 'Not an approver for this level', { approvalStatus: ['not_your_level'] });
+  }
   const prior = await priorApprovers(prisma, ctx.organizationId, id);
   if (prior.has(ctx.userId)) throw new ApiError(403, 'FORBIDDEN', 'Already approved a level of this submission', { approvalStatus: ['already_approved_level'] });
   const last = step >= steps.length - 1;

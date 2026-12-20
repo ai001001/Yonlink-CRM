@@ -45,6 +45,15 @@ beforeEach(async () => {
 });
 
 describe('multi-level approval R2', () => {
+  it('不属于任何已过级别的角色仍返回 403 / roles of no passed level still get 403', async () => {
+    // 级别顺序反过来：管理员在前、经理在后；第一级时经理审批得到 403 / reversed: admins first, managers second; a manager at level 1 gets 403
+    await call(settingsRoute.PUT, { token: a.token, body: { enabled: true, maxDiscountPercent: '10', minTotal: null, levels: [...LEVELS].reverse() }, method: 'PUT' });
+    const mgr = await addUser(a.org.id, 'MANAGER', '经理');
+    const q = await submitted();
+    const r = await call(decide.POST, { token: mgr.token, params: { id: q.id }, body: { decision: 'APPROVE' } });
+    expect([r.status, r.json.error.details]).toEqual([403, { approvalStatus: ['not_your_level'] }]);
+  });
+
   it('同一级两人并发批准：只推进一次 / concurrent approvals advance once', async () => {
     const m1 = await addUser(a.org.id, 'MANAGER', '经理一');
     const m2 = await addUser(a.org.id, 'MANAGER', '经理二');
