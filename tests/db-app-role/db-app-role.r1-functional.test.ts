@@ -1,16 +1,16 @@
 /**
  * 运行时数据库角色守卫测试（上线前安全检查 H1）：在测试库执行 scripts/db-app-role.ts 后，运行时角色不是超级用户、没有
  * BYPASSRLS、不拥有任何表；可以读写业务数据；不能修改或删除审计日志、不能清空表、不能改表结构或关闭触发器、不能建表；
- * 重复执行可更新密码；缺少参数时拒绝执行。
+ * 重复执行可更新密码；缺少参数时拒绝执行。结束时删除测试角色（角色在整个数据库实例中共用）。
  * Runtime database role guard (pre-launch review H1): after scripts/db-app-role.ts runs on the test DB, the runtime role
  * is not a superuser, has no BYPASSRLS and owns no tables; it reads and writes business data; it cannot update or
  * delete audit logs, truncate, alter tables, disable triggers or create tables; re-running updates the password; missing
- * parameters are refused.
+ * parameters are refused. The test role is dropped at the end (roles are shared across the database instance).
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 const ownerUrl = process.env.DATABASE_URL!;
 const ROLE = 'yonlink_app_guard';
@@ -41,6 +41,28 @@ async function attempt(c: pg.Client, sql: string): Promise<string> {
 }
 
 describe('db app role R1', () => {
+  // 角色是整个数据库实例共用的：结束时删除测试角色（含其在各库的授权），不留可登录的角色
+  // roles are instance-wide: drop the test role (and its grants in every database) at the end, leaving no login role behind
+  afterAll(async () => {
+    const owner = new pg.Client({ connectionString: ownerUrl });
+    await owner.connect();
+    try {
+      const dbs = (await owner.query<{ datname: string }>("SELECT datname FROM pg_database WHERE NOT datistemplate AND has_database_privilege(datname, 'CONNECT')")).rows.map((r) => r.datname);
+      if (!(await owner.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [ROLE])).rowCount) return;
+      for (const db of dbs) {
+        const u = new URL(ownerUrl);
+        u.pathname = `/${db}`;
+        const c = new pg.Client({ connectionString: u.toString() });
+        await c.connect();
+        await c.query(`DROP OWNED BY ${ROLE}`);
+        await c.end();
+      }
+      await owner.query(`DROP ROLE ${ROLE}`);
+    } finally {
+      await owner.end();
+    }
+  });
+
   it('属性与权限 / attributes and privileges', { timeout: 120_000 }, async () => {
     const pw = randomBytes(24).toString('base64url');
     expect(runScript({ APP_DB_PASSWORD: pw })).toContain(ROLE);
