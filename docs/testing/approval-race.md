@@ -30,4 +30,5 @@
 新增用例：级别顺序反过来（管理员在前、经理在后）时，经理在第一级审批仍得到 403 `not_your_level`，确认真正没有权限的情况不受影响。
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh approval-race`（lint、typecheck、全部单元/集成测试、Pages 构建、生产构建、全部端到端测试）
+结果：**第 1 次通过**：lint、typecheck 通过；241 个测试文件 1576/1576；两种构建成功；端到端 195/195。原始输出：[results/approval-race-r3-regression.txt](results/approval-race-r3-regression.txt)
