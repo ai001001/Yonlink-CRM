@@ -3,7 +3,23 @@
 # The host is an sslip.io name resolving to the server IP; Caddy provides automatic HTTPS
 132-226-98-75.sslip.io {
 	encode gzip
-	request_body {
+	# 请求体上限：附件上传为 11MB（文件上限 10MB 加表单开销），其他接口 1MB（导入文件在应用中限制在约 1MB）
+	# Body limits: attachment uploads 11MB (10MB files plus form overhead); everything else 1MB (imports are capped at
+	# about 1MB by the app)
+	@attachmentUpload {
+		method POST
+		path /api/attachments
+	}
+	request_body @attachmentUpload {
+		max_size 11MB
+	}
+	@otherRequests {
+		not {
+			method POST
+			path /api/attachments
+		}
+	}
+	request_body @otherRequests {
 		max_size 1MB
 	}
 	header {

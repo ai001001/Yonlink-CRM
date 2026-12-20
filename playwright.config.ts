@@ -43,8 +43,11 @@ export default defineConfig({
     // 两步验证使用测试专用的固定密钥（不是任何环境的真实密钥）/ two-step verification uses a fixed test-only key (not a real key of any environment)
     // AI 指向本机 3199 端口：只有 e2e/ai-summary.spec.ts 在该端口启动模拟模型服务（组织默认关闭 AI，其他用例不受影响）
     // AI points at local port 3199: only e2e/ai-summary.spec.ts starts a stand-in model service there (AI is off by default)
+    // E2E_APP_DATABASE_URL：以运行时角色（非超级用户，见 scripts/db-app-role.ts）连接测试库运行应用，验证生产权限；
+    // 迁移与种子数据仍用 TEST_DATABASE_URL（表属主）/ E2E_APP_DATABASE_URL runs the app as the runtime role on the test DB
+    // to verify production privileges; migrations and seeding still use TEST_DATABASE_URL (the owner)
     env: {
-      DATABASE_URL: process.env.TEST_DATABASE_URL ?? '',
+      DATABASE_URL: process.env.E2E_APP_DATABASE_URL ?? process.env.TEST_DATABASE_URL ?? '',
       NODE_ENV: 'production',
       DEMO_LOGIN_ENABLED: '1',
       ATTACHMENTS_DIR: process.env.ATTACHMENTS_DIR,

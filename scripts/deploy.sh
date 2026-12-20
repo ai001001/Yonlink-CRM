@@ -4,7 +4,8 @@
 #
 # 目录 / Layout ($YONLINK_DEPLOY_DIR, 默认 ~/yonlink-deploy):
 #   shared/.env      PostgreSQL 连接信息（db.mjs 读取）/ PostgreSQL settings read by db.mjs
-#   shared/app.env   后端运行环境变量 / backend runtime env
+#   shared/app.env   后端运行环境变量（DATABASE_URL 为运行时角色）/ backend runtime env (DATABASE_URL is the runtime role)
+#   shared/migrate.env  MIGRATE_DATABASE_URL：迁移用的表属主连接（可选，缺省时用 DATABASE_URL）/ owner URL for migrations (optional)
 #   releases/<sha>   每次发布一个目录 / one directory per release
 #   current          指向当前发布的符号链接 / symlink to the active release
 # 用法 / usage: scripts/deploy.sh [git-ref]   (默认 HEAD / default HEAD)
@@ -26,7 +27,10 @@ echo "==> 安装依赖与构建 / install and build"
 cd "$REL"
 npm ci --no-audit --no-fund
 set -a; . "$BASE/shared/app.env"; set +a
-npx prisma migrate deploy
+# 迁移用表属主连接（shared/migrate.env 中的 MIGRATE_DATABASE_URL）；应用与定时任务用 app.env 中的运行时角色（安全检查 H1）
+# migrations connect as the table owner (MIGRATE_DATABASE_URL in shared/migrate.env); the app and timers use the runtime role in app.env (review H1)
+if [ -f "$BASE/shared/migrate.env" ]; then set -a; . "$BASE/shared/migrate.env"; set +a; fi
+DATABASE_URL="${MIGRATE_DATABASE_URL:-$DATABASE_URL}" npx prisma migrate deploy
 npm run build
 
 echo "==> 切换并重启 / switch and restart"

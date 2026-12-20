@@ -1,0 +1,246 @@
+# 第二轮：应用以运行时角色 yonlink_app 连接测试库，运行全部端到端（E2E_APP_DATABASE_URL），并逐个运行定时任务与备份
+# Round 2: the app connects to the test DB as the runtime role yonlink_app for the full E2E suite, then each timer job and the backup run as that role
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "yonlink_mvp_test", schema "public" at "127.0.0.1:54330"
+
+123 migrations found in prisma/migrations
+
+
+┌─────────────────────────────────────────────────────────┐
+│  Update available 7.10.1 -> 8.0.0-rc.45                 │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+No pending migrations to apply.
+已创建组织与管理员 / created organization and admin: E2E 测试组织 / e2e-admin@yonlink.test
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+Running 195 tests using 1 worker
+
+[WebServer] (node:2948592) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)
+  ✓    1 e2e/account-contact-scoring.spec.ts:30:1 › 经理：客户评分规则与明细、联系人分级筛选 / manager: account and contact scoring (21.2s)
+  ✓    2 e2e/account-contact-scoring.spec.ts:83:1 › 只读用户只能查看客户与联系人评分规则 / read-only users only view the rules (11.6s)
+  ✓    3 e2e/accounts.spec.ts:10:1 › 客户完整业务流程 / full accounts flow (22.2s)
+  ✓    4 e2e/activities.spec.ts:10:1 › 跟进管理完整业务流程 / full activities flow (25.0s)
+  ✓    5 e2e/advanced-filters.spec.ts:18:1 › 线索高级筛选 / advanced filter on leads (9.7s)
+  ✓    6 e2e/ai-summary.spec.ts:45:1 › 管理员：开启 AI，在线索整页生成摘要 / admin enables AI and summarizes a lead (8.5s)
+  ✓    7 e2e/approval-processes.spec.ts:51:1 › 管理员维护审批流程 / the admin maintains approval processes (8.2s)
+  ✓    8 e2e/approval-processes.spec.ts:72:1 › 提交审批并由经理批准 / submit and approve (18.6s)
+  ✓    9 e2e/approvals.spec.ts:26:1 › 经理：在审批页批准待审批报价单 / manager approves a pending quote (7.9s)
+  ✓   10 e2e/approvals.spec.ts:50:1 › 销售：发送被拦、提交审批后锁定 / sales rep submits a quote for approval (7.4s)
+  ✓   11 e2e/approvals.spec.ts:76:1 › 只读用户：审批规则只读 / read-only users only view the policy (4.4s)
+  ✓   12 e2e/assignment-rules.spec.ts:26:1 › 经理：分配规则维护与批量按规则重新分配 / manager: assignment rules (17.9s)
+  ✓   13 e2e/assignment-rules.spec.ts:104:1 › 只读用户：分配规则只能查看 / read-only users can only view the rules (5.3s)
+  ✓   14 e2e/attachments.spec.ts:20:1 › 商机附件：上传、类型限制、下载、删除 / deal attachments (19.0s)
+  ✓   15 e2e/attachments.spec.ts:77:1 › 只读用户：可下载演示附件，不能上传或删除 / read-only users only download (5.8s)
+  ✓   16 e2e/audit.spec.ts:10:1 › 审计日志完整流程 / full audit flow (15.0s)
+  ✓   17 e2e/blueprints.spec.ts:26:1 › 经理：启用演示蓝图并在商机详情中按流程推进 / manager: enable the demo blueprint and move a deal (14.5s)
+  ✓   18 e2e/bulk.spec.ts:29:1 › 批量操作：线索、客户、跟进 / bulk actions on leads, accounts and activities (15.6s)
+  ✓   19 e2e/bulk.spec.ts:88:1 › 只读用户没有勾选框与批量操作栏 / read-only users cannot select rows (3.6s)
+  ✓   20 e2e/business-hours.spec.ts:12:1 › 工作时间与节假日 / business hours and holidays (7.6s)
+  ✓   21 e2e/cadences.spec.ts:35:1 › 经理：新建节奏，在线索详情中加入并停止 / manager: create a cadence, enroll a lead and stop (14.2s)
+  ✓   22 e2e/calendar.spec.ts:24:1 › 日历查看、完成、拖动改期、在某天新建 / calendar view, complete, drag, create on a day (13.6s)
+  ✓   23 e2e/calendar.spec.ts:89:1 › 只读用户：可查看日历，不能拖动或新建 / read-only user cannot drag or create (4.6s)
+  ✓   24 e2e/campaigns.spec.ts:33:1 › 经理管理市场活动并关联线索 / manager runs a campaign (16.1s)
+  ✓   25 e2e/campaigns.spec.ts:76:1 › 只读用户只能查看市场活动 / read-only users only view (4.1s)
+  ✓   26 e2e/contact-deal-import.spec.ts:32:1 › 联系人与商机导入、撤销 / contact and deal import, undo (13.2s)
+  ✓   27 e2e/contact-page-modules.spec.ts:30:1 › 经理：联系人整页直接修改职位，时间线与页签 / manager edits a contact on its full page (7.7s)
+  ✓   28 e2e/contact-page-modules.spec.ts:58:1 › 经理：运行演示模块报表，并在构建器中预览模块报表 / manager runs and builds module reports (10.3s)
+  ✓   29 e2e/contacts.spec.ts:26:1 › 经理查看、新建并导出联系人 / manager views, creates and exports contacts (11.3s)
+  ✓   30 e2e/contacts.spec.ts:76:1 › 销售代表只看到自己负责客户及所在区域客户的联系人，没有导出 / sales reps see their own and territory contacts, no export (4.3s)
+  ✓   31 e2e/custom-buttons.spec.ts:18:1 › 新建线索按钮并在详情中使用 / create a lead button and use it in details (8.8s)
+  ✓   32 e2e/custom-fields.spec.ts:19:1 › 管理员：新建自定义字段并在线索表单与详情中使用 / admin: create and use a custom field (16.7s)
+  ✓   33 e2e/custom-modules.spec.ts:39:1 › 管理员：新建模块与字段，记录的新建、查看、编辑与删除 / admin: module, fields and records (26.5s)
+  ✓   34 e2e/custom-modules.spec.ts:112:1 › 销售代表：只看自己负责的演示合同，可新建；客户详情显示关联记录 / sales rep: own records and the account view (9.5s)
+  ✓   35 e2e/custom-modules.spec.ts:143:1 › 只读用户：只能查看自定义模块记录 / read-only users only view (4.0s)
+  ✓   36 e2e/custom-reports.spec.ts:19:1 › 销售代表：运行共享的演示报表 / sales rep runs a shared demo report (4.3s)
+  ✓   37 e2e/custom-reports.spec.ts:33:1 › 经理：新建、预览、共享保存、修改与删除报表 / manager builds, previews, shares, edits and deletes a report (12.5s)
+  ✓   38 e2e/custom-reports.spec.ts:75:1 › 只读用户：只能运行共享报表 / read-only users only run shared reports (4.1s)
+  ✓   39 e2e/custom-roles.spec.ts:20:1 › 管理员新建自定义角色并分配，用户按角色权限使用 / admin creates and assigns a custom role (12.8s)
+  ✓   40 e2e/custom-stages.spec.ts:21:1 › 启用自定义阶段并用于管道与商机 / enable a custom stage for pipelines and deals (12.0s)
+  ✓   41 e2e/dashboard-layout.spec.ts:11:1 › 自定义工作台：隐藏、排序、保存、恢复默认 / customise the dashboard (11.5s)
+  ✓   42 e2e/dashboard-tickets.spec.ts:8:1 › 我的待处理工单卡片 / my pending tickets card (6.8s)
+  ✓   43 e2e/dashboard.spec.ts:16:1 › 工作台统计与全局搜索 / dashboard figures and global search (19.0s)
+  ✓   44 e2e/dashboards.spec.ts:21:1 › 新建仪表盘并添加组件；复制共享的演示仪表盘 / build a dashboard; copy the shared demo dashboard (15.2s)
+  ✓   45 e2e/deal-board.spec.ts:20:1 › 商机看板拖动与移动 / deal board drag and move (10.8s)
+  ✓   46 e2e/deal-board.spec.ts:68:1 › 只读用户看板不可拖动、无“移动到” / read-only users cannot move cards (4.7s)
+  ✓   47 e2e/deal-competitors.spec.ts:39:1 › 联系人角色与竞争对手完整流程 / contact roles and competitors flow (34.1s)
+  ✓   48 e2e/deal-competitors.spec.ts:143:1 › 只读用户只能查看联系人角色与竞争对手 / read-only users only view (7.5s)
+  ✓   49 e2e/deal-prediction.spec.ts:23:1 › 经理：查看商机的赢单预测 / manager views deal win predictions (7.0s)
+  ✓   50 e2e/deal-scoring.spec.ts:32:1 › 经理：商机评分列表、规则与明细、看板 / manager: deal scoring (16.5s)
+  ✓   51 e2e/deal-scoring.spec.ts:85:1 › 只读用户只能查看商机评分规则 / read-only users only view the deal rules (6.0s)
+  ✓   52 e2e/deal-teams.spec.ts:24:1 › 商机销售团队与业绩拆分 / deal team and revenue splits (12.7s)
+  ✓   53 e2e/deals.spec.ts:10:1 › 商机完整业务流程 / full deals flow (31.2s)
+  ✓   54 e2e/duplicates.spec.ts:16:1 › 查找并合并重复线索 / find and merge duplicate leads (10.5s)
+  ✓   55 e2e/duplicates.spec.ts:57:1 › 销售代表只能查看重复记录，不能合并 / sales reps can only view (3.9s)
+  ✓   56 e2e/email.spec.ts:39:1 › 经理：新建邮件模板，从线索发送并投递 / manager: template, send from a lead, deliver (12.6s)
+  ✓   57 e2e/exchange-rates.spec.ts:16:1 › 管理员录入与删除汇率，报表显示本币汇总 / admin manages rates (6.9s)
+  ✓   58 e2e/exchange-rates.spec.ts:37:1 › 经理查看本币汇总与发票汇率快照；只读用户只能查看汇率 / base totals, snapshot, read-only (10.8s)
+  ✓   59 e2e/field-dependencies.spec.ts:42:1 › 字段依赖：行业 → 细分行业 / industry → sub-industry (14.9s)
+  ✓   60 e2e/field-permissions.spec.ts:28:1 › 管理员限制线索字段，销售代表在详情、表单与整页中看到效果 / admin restricts lead fields, the rep sees the effect (17.9s)
+  ✓   61 e2e/forecasts.spec.ts:20:1 › 设定目标、指标一致、季度只读、清除 / set targets, matching figures, read-only quarter, clear (6.7s)
+  ✓   62 e2e/forecasts.spec.ts:72:1 › 销售代表只看到自己，不能设定目标 / sales reps see only themselves (4.2s)
+  ✓   63 e2e/formula-fields.spec.ts:22:1 › 管理员：新建商机公式字段并在详情中查看结果 / admin: create a deal formula and see it in the detail (14.9s)
+  ✓   64 e2e/i18n.spec.ts:9:1 › 切换英文界面并切回中文 / switch to English and back (13.8s)
+  ✓   65 e2e/import-export.spec.ts:9:1 › 导入客户并导出 / import accounts then export (7.3s)
+  ✓   66 e2e/import-export.spec.ts:49:1 › 销售代表可导入但没有导出按钮 / sales reps can import but not export (4.9s)
+  ✓   67 e2e/import-wizard.spec.ts:11:1 › Excel 导入：手工对应字段、导入、撤销 / Excel import: map fields, import, undo (14.5s)
+  ✓   68 e2e/integrations.spec.ts:11:1 › 管理员：API 密钥与 Webhook / admin: API keys and webhooks (9.1s)
+  ✓   69 e2e/invoices.spec.ts:22:1 › 订单生成发票、收款、撤销、付清 / invoice lifecycle (15.4s)
+  ✓   70 e2e/invoices.spec.ts:94:1 › 只读用户：查看演示发票与逾期筛选 / read-only user and the overdue filter (4.8s)
+  ✓   71 e2e/kb.spec.ts:20:3 › 知识库 / knowledge base › 销售写草稿，不能发布 / a rep writes a draft (5.3s)
+  ✓   72 e2e/kb.spec.ts:41:3 › 知识库 / knowledge base › 经理发布草稿 / the manager publishes it (9.1s)
+  ✓   73 e2e/kb.spec.ts:56:3 › 知识库 / knowledge base › 销售在工单中关联并打开文章 / the rep links it on a ticket (7.0s)
+  ✓   74 e2e/kb.spec.ts:81:3 › 知识库 / knowledge base › 只读用户只能看已发布文章 / read-only users (4.6s)
+  ✓   75 e2e/layout-rules.spec.ts:37:1 › 布局规则：输单时显示并必填备注 / show and require the note when lost (15.4s)
+  ✓   76 e2e/lead-conversion.spec.ts:10:1 › 线索转化完整流程 / full lead conversion flow (22.9s)
+  ✓   77 e2e/lead-scoring.spec.ts:30:1 › 经理：评分列表、排序筛选、修改规则与得分明细 / manager: scores, rules and breakdown (17.7s)
+  ✓   78 e2e/lead-scoring.spec.ts:73:1 › 只读用户只能查看评分规则 / read-only users only view the rules (6.2s)
+  ✓   79 e2e/leads.spec.ts:8:1 › 线索完整业务流程 / full leads flow (25.5s)
+  ✓   80 e2e/leads.spec.ts:75:1 › 未登录访问业务页跳转登录 / unauthenticated access redirects to login (2.1s)
+  ✓   81 e2e/list-columns.spec.ts:10:1 › 线索列表列设置 / lead list columns (10.4s)
+  ✓   82 e2e/list-excel.spec.ts:26:1 › 经理下载线索、商机、工单列表 Excel / manager downloads lists as Excel (12.1s)
+  ✓   83 e2e/list-excel.spec.ts:70:1 › 只读用户没有列表“下载 Excel”按钮 / read-only users have no list Excel download (6.4s)
+  ✓   84 e2e/lookup-fields.spec.ts:20:1 › 新建查找字段并在商机中关联联系人 / create a lookup and link a contact from a deal (13.6s)
+  ✓   85 e2e/lookup-related.spec.ts:18:1 › 客户详情显示关联它的商机 / the account detail lists the deals linking it (7.9s)
+  ✓   86 e2e/low-stock.spec.ts:25:1 › 定时任务发出低库存提醒，经理点击后打开产品库存 / low-stock alert opens the product stock (10.6s)
+  ✓   87 e2e/macros.spec.ts:48:1 › 经理：新建个人宏并在线索详情中运行 / manager: create a personal macro and run it from a lead (13.9s)
+  ✓   88 e2e/macros.spec.ts:82:1 › 王芳：列表勾选两条线索，批量栏运行个人宏 / sales: run a personal macro from the bulk bar (8.1s)
+  ✓   89 e2e/mass-update.spec.ts:18:1 › 批量修改线索公司 / mass update lead company (9.0s)
+  ✓   90 e2e/mentions-follows.spec.ts:37:1 › 提到同事并关注商机 / mention a colleague and follow a deal (22.8s)
+  ✓   91 e2e/mfa.spec.ts:23:1 › 用户启用两步验证并用验证码登录；管理员看到状态 / a user enables two-step and signs in with a code (15.3s)
+  ✓   92 e2e/mobile-pages.spec.ts:43:3 › 手机：系统管理员的全部页面 / every page as 系统管理员 (2.3m)
+  ✓   93 e2e/mobile-pages.spec.ts:43:3 › 手机：销售经理的全部页面 / every page as 销售经理 (1.9m)
+  ✓   94 e2e/mobile-pages.spec.ts:43:3 › 手机：销售代表的全部页面 / every page as 销售代表 (1.2m)
+  ✓   95 e2e/mobile-pages.spec.ts:43:3 › 手机：只读用户的全部页面 / every page as 只读用户 (1.2m)
+  ✓   96 e2e/mobile-pages.spec.ts:78:3 › 较窄的手机 / narrower phones › 360 宽度下常用页面不超宽 / common pages fit at 360 (17.9s)
+  ✓   97 e2e/mobile-pages.spec.ts:97:1 › 公开页面：登录页与客户门户登录页 / public pages (1.8s)
+  ✓   98 e2e/mobile.spec.ts:24:1 › 登录页与外壳：顶部栏、抽屉菜单、语言切换 / login page and shell (8.8s)
+  ✓   99 e2e/mobile.spec.ts:61:1 › 底部常用入口：跳转、高亮与“更多” / tab bar (6.7s)
+  ✓  100 e2e/mobile.spec.ts:80:1 › 客户详情、电话可点拨、手机上新建跟进 / details, tap to call, create on a phone (7.7s)
+  ✓  101 e2e/mobile.spec.ts:109:1 › 头像菜单：个人设置与退出 / avatar menu: profile and sign out (4.1s)
+  ✓  102 e2e/mobile.spec.ts:128:1 › 可安装网页应用：清单、图标、主题色 / installable web app (1.5s)
+  ✓  103 e2e/mobile.spec.ts:148:3 › 桌面宽度 / desktop width › 仍是侧栏布局，没有底部栏 / sider layout, no tab bar (3.2s)
+  ✓  104 e2e/module-workflows.spec.ts:29:1 › 经理：新建自定义模块的工作流规则并触发 / manager: a custom module workflow rule fires (16.5s)
+  ✓  105 e2e/more-field-types.spec.ts:23:1 › 自动编号、多选与货币字段 / auto-number, multi-select and currency fields (16.1s)
+  ✓  106 e2e/multi-level-approval.spec.ts:27:1 › 多级审批：经理级、管理员级逐级处理 / levels handled by the right roles (14.3s)
+  ✓  107 e2e/navigation.spec.ts:99:3 › 导航：系统管理员 / navigation as 系统管理员 (42.6s)
+  ✓  108 e2e/navigation.spec.ts:99:3 › 导航：销售经理 / navigation as 销售经理 (38.6s)
+  ✓  109 e2e/navigation.spec.ts:99:3 › 导航：销售代表 / navigation as 销售代表 (26.6s)
+  ✓  110 e2e/navigation.spec.ts:99:3 › 导航：只读用户 / navigation as 只读用户 (25.0s)
+  ✓  111 e2e/navigation.spec.ts:147:1 › 侧栏折叠：全部收起、全部展开、收起侧栏与刷新保持 / sidebar folding (14.2s)
+  ✓  112 e2e/navigation.spec.ts:200:1 › 咨询方式：侧栏、顶部栏、登录页显示并可复制 / contact details (6.2s)
+  ✓  113 e2e/notes.spec.ts:17:1 › 商机备注：新增、纯文本显示、编辑、删除 / deal notes: add, plain text, edit, delete (13.6s)
+  ✓  114 e2e/notes.spec.ts:66:1 › 只读用户可查看演示备注但不能添加 / read-only users see demo notes but cannot add (5.9s)
+  ✓  115 e2e/notifications.spec.ts:39:1 › 分配通知：铃铛提醒并在当前页打开记录 / assignment notice opens the record (12.8s)
+  ✓  116 e2e/notifications.spec.ts:76:1 › 跟进到期提醒：跳转到跟进详情 / due reminder opens the activity (6.4s)
+  ✓  117 e2e/parent-accounts.spec.ts:18:1 › 设置上级客户并查看层级 / set a parent account and view the hierarchy (9.6s)
+  ✓  118 e2e/picklists.spec.ts:13:1 › 管理员：线索来源与商机阶段的配置在各页面生效 / admin: pick lists apply across pages (21.0s)
+  ✓  119 e2e/picklists.spec.ts:100:1 › 非管理员看不到下拉选项设置 / non-admins have no pick-list setup (3.0s)
+  ✓  120 e2e/pipelines.spec.ts:12:1 › 管理员新建管道，商机按管道选择阶段、筛选与看板 / pipelines: create, pick stages, filter and board (15.2s)
+  ✓  121 e2e/portal.spec.ts:28:1 › 开通门户，客户设置密码、提交与回复工单、重新登录 / portal end to end (12.6s)
+  ✓  122 e2e/price-books.spec.ts:48:1 › 经理：价格表维护与商机按价格表取价 / manager: price books and deal pricing (38.3s)
+  ✓  123 e2e/price-books.spec.ts:164:3 › 王芳：只能查看价格表 / 王芳: read-only price books (4.4s)
+  ✓  124 e2e/price-books.spec.ts:164:3 › 周会计：只能查看价格表 / 周会计: read-only price books (4.5s)
+  ✓  125 e2e/print-templates.spec.ts:19:1 › 新建打印模板并用于报价单打印 / create a print template and print a quote with it (7.5s)
+  ✓  126 e2e/privacy.spec.ts:19:1 › 保留期限设置、退订标记与匿名化 / retention setting, opt-out marker and anonymisation (16.2s)
+  ✓  127 e2e/product-bundles.spec.ts:18:1 › 设置组合包组件 / set bundle components (8.0s)
+  ✓  128 e2e/products.spec.ts:30:1 › 产品目录与商机明细 / product catalog and deal line items (27.2s)
+  ✓  129 e2e/products.spec.ts:127:1 › 只读用户只能查看产品目录 / read-only user only views the catalog (4.6s)
+  ✓  130 e2e/profile.spec.ts:29:1 › 修改名称与密码 / rename and change the password (14.3s)
+  ✓  131 e2e/profile.spec.ts:77:1 › 演示账号没有修改密码表单 / demo accounts cannot change the password (5.0s)
+  ✓  132 e2e/purchase-orders.spec.ts:19:1 › 经理：供应商与以销定采的完整流程 / manager: vendor and purchase-to-order flow (24.8s)
+  ✓  133 e2e/purchase-orders.spec.ts:101:1 › 只读用户只能查看采购；销售代表看不到采购菜单 / read-only and sales (7.6s)
+  ✓  134 e2e/quick-access.spec.ts:18:1 › 收藏与最近访问 / favorites and recent views (12.6s)
+  ✓  135 e2e/quotes.spec.ts:21:1 › 商机生成报价单、发送、接受、打印 / quote lifecycle (16.0s)
+  ✓  136 e2e/quotes.spec.ts:105:1 › 只读用户可查看报价单但不能操作 / read-only user views quotes only (4.7s)
+  ✓  137 e2e/rbac.spec.ts:55:1 › 演示账号列表与各角色权限 / demo accounts and per-role permissions (28.9s)
+  ✓  138 e2e/rbac.spec.ts:159:1 › 系统管理员管理用户 / admin manages users (8.5s)
+  ✓  139 e2e/receivables.spec.ts:17:1 › 经理查看应收账款并跳转发票 / manager views receivables (6.9s)
+  ✓  140 e2e/receivables.spec.ts:47:1 › 销售代表只看到自己负责的应收 / sales reps see only their own (6.2s)
+  ✓  141 e2e/receivables.spec.ts:59:1 › 经理导出应收账款 CSV；只读用户没有导出按钮 / export CSV; read-only users have no export (7.7s)
+  ✓  142 e2e/record-clone.spec.ts:19:1 › 复制线索与带产品明细的商机 / clone a lead and a deal with line items (12.9s)
+  ✓  143 e2e/record-locks.spec.ts:26:1 › 管理员维护锁定规则 / the admin maintains lock rules (8.6s)
+  ✓  144 e2e/record-locks.spec.ts:61:1 › 锁定的商机不能修改 / locked deals cannot be edited (6.1s)
+  ✓  145 e2e/record-page.spec.ts:27:1 › 经理：从抽屉进入商机整页，直接修改字段，时间线出现修改记录 / manager edits a deal in place (9.6s)
+  ✓  146 e2e/record-page.spec.ts:64:1 › 客户与线索整页 / account and lead full pages (7.1s)
+  ✓  147 e2e/record-page.spec.ts:80:1 › 区域只读的记录：没有编辑按钮并显示提示；手机宽度不超宽 / read-only territory records; phone width (6.7s)
+  ✓  148 e2e/record-shares.spec.ts:43:1 › 单条共享：只读、改为读写、被共享人取消 / manual share: read-only, read/write, removal by the recipient (26.1s)
+  ✓  149 e2e/recurring-activities.spec.ts:12:1 › 新建重复任务，完成后出现下一次 / a recurring task creates its next occurrence (12.5s)
+  ✓  150 e2e/recycle.spec.ts:26:1 › 删除、恢复、依赖提示、彻底删除与清空 / delete, restore, dependency hint, purge and empty (16.2s)
+  ✓  151 e2e/recycle.spec.ts:89:1 › 经理可恢复但不能彻底删除 / managers cannot purge (5.1s)
+  ✓  152 e2e/recycle.spec.ts:97:1 › 销售代表没有回收站入口 / sales reps have no recycle bin (4.6s)
+  ✓  153 e2e/report-excel.spec.ts:27:1 › 经理下载销售报表、销售预测、应收账款 Excel / manager downloads the reports as Excel (7.7s)
+  ✓  154 e2e/report-excel.spec.ts:66:1 › 只读用户没有“下载 Excel”按钮 / read-only users have no Excel download (6.1s)
+  ✓  155 e2e/report-exports.spec.ts:24:1 › 经理导出销售报表与销售预测 / manager exports both reports (6.1s)
+  ✓  156 e2e/report-exports.spec.ts:44:1 › 只读用户没有报表导出按钮 / read-only users cannot export reports (5.1s)
+  ✓  157 e2e/report-schedules.spec.ts:24:1 › 定时发送报表并查看结果 / schedule a report and view the result (13.3s)
+  ✓  158 e2e/reports.spec.ts:19:1 › 报表数字与接口一致，可切换币种与负责人 / figures match the API; currency and owner filters (5.6s)
+  ✓  159 e2e/reports.spec.ts:57:1 › 销售代表只统计自己负责的数据，没有负责人筛选 / sales reps see only their own data (4.2s)
+  ✓  160 e2e/sales-orders.spec.ts:22:1 › 报价单生成销售订单并完成发货与取消 / order lifecycle from a quote (18.1s)
+  ✓  161 e2e/sales-orders.spec.ts:94:1 › 演示数据：销售订单列表与只读用户 / demo orders for a read-only user (4.7s)
+  ✓  162 e2e/scheduled-workflows.spec.ts:19:1 › 经理：新建相对日期定时规则 / manager: create a relative-date rule (8.8s)
+  ✓  163 e2e/security-csp.spec.ts:11:1 › 常用页面无 CSP 拦截，外部请求被拦截 / no CSP violations on common pages; foreign requests blocked (10.6s)
+  ✓  164 e2e/sharing.spec.ts:26:1 › 管理员新建只读共享规则，被共享的销售能查看但不能编辑 / admin shares accounts read-only; the rep can view but not edit (14.3s)
+  ✓  165 e2e/stage-history.spec.ts:24:1 › 经理：阶段历史页签与阶段停留时长报表 / manager: stage history and duration report (9.2s)
+  ✓  166 e2e/stage-history.spec.ts:63:1 › 只读用户：可查看演示商机的阶段历史 / read-only users can view stage history (7.1s)
+  ✓  167 e2e/status-boards.spec.ts:22:1 › 线索看板：移动状态 / lead board moves (7.0s)
+  ✓  168 e2e/status-boards.spec.ts:47:1 › 工单看板：解决须填写解决方案 / ticket board needs a resolution (6.3s)
+  ✓  169 e2e/stock.spec.ts:16:1 › 经理：库存筛选、流水与手工调整 / manager: stock filters, movements and adjustment (8.9s)
+  ✓  170 e2e/stock.spec.ts:48:1 › 只读用户：可查看库存流水，不能调整 / read-only users view stock only (4.2s)
+  ✓  171 e2e/tags.spec.ts:19:1 › 标签：添加、筛选、移除、批量、管理 / tags: add, filter, remove, bulk, manage (15.3s)
+  ✓  172 e2e/tags.spec.ts:105:1 › 只读用户：可看到演示标签，不能添加或管理 / read-only users only view tags (5.8s)
+  ✓  173 e2e/territories.spec.ts:39:1 › 经理：新建区域、重新分配、按区域筛选并手工指定 / manager: create, apply, filter and set by hand (23.0s)
+  ✓  174 e2e/territories.spec.ts:92:1 › 销售：客户表单没有区域项 / sales: no territory field on the account form (5.2s)
+  ✓  175 e2e/ticket-assignment.spec.ts:21:1 › 工单按规则分配 / tickets assigned by rules (11.6s)
+  ✓  176 e2e/ticket-comments.spec.ts:29:3 › 工单评论往来 / ticket comments › 经理发表内部备注 / manager posts an internal note (6.5s)
+  ✓  177 e2e/ticket-comments.spec.ts:46:3 › 工单评论往来 / ticket comments › 负责人收到通知并回复、修改、删除 / owner is notified and replies (7.9s)
+  ✓  178 e2e/ticket-comments.spec.ts:84:3 › 工单评论往来 / ticket comments › 只读用户能看评论但不能发表 / read-only users view only (4.9s)
+  ✓  179 e2e/ticket-csat.spec.ts:26:1 › 客户在门户评价已解决的工单 / a customer rates a resolved ticket in the portal (12.0s)
+  ✓  180 e2e/ticket-export.spec.ts:17:1 › 经理按筛选导出工单 / manager exports filtered tickets (5.7s)
+  ✓  181 e2e/ticket-export.spec.ts:41:1 › 只读用户看不到导出按钮 / read-only users cannot export (4.2s)
+  ✓  182 e2e/ticket-sla.spec.ts:18:1 › 经理查看升级、修改 SLA、自动期限 / manager: escalations, policy, automatic due (12.3s)
+  ✓  183 e2e/ticket-sla.spec.ts:63:1 › 只读用户看不到 SLA 设置 / read-only users cannot change the SLA (4.2s)
+  ✓  184 e2e/tickets.spec.ts:11:1 › 工单从新建到关闭 / ticket lifecycle (25.1s)
+  ✓  185 e2e/tickets.spec.ts:74:1 › 只读用户只能查看工单 / read-only users only view (5.7s)
+  ✓  186 e2e/validation-rules.spec.ts:27:1 › 经理：新建验证规则并在商机表单中生效 / manager: a rule blocks the deal form (15.0s)
+  ✓  187 e2e/validation-rules.spec.ts:66:1 › 只读用户：验证规则只能查看 / read-only users can only view (4.1s)
+  ✓  188 e2e/views.spec.ts:31:1 › 视图：保存、默认自动套用、切换、更新、共享、删除 / views end to end (20.3s)
+  ✓  189 e2e/views.spec.ts:87:1 › 只读用户可保存私有视图，不能共享 / read-only users save private views only (8.5s)
+  ✓  190 e2e/warehouses.spec.ts:35:1 › 经理：仓库管理、各仓库库存与调拨 / manager: warehouses, stock by warehouse and transfers (14.0s)
+  ✓  191 e2e/web-forms.spec.ts:21:1 › 经理：网页表单从创建到收到线索 / manager: web form to lead (22.8s)
+  ✓  192 e2e/web-forms.spec.ts:97:1 › 只读用户只能查看网页表单 / read-only users only view web forms (4.8s)
+  ✓  193 e2e/workflow-entities.spec.ts:28:1 › 经理：新建服务工单的工作流规则并触发 / manager: a ticket workflow rule fires (15.7s)
+  ✓  194 e2e/workflows.spec.ts:27:1 › 经理：新建工作流规则、触发执行、停用 / manager: create, fire and disable a workflow (21.9s)
+  ✓  195 e2e/workflows.spec.ts:81:1 › 只读用户：工作流规则页只能查看 / read-only users can only view (4.4s)
+
+  Slow test file: e2e/mobile-pages.spec.ts (7.0m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  195 passed (44.0m)
+
+# 定时任务与备份（以 yonlink_app 运行，2026-12-20）/ timer jobs and backup as yonlink_app
+== workflow-sweep
+定时工作流完成 / scheduled workflows done: 规则 3 条，检查 0 条记录，执行 0 次，出错 0 条；用时 335ms
+销售节奏完成 / cadences done: 节奏 2 个，退出 0 个参与，处理 0 个参与，创建跟进 0 条，出错 0 个
+低库存提醒完成 / low-stock alerts done: 低库存 0 个，新提醒 0 个产品，发出通知 0 条，恢复 0 个
+定时报表完成 / scheduled reports done: 任务 0 个，生成快照 0 份，跳过 0 位收件人，出错 0 个
+== sla-sweep
+SLA 检查完成 / SLA sweep done: 组织 1 个，升级工单 0 张，出错 0 个；用时 325ms
+== email-sweep
+邮件未配置，跳过 / email not configured, skipped
+== webhook-sweep
+Webhook 投递完成 / webhook sweep done: 领取 0，成功 0，待重试 0，失败 0；用时 249ms
+== backup（退出码 0 / exit 0）
+备份完成 / backup done
+  数据库 yonlink_mvp_test：112 张表、2697 行；迁移 123 个
+  附件 12 个
+  清理旧备份 0 份；用时 0.5s
