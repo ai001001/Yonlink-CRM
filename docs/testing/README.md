@@ -134,7 +134,7 @@
 | 自定义按钮与链接（#103） | ✅ | ✅ | ✅ | [custom-buttons.md](custom-buttons.md) |
 | 定时报表（#104） | ✅ | ✅ | ✅ | [report-schedules.md](report-schedules.md) |
 | 产品组合包（#105） | ✅ | ✅ | ✅ | [product-bundles.md](product-bundles.md) |
-| 上线前安全修复（CSP、运行时数据库角色、上传限制） | ✅ | ✅ | ⏳ | [安全检查](../deploy/安全检查.md) |
+| 上线前安全修复（CSP、运行时数据库角色、上传限制） | ✅ | ✅ | ⚠️ 单元/集成 1574/1575（唯一失败为已知审批竞态，负责人确认上线） | [安全检查](../deploy/安全检查.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)
