@@ -74,7 +74,7 @@ await inBatches(N.deals, (i) => {
 const dealIds = (await prisma.deal.findMany({ where: { organizationId: org.id }, select: { id: true, ownerId: true }, take: 5000 }));
 await inBatches(N.activities, (i) => {
   const d = dealIds[i % dealIds.length]!;
-  return { organizationId: org.id, ownerId: d.ownerId, dealId: d.id, type: 'CALL' as const, subject: `【性能】跟进 ${i}`, dueAt: new Date(Date.now() + ((i % 60) - 30) * day), completed: i % 3 === 0 };
+  return { organizationId: org.id, ownerId: d.ownerId, dealId: d.id, type: 'CALL' as const, subject: `【性能】跟进 ${i}`, dueAt: new Date(Date.now() + ((i % 60) - 30) * day), completed: i % 3 === 0, completedAt: i % 3 === 0 ? new Date() : null };
 }, (rows) => prisma.activity.createMany({ data: rows }));
 
 const token = async (userId: string) => {
