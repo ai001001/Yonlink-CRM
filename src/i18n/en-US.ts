@@ -3249,6 +3249,7 @@ export const enUS: Record<MessageKey, string> = {
   'privacy.retentionDone': 'Anonymised {n}; {m} remaining',
   'privacy.summary': 'Anonymised records',
   'email.error.daily_limit': 'You have reached today’s sending limit',
+  'email.error.global_daily_limit': 'The system-wide daily email limit has been reached; please try again tomorrow',
   'emailStatus.PENDING': 'Queued',
   'emailStatus.PROCESSING': 'Sending',
   'emailStatus.RETRY_WAIT': 'Waiting to retry',

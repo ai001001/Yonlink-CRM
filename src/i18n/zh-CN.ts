@@ -3242,6 +3242,7 @@ export const zhCN = {
   'privacy.retentionDone': '已匿名化 {n} 条，剩余 {m} 条',
   'privacy.summary': '已匿名化的记录',
   'email.error.daily_limit': '今天的发送次数已用完',
+  'email.error.global_daily_limit': '系统今天的发信总量已达上限，请明天再发',
   'emailStatus.PENDING': '排队中',
   'emailStatus.PROCESSING': '发送中',
   'emailStatus.RETRY_WAIT': '等待重试',

@@ -103,7 +103,7 @@ describe('email R1 configuration and crypto', () => {
   });
 
   it('状态 / status', async () => {
-    expect((await call(status.GET, { token: rep.token })).json).toEqual({ configured: true, smtp: true, keys: true, from: 'crm@example.test', sentToday: 0, dailyLimit: 200 });
+    expect((await call(status.GET, { token: rep.token })).json).toEqual({ configured: true, smtp: true, keys: true, from: 'crm@example.test', sentToday: 0, dailyLimit: 200, globalLimit: 50 });
     delete process.env.EMAIL_OUTBOX_KEYS;
     expect((await call(status.GET, { token: rep.token })).json).toMatchObject({ configured: false, smtp: true, keys: false });
     unconfigure();
@@ -213,7 +213,8 @@ describe('email R1 sending', () => {
     await sweepEmails();
     expect(smtp.received[0]!.to).toEqual(['li.na@example.com']);
     expect(await prisma.emailMessage.findFirst()).toMatchObject({ contactId: c.id, leadId: null });
-    // 今天已发 200 封时拒绝 / refused at 200 today
+    // 今天已发 200 封时拒绝（临时放宽全系统上限，只测每人上限）/ refused at 200 today (system-wide cap raised to test the per-user cap alone)
+    process.env.EMAIL_GLOBAL_DAILY_LIMIT = '1000';
     await prisma.$executeRaw`
       WITH o AS (INSERT INTO email_outbox (id, organization_id, event_type, idempotency_key, recipient_hint, status, deliver_before, updated_at, sent_at, payload_purged_at)
         SELECT gen_random_uuid(), ${a.org.id}::uuid, 'crm.email', 'fill:' || g, 'x***@y', 'SENT', now(), now(), now(), now() FROM generate_series(1, 199) g RETURNING id)
@@ -222,6 +223,39 @@ describe('email R1 sending', () => {
     expect(capped.status).toBe(429);
     expect(capped.json.error.details).toEqual({ email: ['daily_limit'] });
     expect((await send({ entity: 'contact', id: c.id }, mgr.token)).status).toBe(202);
+    delete process.env.EMAIL_GLOBAL_DAILY_LIMIT;
+  });
+
+  it('全系统每日上限（默认 50）/ system-wide daily cap (default 50)', async () => {
+    const { globalDailyLimit } = await import('@/server/modules/emails');
+    expect([globalDailyLimit({}), globalDailyLimit({ EMAIL_GLOBAL_DAILY_LIMIT: '20' }), globalDailyLimit({ EMAIL_GLOBAL_DAILY_LIMIT: '0' }), globalDailyLimit({ EMAIL_GLOBAL_DAILY_LIMIT: 'x' })]).toEqual([50, 20, 50, 50]);
+    process.env.EMAIL_GLOBAL_DAILY_LIMIT = '3';
+    try {
+      const lead = (await call(leads.POST, { token: rep.token, body: { name: '王五', email: 'w@example.com' } })).json;
+      // 其他组织的发信也计入（额度按发信账号计）/ other organizations count too (the quota is per sending account)
+      const b = await createTenant('B');
+      const bLead = (await call(leads.POST, { token: b.token, body: { name: '赵六', email: 'z@example.com' } })).json;
+      expect((await send({ entity: 'lead', id: lead.id }, rep.token)).status).toBe(202);
+      expect((await send({ entity: 'lead', id: bLead.id }, b.token)).status).toBe(202);
+      expect((await send({ entity: 'lead', id: lead.id }, mgr.token)).status).toBe(202);
+      // 第 4 封（排队中也计入）被拒 / the 4th (queued ones count) is refused
+      const capped = await send({ entity: 'lead', id: lead.id }, a.token);
+      expect([capped.status, capped.json.error.details]).toEqual([429, { email: ['global_daily_limit'] }]);
+      expect(await prisma.emailOutbox.count()).toBe(3);
+      // 失败与取消的不计入 / failed and cancelled ones do not count
+      await prisma.emailOutbox.updateMany({ where: { organizationId: b.org.id }, data: { status: 'FAILED', failedAt: new Date(), lastErrorCode: 'auth', payloadCiphertext: null, payloadNonce: null, payloadKeyId: null, payloadPurgedAt: new Date() } });
+      expect((await send({ entity: 'lead', id: lead.id }, a.token)).status).toBe(202);
+      // 投递：只发到上限，其余推迟 30 分钟且不计次数 / delivery: up to the cap, the rest deferred 30 minutes without counting
+      process.env.EMAIL_GLOBAL_DAILY_LIMIT = '2';
+      const r = await sweepEmails();
+      expect([r.sent, r.deferred]).toEqual([2, 1]);
+      const waiting = await prisma.emailOutbox.findFirstOrThrow({ where: { status: 'RETRY_WAIT' } });
+      expect([waiting.lastErrorCode, waiting.attemptCount]).toEqual(['global_daily_limit', 0]);
+      expect(waiting.nextAttemptAt.getTime() - Date.now()).toBeGreaterThan(29 * 60_000);
+      expect(smtp.received).toHaveLength(2);
+    } finally {
+      delete process.env.EMAIL_GLOBAL_DAILY_LIMIT;
+    }
   });
 });
 

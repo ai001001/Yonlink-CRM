@@ -7,12 +7,15 @@
  *   - 需 record.update.own（只读用户不能发），记录须对发件人可见；收件人取记录的邮箱，邮箱字段对发件人隐藏时 403。
  *   - 合并字段按发件人可见的值在服务端替换（隐藏字段为空）。
  *   - 未配置 503，记录没有邮箱 400，超过每人每日上限（200）429。
+ *   - 全系统发信上限（2026-12-22 负责人要求）：所有组织与用户合计，最近 24 小时已发出与排队中的邮件达到
+ *     EMAIL_GLOBAL_DAILY_LIMIT（默认 50）时拒绝（429 global_daily_limit）；发信服务（Resend 免费额度）按账号计数。
  *   - 同一事务内写 Outbox（收件人、主题、正文只在加密载荷中）、邮件元数据与审计（收件人脱敏）。
  * - 投递（定时任务 sweepEmails，见 ER 设计 §3.11）：
  *   - 领取到期任务与租约过期的任务（FOR UPDATE SKIP LOCKED），租约 5 分钟。
  *   - 写回时校验租约与次数（围栏），旧的执行者不能覆盖结果。
  *   - 成功为已发送；4xx、网络、超时按退避重试；5xx、认证失败、超过次数或截止时间为失败。
  *   - 密钥不可用时暂停，不计次数，到截止时间后失败。
+ *   - 投递前再次检查全系统上限：最近 24 小时已发送达到上限时，剩余任务推迟 30 分钟、不计次数。
  *   - 进入已发送、失败、取消时同一语句清理密文。
  * - 记录的邮件列表：只返回元数据与投递状态（主题与正文不保存）。
  * Email (#64 part 1, cf. Zoho CRM record emails and templates): plain-text emails from leads and contacts, delivered
@@ -46,6 +49,18 @@ import { getLead } from './leads';
 
 /** 每人每日发送上限 / per-user daily cap */
 export const EMAIL_DAILY_LIMIT = 200;
+/**
+ * 全系统最近 24 小时发信上限（所有组织合计；服务器环境变量 EMAIL_GLOBAL_DAILY_LIMIT，默认 50，非法值按 50）。
+ * System-wide sending cap over the last 24 hours (all organizations; EMAIL_GLOBAL_DAILY_LIMIT, default 50, invalid → 50).
+ */
+export function globalDailyLimit(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.EMAIL_GLOBAL_DAILY_LIMIT ?? 50);
+  return Number.isInteger(n) && n > 0 ? n : 50;
+}
+const DAY_MS = 86_400_000;
+/** 最近 24 小时已发送（全系统）/ sent in the last 24 hours (system-wide) */
+const sentLastDay = (db: Prisma.TransactionClient | typeof prisma, now: Date) => db.emailOutbox.count({ where: { status: 'SENT', sentAt: { gte: new Date(now.getTime() - DAY_MS) } } });
+
 /** 每组织模板上限 / templates per organization */
 export const MAX_EMAIL_TEMPLATES = 100;
 /** 记录邮件的投递期限 / delivery deadline for record emails */
@@ -81,7 +96,7 @@ const todayStart = (now = new Date()) => new Date(Date.UTC(now.getUTCFullYear(),
 export async function getEmailStatus(ctx: AuthContext) {
   const cfg = smtpConfig();
   const sentToday = await prisma.emailMessage.count({ where: { organizationId: ctx.organizationId, senderId: ctx.userId, createdAt: { gte: todayStart() } } });
-  return { configured: !!cfg && !!outboxKeyring(), smtp: !!cfg, keys: !!outboxKeyring(), from: cfg ? fromAddress(cfg) : null, sentToday, dailyLimit: EMAIL_DAILY_LIMIT };
+  return { configured: !!cfg && !!outboxKeyring(), smtp: !!cfg, keys: !!outboxKeyring(), from: cfg ? fromAddress(cfg) : null, sentToday, dailyLimit: EMAIL_DAILY_LIMIT, globalLimit: globalDailyLimit() };
 }
 
 const templateSelect = { id: true, name: true, subject: true, body: true, isActive: true, createdAt: true, updatedAt: true, createdBy: { select: { id: true, name: true } } } satisfies Prisma.EmailTemplateSelect;
@@ -203,6 +218,11 @@ export async function sendEmail(ctx: AuthContext, input: z.infer<typeof emailSen
     if ((await tx.emailMessage.count({ where: { organizationId: ctx.organizationId, senderId: ctx.userId, createdAt: { gte: todayStart(now) } } })) >= EMAIL_DAILY_LIMIT) {
       throw new ApiError(429, 'RATE_LIMITED', 'Daily email limit reached', { email: ['daily_limit'] });
     }
+    // 全系统上限：最近 24 小时已发出与排队中（不含失败与取消）的合计，全局锁内判断 / system-wide cap: sent plus queued in the last 24 hours, under a global lock
+    await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtextextended('email:global', 0))`;
+    if ((await tx.emailOutbox.count({ where: { createdAt: { gte: new Date(now.getTime() - DAY_MS) }, status: { notIn: ['FAILED', 'CANCELLED'] } } })) >= globalDailyLimit()) {
+      throw new ApiError(429, 'RATE_LIMITED', 'System-wide daily email limit reached', { email: ['global_daily_limit'] });
+    }
     const id = randomUUID();
     const binding: OutboxBinding = { id, eventType: EVENT, organizationId: ctx.organizationId, idempotencyKey: `crm.email:${id}` };
     const sealed = encryptPayload(ring, binding, { to: rec.email, replyTo: sender.email, subject, text });
@@ -319,7 +339,14 @@ export async function sweepEmails(opts: { batch?: number; worker?: string; now?:
       ORDER BY next_attempt_at, id LIMIT ${opts.batch ?? 50} FOR UPDATE SKIP LOCKED)
     RETURNING o.id, o.organization_id, o.event_type, o.idempotency_key, o.payload_ciphertext, o.payload_nonce, o.payload_key_id, o.attempt_count, o.max_attempts, o.deliver_before`;
   result.claimed = items.length;
+  const limit = globalDailyLimit();
+  let sentDay = await sentLastDay(prisma, now());
   for (const item of items) {
+    // 全系统上限已满：推迟 30 分钟、不计次数 / system-wide cap reached: defer 30 minutes without counting
+    if (sentDay >= limit) {
+      if (await retryLater(item, worker, new Date(now().getTime() + 30 * 60_000), 'global_daily_limit', false)) result.deferred += 1;
+      continue;
+    }
     // 超过截止时间：失败 / past the deadline: failed
     if (now() > item.deliver_before) {
       if (await finish(item, worker, 'FAILED', 'deadline_exceeded')) result.failed += 1;
@@ -337,7 +364,10 @@ export async function sweepEmails(opts: { batch?: number; worker?: string; now?:
     }
     try {
       await sendMail(cfg, { ...payload, messageId: `<${item.id}@yonlink-crm>` });
-      if (await finish(item, worker, 'SENT', null)) result.sent += 1;
+      if (await finish(item, worker, 'SENT', null)) {
+        result.sent += 1;
+        sentDay += 1;
+      }
     } catch (err) {
       const e = err instanceof SmtpSendError ? err : new SmtpSendError('smtp_error', true);
       const next = new Date(now().getTime() + BACKOFF_MIN[Math.min(item.attempt_count - 1, BACKOFF_MIN.length - 1)]! * 60_000);
