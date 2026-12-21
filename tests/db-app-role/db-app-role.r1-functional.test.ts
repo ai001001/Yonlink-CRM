@@ -96,6 +96,26 @@ describe('db app role R1', () => {
     await (await connect(pw2)).end();
   });
 
+  it('只授权模式：不改密码 / grants-only keeps the password', { timeout: 120_000 }, async () => {
+    const pw = randomBytes(24).toString('base64url');
+    runScript({ APP_DB_PASSWORD: pw });
+    // 收回一张表的权限，模拟恢复到新库后缺少授权 / revoke one table to mimic a fresh database without grants
+    const owner = new pg.Client({ connectionString: ownerUrl });
+    await owner.connect();
+    await owner.query(`REVOKE ALL ON TABLE leads FROM ${ROLE}`);
+    await owner.end();
+    let c = await connect(pw);
+    expect(await attempt(c, 'SELECT count(*) FROM leads')).toBe('42501');
+    await c.end();
+    expect(runScript({ APP_DB_PASSWORD: '', APP_DB_GRANTS_ONLY: '1' })).toContain('密码未改');
+    // 原密码仍可登录，授权已补上 / the old password still works and the grant is back
+    c = await connect(pw);
+    expect(await attempt(c, 'SELECT count(*) FROM leads')).toBe('ok');
+    await c.end();
+    // 角色不存在时拒绝 / refused for a missing role
+    expect(() => runScript({ APP_DB_PASSWORD: '', APP_DB_GRANTS_ONLY: '1', APP_DB_ROLE: 'yonlink_no_such_role' })).toThrow();
+  });
+
   it('参数校验 / parameter checks', { timeout: 60_000 }, () => {
     expect(() => runScript({ APP_DB_PASSWORD: '' })).toThrow();
     expect(() => runScript({ APP_DB_PASSWORD: 'short' })).toThrow();
