@@ -1,0 +1,19 @@
+# 永联CRM 线上专用 PostgreSQL 实例（生产配置检查 P1；embedded-postgres，仅监听 127.0.0.1）
+# Yonlink-CRM production-only PostgreSQL instance (production review P1; embedded-postgres, 127.0.0.1 only)
+# 实例配置 shared/pg-prod.env：YONLINK_DATA_DIR、PG_PORT、PG_USER、PG_PASSWORD、PG_DATABASES（权限 600，密码由负责人生成）
+# Instance config shared/pg-prod.env: YONLINK_DATA_DIR, PG_PORT, PG_USER, PG_PASSWORD, PG_DATABASES (mode 600; the owner sets the password)
+[Unit]
+Description=Yonlink-CRM PostgreSQL (production)
+
+[Service]
+EnvironmentFile=%h/yonlink-deploy/shared/runtime.env
+Environment=YONLINK_DB_ENV=%h/yonlink-deploy/shared/pg-prod.env
+WorkingDirectory=%h/yonlink-deploy/current
+ExecStart=/usr/bin/env node scripts/db.mjs start
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=default.target

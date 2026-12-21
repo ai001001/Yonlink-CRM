@@ -7,6 +7,12 @@
  *
  * 数据目录位于仓库外（默认 ~/yonlink-data/mvp），密码随机生成并只写入 .env（已被 .gitignore 忽略）。
  * Data lives outside the repo (default ~/yonlink-data/mvp); passwords are random and only written to .env (git-ignored).
+ *
+ * 独立实例（生产配置检查 P1）：设置 YONLINK_DB_ENV 指向另一个配置文件即可启动另一个实例（独立的数据目录、端口与
+ * 超级用户密码）；该文件必须已存在（不会自动生成），首次初始化时创建 PG_DATABASES 中列出的数据库（逗号分隔）。
+ * Separate instances (production review P1): point YONLINK_DB_ENV at another config file to run another instance (its
+ * own data directory, port and superuser password); the file must exist (never generated) and PG_DATABASES (comma
+ * separated) lists the databases created on first initialisation.
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,7 +21,8 @@ import { join, resolve } from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 
 const root = resolve(import.meta.dirname, '..');
-const envFile = join(root, '.env');
+const custom = process.env.YONLINK_DB_ENV;
+const envFile = custom ? resolve(custom) : join(root, '.env');
 
 /**
  * 读取或生成 .env。
@@ -23,6 +30,10 @@ const envFile = join(root, '.env');
  * @returns {Record<string, string>}
  */
 function loadEnv() {
+  if (custom && !existsSync(envFile)) {
+    console.error('找不到实例配置 / instance config not found:', envFile);
+    process.exit(2);
+  }
   if (!existsSync(envFile)) {
     const pw = randomBytes(18).toString('base64url');
     const port = 54330;
@@ -48,6 +59,12 @@ function loadEnv() {
 }
 
 const env = loadEnv();
+for (const k of ['YONLINK_DATA_DIR', 'PG_PORT', 'PG_USER', 'PG_PASSWORD']) {
+  if (!env[k]) {
+    console.error('实例配置缺少 / instance config is missing:', k);
+    process.exit(2);
+  }
+}
 const databaseDir = join(env.YONLINK_DATA_DIR, 'postgres');
 const pg = new EmbeddedPostgres({
   databaseDir,
@@ -72,8 +89,11 @@ if (fresh) {
 }
 await pg.start();
 if (fresh) {
-  await pg.createDatabase('yonlink_mvp_dev');
-  await pg.createDatabase('yonlink_mvp_test');
+  const names = (env.PG_DATABASES ?? 'yonlink_mvp_dev,yonlink_mvp_test').split(',').map((s) => s.trim()).filter(Boolean);
+  for (const name of names) {
+    if (!/^[a-z_][a-z0-9_]{0,62}$/.test(name)) throw new Error(`数据库名不合法 / invalid database name: ${name}`);
+    await pg.createDatabase(name);
+  }
 }
 console.log(`PostgreSQL 已启动 / started on 127.0.0.1:${env.PG_PORT}`);
 

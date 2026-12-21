@@ -67,4 +67,172 @@ stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency 
 
  ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 idempotency & reset > 重建只影响演示组织，其他组织数据不变 / reset touches the demo org only 7871ms
 stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 各角色看到的数量符合负责人分配 / counts per role follow ownership
-演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公�
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+(node:3207306) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 各角色看到的数量符合负责人分配 / counts per role follow ownership 3799ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 看板各列合计与数据集金额一致（按币种精确）/ board totals equal dataset amounts per currency
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 看板各列合计与数据集金额一致（按币种精确）/ board totals equal dataset amounts per currency 3705ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 工作台：销售代表有待办与逾期提醒 / sales reps get to-dos and overdue items on the dashboard
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 工作台：销售代表有待办与逾期提醒 / sales reps get to-dos and overdue items on the dashboard 4171ms
+stdout | tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 不使用真实域名：网站与邮箱都是保留域名 / only reserved domains are used
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/demo/demo-data.r2-integration.test.ts > demo data R2 roles & consistency > 不使用真实域名：网站与邮箱都是保留域名 / only reserved domains are used 4130ms
+(node:3207466) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 3 个进程并发处理：每个参与只处理一次；同一记录并发加入只成功一个 / concurrent sweeps and enrolls 6535ms
+ ✓ tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 1200 个参与分批处理；定时任务脚本实际运行 / batches and the script 23605ms
+ ✓ tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 数据库约束；删除记录时参与级联删除；组织隔离 / constraints, cascade, isolation 855ms
+stdout | tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 演示节奏：2 个节奏，3 条线索与 2 个商机 3 天前加入，已补建到期步骤 / demo cadences
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/cadences/cadences.r2-integration.test.ts > cadences R2 > 演示节奏：2 个节奏，3 条线索与 2 个商机 3 天前加入，已补建到期步骤 / demo cadences 5054ms
+stdout | tests/custom-reports/custom-reports.r2-integration.test.ts > custom reports R2 > 演示报表：定义合法、可见范围、结果与直接统计一致 / demo reports
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+(node:3207773) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/custom-reports/custom-reports.r2-integration.test.ts > custom reports R2 > 演示报表：定义合法、可见范围、结果与直接统计一致 / demo reports 5018ms
+ ✓ tests/custom-reports/custom-reports.r2-integration.test.ts > custom reports R2 > 区域只读范围与组织隔离 / territory scope and isolation 579ms
+ ✓ tests/custom-reports/custom-reports.r2-integration.test.ts > custom reports R2 > 并发新建不超过上限；数据库约束 / concurrent cap and constraints 823ms
+ ✓ tests/custom-reports/custom-reports.r2-integration.test.ts > custom reports R2 > 超过汇总上限时截断 / summaries truncate beyond the cap 21425ms
+ ✓ tests/custom-reports/custom-reports.r2-integration.test.ts > custom reports R2 > 自定义下拉选项与 API 密钥 / custom options and API keys 558ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 permissions > 导出仅管理员与经理；销售代表与只读用户 403 / export is admin and manager only 845ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 permissions > 只读用户不能导入；销售代表可导入，负责人只能是自己 / read-only cannot import; sales own only 436ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 permissions > 经理可把导入记录指派给他人 / managers can assign imported records 268ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 permissions > 未登录 401 / unauthenticated → 401 247ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 isolation > 其他组织用户的邮箱不能作为负责人；停用用户也不行 / owners must be active users of this org 283ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 isolation > 查重只在本组织范围；导入记录归属本组织 / duplicates are organization scoped 368ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 isolation > 导出不含其他组织数据 / exports never include other organizations 380ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 逐行错误：必填、邮箱、长度、枚举、已转化状态、联系人邮箱；行号正确 / row errors with correct line numbers 248ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 错误行不写入，有效行写入 / only valid rows are written 250ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 文件级错误：只有表头 / header only → 400 298ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 文件级错误：缺少必填列 / missing name column → 400 247ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 文件级错误：引号未闭合 / unterminated quote → 400 216ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 文件级错误：超过 2000 行 / too many rows → 400 247ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 2000 行边界可导入 / exactly 2000 rows are accepted 6105ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 非法请求 0 → 400 278ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 非法请求 1 → 400 263ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 非法请求 2 → 400 216ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 非法请求 3 → 400 235ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 invalid rows & files > 非法请求 4 → 400 318ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 security & limits > 导出时对公式开头的内容加单引号 / formula-like values are neutralised in exports 257ms
+(node:3207857) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 security & limits > 超过 10000 条时只导出前 10000 条并标记截断 / exports cap at 10000 rows and flag truncation 10539ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 security & limits > 导入审计只记数量，不含文件原文 / import audit stores counts only 286ms
+ ✓ tests/import-export/import-export.r2-integration.test.ts > import/export R2 security & limits > 预检不写审计，不产生任何记录 / dry runs write nothing at all 276ms
+(node:3207913) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/list-excel/list-excel.r2-integration.test.ts > list excel R2 > Python 独立校验多行文本、表情、XML 特殊字符；跨组织隔离 / independent validation and isolation 1303ms
+ ✓ tests/list-excel/list-excel.r2-integration.test.ts > list excel R2 > 超过导出上限时截断并标记；并发导出结果一致 / truncation and determinism 20161ms
+(node:3207973) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/backup/backup.r2-integration.test.ts > backup R2 integrity > 附件文件缺失时备份仍完成并在清单中列出 / missing attachment files are listed 4ms
+ ✓ tests/backup/backup.r2-integration.test.ts > backup R2 integrity > 数据文件被篡改：校验失败，恢复中止且不改动目标库 / tampered data aborts the restore 111ms
+ ✓ tests/backup/backup.r2-integration.test.ts > backup R2 integrity > 附件被篡改、清单缺失：校验失败 / tampered attachment and missing manifest 64ms
+ ✓ tests/backup/backup.r2-integration.test.ts > backup R2 restore safety > 目标库迁移不一致时拒绝恢复 / migration mismatch is refused 5346ms
+ ✓ tests/backup/backup.r2-integration.test.ts > backup R2 restore safety > 非空目标：不加 replace 拒绝；加 replace 后清空并与备份一致 / non-empty targets need replace 863ms
+ ✓ tests/backup/backup.r2-integration.test.ts > backup R2 robustness & CLI > 并发：锁文件存在时备份失败且不留下目录 / a held lock blocks a second backup 1ms
+ ✓ tests/backup/backup.r2-integration.test.ts > backup R2 robustness & CLI > 数据库不可用：失败并清理不完整目录与锁 / failures clean up 9ms
+ ✓ tests/backup/backup.r2-integration.test.ts > backup R2 robustness & CLI > 命令行：缺少参数 2、仅校验 0、篡改 1、恢复需显式目标 2 / CLI exit codes 4303ms
+ ✓ tests/maintenance/cleanup.r1-functional.test.ts > cleanup R1 tag deletion > 删除标签：所有用户的私有与共享视图去掉该标签筛选，其他条件保留，审计记录数量 / views lose only the deleted tag 795ms
+(node:3208376) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/maintenance/cleanup.r1-functional.test.ts > cleanup R1 tag deletion > 清理后的视图套用时返回正常结果而不是空列表 / a cleaned view no longer yields an empty list 414ms
+stdout | tests/maintenance/cleanup.r1-functional.test.ts > cleanup R1 demo reset > 演示标签 ID 固定：两次重置后相同，按演示标签筛选的视图仍有效 / stable demo tag ids across resets
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+stdout | tests/maintenance/cleanup.r1-functional.test.ts > cleanup R1 demo reset > 演示标签 ID 固定：两次重置后相同，按演示标签筛选的视图仍有效 / stable demo tag ids across resets
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/maintenance/cleanup.r1-functional.test.ts > cleanup R1 demo reset > 演示标签 ID 固定：两次重置后相同，按演示标签筛选的视图仍有效 / stable demo tag ids across resets 8272ms
+stdout | tests/maintenance/cleanup.r1-functional.test.ts > cleanup R1 demo reset > 重置时清理指向已不存在标签的视图筛选，其他视图不变 / the reset drops stale tag filters only
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+stdout | tests/maintenance/cleanup.r1-functional.test.ts > cleanup R1 demo reset > 重置时清理指向已不存在标签的视图筛选，其他视图不变 / the reset drops stale tag filters only
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/maintenance/cleanup.r1-functional.test.ts > cleanup R1 demo reset > 重置时清理指向已不存在标签的视图筛选，其他视图不变 / the reset drops stale tag filters only 7573ms
+ ✓ tests/low-stock/low-stock.r2-integration.test.ts > low stock R2 > 3 个进程并发：每个产品只提醒一次 / concurrent sweeps alert once 1158ms
+ ✓ tests/low-stock/low-stock.r2-integration.test.ts > low stock R2 > 2000 个产品；数据库约束 / scale and constraints 9730ms
+stdout | tests/low-stock/low-stock.r2-integration.test.ts > low stock R2 > 演示数据：低库存产品提醒演示管理员与经理 / demo data
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/low-stock/low-stock.r2-integration.test.ts > low stock R2 > 演示数据：低库存产品提醒演示管理员与经理 / demo data 4235ms
+(node:3208520) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/deal-scoring/deal-scoring.r2-integration.test.ts > deal scoring R2 permissions & isolation > 所有人可查看；仅管理员与经理可保存；明细按可见范围 / read for all, save for managers, visibility 1134ms
+ ✓ tests/deal-scoring/deal-scoring.r2-integration.test.ts > deal scoring R2 permissions & isolation > 跨组织：规则与汇率只影响本组织 / rules and rates are per organization 475ms
+ ✓ tests/deal-scoring/deal-scoring.r2-integration.test.ts > deal scoring R2 concurrency, cascades & scale > 并发添加产品明细后分数准确；四类规则并发保存互不影响；删除客户与商机不出错 / concurrency and cascades 827ms
+ ✓ tests/deal-scoring/deal-scoring.r2-integration.test.ts > deal scoring R2 concurrency, cascades & scale > 2000 个商机的重算与汇率变更耗时；审计日志筛选 / scale and audit 12057ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 relations > 必须关联客户 / account is required 763ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 relations > 关联不存在的客户 → 400 / unknown account → 400 324ms
+(node:3208555) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 relations > 有商机时客户不可删，删商机后可删 / account deletable only after its deals are gone 611ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 relations > 删除商机级联删除其跟进记录，但不影响客户跟进 / deleting a deal cascades its activities only 626ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法金额 负数 / negative → 400 452ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法金额 三位小数 / 3 decimals → 400 553ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法金额 17 位整数 / 17 integer digits → 400 471ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法金额 非数字 / not numeric → 400 385ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法金额 科学计数 / scientific → 400 361ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法金额 空串 / empty → 400 377ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法金额 浮点误差数字 / float artefact → 400 305ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法金额 负数字 / negative number → 400 307ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 金额上限 9999999999999999.99 与 0 可保存 / max and zero amounts accepted 451ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 数据库 CHECK 拒绝负金额（纵深防御）/ DB CHECK rejects negative amounts 327ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法日期 2027-02-30 → 400 387ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法日期 2027-13-01 → 400 396ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法日期 2027/01/01 → 400 385ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法日期 2027-1-1 → 400 331ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法日期 tomorrow → 400 422ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 闰日有效 / leap day accepted 337ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法字段 {"stage":"WON"} → 400 331ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法字段 {"currency":"GBP"} → 400 365ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法字段 {"name":""} → 400 363ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法字段 {"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"} → 400 322ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 非法字段 {"organizationId":"00000000-0000-4000-8000-000000000000"} → 400 287ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 invalid input & boundaries > 更新时不允许把必填字段清空 / required fields cannot be cleared on update 412ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 organization isolation > 不能把商机挂到其他组织客户（新建/更新）/ cannot attach to another org account 425ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 organization isolation > 跨组织读/改/删商机 → 404 / IDOR on deals 484ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 organization isolation > 列表、搜索、金额合计只统计本组织 / list, search and totals are scoped 611ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 organization isolation > 不能为其他组织商机建跟进 / cannot attach activity to another org deal 751ms
+ ✓ tests/deals/deals.r2-integration.test.ts > deals R2 organization isolation > 数据库复合外键阻止跨组织客户 / composite FK blocks cross-org account 326ms
+(node:3208658) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/pipelines/pipelines.r2-integration.test.ts > pipelines R2 automation and lifecycle > 线索转化、工作流、流程蓝图、回收站 / lead conversion, workflows, blueprints, recycle bin 1725ms
+ ✓ tests/pipelines/pipelines.r2-integration.test.ts > pipelines R2 reporting > 销售报表、预测、自定义报表、导出、视图 / sales report, forecast, custom reports, export, views 790ms
+ ✓ tests/pipelines/pipelines.r2-integration.test.ts > pipelines R2 isolation, concurrency and demo > 跨组织隔离；并发去掉阶段与改入该阶段不出现 500 / tenant isolation; concurrent stage removal and moves never 500 1563ms
+stdout | tests/pipelines/pipelines.r2-integration.test.ts > pipelines R2 isolation, concurrency and demo > 演示数据：续约管道与商机分布，重置后不重复 / demo data: the renewal pipeline, deal split, no duplicates after reset
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+stdout | tests/pipelines/pipelines.r2-integration.test.ts > pipelines R2 isolation, concurrency and demo > 演示数据：续约管道与商机分布，重置后不重复 / demo data: the renewal pipeline, deal split, no duplicates after reset
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/pipelines/pipelines.r2-integration.test.ts > pipelines R2 isolation, concurrency and demo > 演示数据：续约管道与商机分布，重置后不重复 / demo data: the renewal pipeline, deal split, no duplicates after reset 9268ms
+ ✓ tests/print-templates/print-templates.r2-integration.test.ts > print templates R2 > 自定义角色 / custom roles 841ms
+ ✓ tests/print-templates/print-templates.r2-integration.test.ts > print templates R2 > 数据库兜底 / database guards 270ms
+ ✓ tests/print-templates/print-templates.r2-integration.test.ts > print templates R2 > 并发 / concurrency 454ms
+stdout | tests/print-templates/print-templates.r2-integration.test.ts > print templates R2 > 演示数据 / demo data
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+stdout | tests/print-templates/print-templates.r2-integration.test.ts > print templates R2 > 演示数据 / demo data
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/print-templates/print-templates.r2-integration.test.ts > print templates R2 > 演示数据 / demo data 10309ms
+ ✓ tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard layout R1 > 默认布局显示全部卡片 / default layout shows every card 858ms
+ ✓ tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard layout R1 > 保存顺序与隐藏；隐藏的卡片不计算；恢复默认 / save, hidden cards skipped, reset 456ms
+ ✓ tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard layout R1 > 已下线的卡片键被忽略；全部失效时用默认 / retired keys are ignored 236ms
+ ✓ tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard layout R1 > 参数校验 / validation 238ms
+(node:3208982) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard closing soon R1 > 即将成交：含逾期、排除 30 天外、已关闭、无日期；按日期排序 / closing soon 953ms
+stdout | tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard closing soon R1 > 演示重置清空演示账号的布局 / demo reset clears layouts
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、
