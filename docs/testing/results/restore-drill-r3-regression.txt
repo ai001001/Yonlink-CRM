@@ -235,4 +235,41 @@ stdout | tests/print-templates/print-templates.r2-integration.test.ts > print te
 (Use `node --trace-deprecation ...` to show where the warning was created)
  ✓ tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard closing soon R1 > 即将成交：含逾期、排除 30 天外、已关闭、无日期；按日期排序 / closing soon 953ms
 stdout | tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard closing soon R1 > 演示重置清空演示账号的布局 / demo reset clears layouts
-演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+stdout | tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard closing soon R1 > 演示重置清空演示账号的布局 / demo reset clears layouts
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/dashboard-layout/dashboard-layout.r1-functional.test.ts > dashboard closing soon R1 > 演示重置清空演示账号的布局 / demo reset clears layouts 10453ms
+(node:3209121) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/stage-history/stage-history.r2-integration.test.ts > stage history R2 consistency > 并发修改阶段：行数等于实际变化次数，最新一行与商机当前阶段一致 / concurrent stage changes 1259ms
+ ✓ tests/stage-history/stage-history.r2-integration.test.ts > stage history R2 consistency > 只增不改；操作人无效或属于他组织时记为空；直接写库时为空；删除商机级联 / database guards 558ms
+ ✓ tests/stage-history/stage-history.r2-integration.test.ts > stage history R2 consistency > 组织隔离：B 的报表不含 A 的商机 / tenant isolation 454ms
+stdout | tests/stage-history/stage-history.r2-integration.test.ts > stage history R2 demo and volume > 演示数据：每个商机都有历史，首行为资格确认、末行为当前阶段、时间递增；报表有内容 / demo data
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/stage-history/stage-history.r2-integration.test.ts > stage history R2 demo and volume > 演示数据：每个商机都有历史，首行为资格确认、末行为当前阶段、时间递增；报表有内容 / demo data 5070ms
+ ✓ tests/stage-history/stage-history.r2-integration.test.ts > stage history R2 demo and volume > 3000 行历史：报表 3 秒内返回 / report on 3000 rows within 3 s 6814ms
+(node:3209300) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/ticket-csat/ticket-csat.r2-integration.test.ts > ticket csat R2 > 重新打开与再次评价 / reopen and rate again 1181ms
+ ✓ tests/ticket-csat/ticket-csat.r2-integration.test.ts > ticket csat R2 > 并发 / concurrency 690ms
+ ✓ tests/ticket-csat/ticket-csat.r2-integration.test.ts > ticket csat R2 > 删除、关闭门户与停用负责人 / deletion, portal off and inactive owners 817ms
+stdout | tests/ticket-csat/ticket-csat.r2-integration.test.ts > ticket csat R2 > 演示数据 / demo data
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+stdout | tests/ticket-csat/ticket-csat.r2-integration.test.ts > ticket csat R2 > 演示数据 / demo data
+演示数据已重建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、3 个公式字段、1 个查找字段、4 个自定义报表（含 1 个自定义模块报表）、1 个自定义角色、4 条字段权限、2 条销售管道、1 个共享仪表盘、汇报关系与 1 条共享规则（停用）、1 条单条记录共享、2 条退订邮件的记录、2 个自定义模块（9 条记录）、37 条评分规则、6 标签、11 附件、24 条销售目标、12 条通知（含 1 条提及、2 条待审批）、2 个关注的商机、1 条记录锁定规则、1 个审批流程（1 条待审批）、工作时间与 3 个节假日、2 个收藏、1 组客户层级（2 个子公司）、1 个打印模板、4 条满意度回访、2 个商机团队、1 个自定义按钮、1 个定时报表、1 个组合包 / demo data ready
+
+ ✓ tests/ticket-csat/ticket-csat.r2-integration.test.ts > ticket csat R2 > 演示数据 / demo data 7442ms
+(node:3209372) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ tests/field-permissions/field-permissions.r2-integration.test.ts > field permissions R2 export and import > 导出去掉隐藏列与隐藏的自定义字段；导入拒绝受限字段 / exports drop hidden columns; imports refuse restricted fields 1055ms
+ ✓ tests/field-permissions/field-permissions.r2-integration.test.ts > field permissions R2 timeline, audit and reports > 时间线与审计日志去掉隐藏字段 / timeline and audit log drop hidden fields 532ms
+ ✓ tests/field-permissions/field-permissions.r2-integration.test.ts > field permissions R2 timeline, audit and reports > 自定义报表：字段目录、预览、已保存报表 / custom reports: catalogue, preview, saved reports 452ms
+ ✓ tests/field-permissions/field-permissions.r2-integration.test.ts > field permissions R2 duplicates and related records > 查重不按隐藏字段匹配，合并不能改受限字段 / duplicates ignore hidden fields; merges cannot change restricted fields 537ms
+ ✓ tests/field-permissions/field-permissions.r2-integration.test.ts > field permissions R2 duplicates and related records > 关联记录中的隐藏字段 / hidden fields inside related records 930ms
+ ✓ tests/field-permissions/field-permissions.r2-integration.test.ts > field permissions R2 lifecycle, isolation and API keys > 删除自定义字段、跨组织隔离、API 密钥 / custom field deletion, tenant isolation, API keys 481ms
+stdout | tests/field-permissions/field-permissions.r2-integration.test.ts > field permissions R2 demo data > 演示数据含字段权限，重置后不重复 / demo data has field permissions and a reset does not duplicate them
+演示数据已创建：31 客户（含 1 条重复）、66 联系人、66 线索（含 2 条重复）、48 商机、172 跟进、51 备注、24 产品、55 产品明细、21 报价单、7 销售订单、5 发票、8 条汇率、4 个市场活动、48 个竞争对手、101 个联系人角色、10 个服务工单（7 条处理记录）、6 篇知识库文章、4 个供应商、4 张采购单、3 张价格表、3 个网页表单、4 条分配规则（另有 2 条工单分配规则）、9 条工作流规则（含 1 条自定义模块规则）、5 个区域、3 个宏、1 个流程蓝图（停用）、2 个销售节奏、客户门户（已启用）、3 个仓库、2 个自定义下拉选项、
