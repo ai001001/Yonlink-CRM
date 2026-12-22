@@ -5,7 +5,19 @@
     "name": "财务",
     "description": "查看全部业务数据与采购成本；可修改记录以登记发票收款、核对订单与发票。不能新建、删除、导出、指派负责人。",
     "baseRole": "READONLY",
-    "permissions": ["record.read.all", "record.update.all", "purchase.read"]
+    "permissions": [
+      "record.read.all",
+      "record.update.all",
+      "purchase.read"
+    ]
   },
-  "assign": ["Wujiu@ixai.online"]
+  "fieldRules": {
+    "DEAL": {
+      "amount": "READ_ONLY",
+      "ownerId": "READ_ONLY"
+    }
+  },
+  "assign": [
+    "Wujiu@ixai.online"
+  ]
 }
