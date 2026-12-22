@@ -33,5 +33,5 @@ export const STANDARD_FIELD_LABEL: Record<FieldEntity, Record<string, MessageKey
   LEAD: { title: 'leads.jobTitle', phone: 'leads.phone', mobile: 'leads.mobile', email: 'leads.email', description: 'common.description' },
   ACCOUNT: { phone: 'accounts.phone', website: 'accounts.website', address: 'accounts.address', description: 'common.description' },
   CONTACT: { title: 'contacts.title', phone: 'contacts.phone', email: 'contacts.email' },
-  DEAL: { description: 'common.description' },
+  DEAL: { description: 'common.description', amount: 'deals.amount', ownerId: 'common.owner' },
 };

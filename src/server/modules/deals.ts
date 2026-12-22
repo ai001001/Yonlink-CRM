@@ -190,7 +190,7 @@ export async function createDeal(ctx: AuthContext, input: z.infer<typeof dealCre
     const source = await prisma.deal.findFirstOrThrow({ where: { id: copyItemsFrom, organizationId: ctx.organizationId }, select: { currency: true } });
     if (source.currency !== (data.currency ?? 'CNY')) throw new ApiError(400, 'VALIDATION_ERROR', 'Currency mismatch', { copyItemsFrom: ['currency_mismatch'] });
   }
-  assertFieldWrites(ctx, 'DEAL', data, null);
+  assertFieldWrites(ctx, 'DEAL', { ...data, ownerId }, null);
   assertOwnerAssignable(ctx, ownerId);
   await assertCampaign(ctx.organizationId, data.campaignId);
   await assertAccount(ctx, data.accountId);
@@ -251,7 +251,7 @@ export async function updateDeal(ctx: AuthContext, id: string, input: z.infer<ty
   // 启用流程蓝图时阶段只能通过转换修改（转换会传入期望的当前阶段）/ with a blueprint the stage moves only via transitions
   if (input.stage !== undefined && input.stage !== current.stage && !opts.expectedStage) await assertNotControlled(ctx.organizationId, 'DEAL');
   const { ownerId, custom, ...data } = input;
-  assertFieldWrites(ctx, 'DEAL', data, current);
+  assertFieldWrites(ctx, 'DEAL', { ...data, ownerId }, current);
   assertOwnerAssignable(ctx, ownerId, current.ownerId);
   await assertCampaign(ctx.organizationId, data.campaignId);
   // 改为的阶段须启用（流程蓝图转换按管理员配置执行，不检查）/ a new stage must be active (blueprint transitions follow the admin's setup)

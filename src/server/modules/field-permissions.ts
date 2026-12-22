@@ -11,7 +11,7 @@ import { audit, by } from '../audit';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { ApiError, notFound } from '../errors';
-import { CUSTOM_PREFIX, RESTRICTABLE } from '../field-security';
+import { CUSTOM_PREFIX, READ_ONLY_ONLY, RESTRICTABLE } from '../field-security';
 import { requirePermission } from '../permissions';
 
 /** 可设置的系统角色 / system roles that can be restricted */
@@ -45,7 +45,7 @@ export async function getFieldPermissions(ctx: AuthContext, entity: CustomEntity
   for (const r of rows) (rules[r.role ?? r.customRoleId!] ??= {})[r.field] = r.access;
   return {
     fields: [
-      ...RESTRICTABLE[entity].map((field) => ({ field, custom: false as const })),
+      ...RESTRICTABLE[entity].map((field) => ({ field, custom: false as const, readOnlyOnly: READ_ONLY_ONLY[entity]?.includes(field) ?? false })),
       ...custom.map((c) => ({ field: CUSTOM_PREFIX + c.key, custom: true as const, label: c.label, isActive: c.isActive, required: c.required })),
     ],
     roles: [...SYSTEM_ROLES.map((role) => ({ key: role, role })), ...roles.map((r) => ({ key: r.id, customRoleId: r.id, name: r.name, baseRole: r.baseRole }))],
@@ -70,8 +70,11 @@ export async function updateFieldPermissions(ctx: AuthContext, input: z.infer<ty
   const customLabels = new Map((await prisma.customField.findMany({ where: { organizationId: ctx.organizationId, entity }, select: { key: true, label: true } })).map((c) => [CUSTOM_PREFIX + c.key, c.label]));
   const keys = new Set(customLabels.keys());
   const errors: Record<string, string[]> = {};
-  for (const field of Object.keys(input.rules)) if (!RESTRICTABLE[entity].includes(field) && !keys.has(field)) errors[`rules.${field}`] = ['unknown_field'];
-  if (Object.keys(errors).length) throw new ApiError(400, 'VALIDATION_ERROR', 'Unknown fields', errors);
+  for (const [field, access] of Object.entries(input.rules)) {
+    if (!RESTRICTABLE[entity].includes(field) && !keys.has(field)) errors[`rules.${field}`] = ['unknown_field'];
+    else if (access === FieldAccess.HIDDEN && READ_ONLY_ONLY[entity]?.includes(field)) errors[`rules.${field}`] = ['hidden_not_allowed'];
+  }
+  if (Object.keys(errors).length) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid field rules', errors);
   const next = Object.entries(input.rules).filter((e): e is [string, FieldAccess] => e[1] !== 'EDIT');
   const who = customRoleId ? { customRoleId } : { role: role!, customRoleId: null };
 

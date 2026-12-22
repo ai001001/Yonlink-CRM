@@ -24,6 +24,7 @@ import * as preview from '@/app/api/custom-reports/run/route';
 import * as contactRoles from '@/app/api/deals/[id]/contact-roles/route';
 import * as dealItems from '@/app/api/deals/[id]/items/route';
 import * as board from '@/app/api/deals/board/route';
+import * as dealItem from '@/app/api/deals/[id]/route';
 import * as deals from '@/app/api/deals/route';
 import * as merge from '@/app/api/duplicates/merge/route';
 import * as products from '@/app/api/products/route';
@@ -280,5 +281,31 @@ describe('field permissions R2 role deletion concurrency', () => {
       expect(assigned.filter((r) => r.status === 200)).toHaveLength(holders);
       await prisma.user.updateMany({ where: { customRoleId: role.id }, data: { customRoleId: null } });
     }
+  });
+});
+
+describe('field permissions R2 read-only deal amount and owner', () => {
+  it('只读不等于隐藏：列表、看板、详情都显示；按界面整表单原样保存可通过 / read-only is not hidden: list, board and detail show both; saving the whole form unchanged passes', async () => {
+    const role = (await call(roleList.POST, { token: a.token, body: { name: '财务', baseRole: 'READONLY', permissions: ['record.read.all', 'record.update.all', 'purchase.read'] } })).json;
+    const fin = await addUser(a.org.id, 'READONLY', '财务');
+    await call(userItem.PATCH, { token: a.token, params: { id: fin.user.id }, body: { customRoleId: role.id }, method: 'PATCH' });
+    expect((await put({ entity: 'DEAL', customRoleId: role.id, rules: { amount: 'READ_ONLY', ownerId: 'READ_ONLY' } })).status).toBe(200);
+    const acc = (await call(accounts.POST, { token: a.token, body: { name: '客户乙' } })).json;
+    const deal = (await call(deals.POST, { token: a.token, body: { name: '商机乙', accountId: acc.id, amount: '12345.6', currency: 'CNY', ownerId: sales.user.id, expectedCloseDate: '2027-03-31' } })).json;
+    // 读取：金额与负责人照常返回 / reading: amount and owner are returned as usual
+    const list = (await call(deals.GET, { token: fin.token })).json;
+    expect(list.items[0]).toMatchObject({ amount: '12345.6', ownerId: sales.user.id });
+    const detail = (await call(dealItem.GET, { token: fin.token, params: { id: deal.id } })).json;
+    expect(detail).toMatchObject({ amount: '12345.6', ownerId: sales.user.id });
+    const boardRes = (await call(board.GET, { token: fin.token })).json;
+    expect(JSON.stringify(boardRes)).toContain('12345.6');
+    // 界面保存整张表单：金额为两位小数字符串、负责人与其他字段原样，只改备注 / the UI saves the whole form: amount as a 2-decimal string, owner unchanged, only the description edited
+    const form = { name: deal.name, accountId: acc.id, amount: '12345.60', currency: 'CNY', stage: deal.stage, pipelineId: deal.pipelineId, expectedCloseDate: '2027-03-31', ownerId: sales.user.id, campaignId: null, description: '财务已核对' };
+    const saved = await call(dealItem.PATCH, { token: fin.token, params: { id: deal.id }, body: form, method: 'PATCH' });
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+    expect(saved.json).toMatchObject({ description: '财务已核对', ownerId: sales.user.id });
+    // 审计只记录备注变化 / the audit records only the description change
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { organizationId: a.org.id, entityId: deal.id, action: 'deal.update' }, orderBy: { createdAt: 'desc' } });
+    expect(Object.keys((log.changes as { fields: object }).fields)).toEqual(['description']);
   });
 });

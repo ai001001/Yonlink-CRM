@@ -15,6 +15,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { t, type MessageKey } from '@/i18n';
 import { api, ClientApiError, qs } from '@/lib/api';
 import { fmtMoney } from '@/lib/format';
+import { fieldReadOnly } from '@/lib/field-access';
 import type { DealItem, Product } from '@/lib/types';
 import { usePermissions } from './AuthProvider';
 
@@ -56,7 +57,9 @@ function itemError(err: unknown): string {
 export function DealItemsPanel({ deal, onChanged }: Props) {
   const { message } = App.useApp();
   const perm = usePermissions();
-  const editable = perm.canEdit(deal, 'DEAL');
+  // 金额只读的角色不能增删改明细（明细会改变金额，服务端同样拒绝）/ a read-only amount also locks the items (they move it; the server refuses too)
+  const amountReadOnly = fieldReadOnly('DEAL', 'amount');
+  const editable = perm.canEdit(deal, 'DEAL') && !amountReadOnly;
   const [items, setItems] = useState<DealItem[]>([]);
   const [total, setTotal] = useState('0.00');
   const [options, setOptions] = useState<Product[]>([]);
@@ -206,7 +209,7 @@ export function DealItemsPanel({ deal, onChanged }: Props) {
 
   return (
     <div data-testid="deal-items">
-      <Alert type="info" showIcon title={t('items.amountHint')} style={{ marginBottom: 12 }} />
+      <Alert type="info" showIcon title={t(amountReadOnly ? 'items.amountReadOnly' : 'items.amountHint')} style={{ marginBottom: 12 }} />
       {editable && (
         <Form
           form={addForm}

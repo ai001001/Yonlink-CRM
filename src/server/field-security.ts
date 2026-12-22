@@ -4,15 +4,17 @@
  * - 规则在认证时与身份一起从数据库读取（每个请求一次），修改后下一个请求立即生效。
  * - 隐藏：读取时从返回内容中去掉，搜索不再匹配，写入（含值相同）一律拒绝。
  * - 只读：可以看到，写入时只允许保持原值（新建时只能留空）。
- * - 可限制的标准字段见 RESTRICTABLE（数据库约束同步）；名称、阶段、金额、负责人等核心字段不可限制。自定义字段均可限制。
+ * - 可限制的标准字段见 RESTRICTABLE（数据库约束同步）；名称、阶段等核心字段不可限制。商机金额与负责人只能设为只读（READ_ONLY_ONLY）。
+ *   自定义字段均可限制。
  * Field-level security (cf. Zoho): fields of leads, accounts, contacts and deals are hidden or read-only per system role
  * or custom role. Administrators are never restricted; users with a custom role follow that role's settings, others
  * their system role's. Rules are read with the identity on every request, so changes apply on the next request.
  * Hidden: removed from responses, not matched by search, and every write is refused (even with the same value).
  * Read-only: visible; writes must keep the value (empty on create). Restrictable standard fields are listed in
- * RESTRICTABLE (mirrored by a database check); core fields such as name, stage, amount and owner are not. Every custom
- * field is restrictable.
+ * RESTRICTABLE (mirrored by a database check); core fields such as name and stage are not. Deal amount and owner may only
+ * be read-only (READ_ONLY_ONLY). Every custom field is restrictable.
  */
+import { Prisma } from '@/generated/prisma/client';
 import type { CustomEntity, FieldAccess, UserRole } from '@/generated/prisma/enums';
 import type { AuthContext } from './auth';
 import { prisma } from './db';
@@ -31,8 +33,15 @@ export const RESTRICTABLE: Record<FieldEntity, readonly string[]> = {
   LEAD: ['title', 'phone', 'mobile', 'email', 'description'],
   ACCOUNT: ['phone', 'website', 'address', 'description'],
   CONTACT: ['title', 'phone', 'email'],
-  DEAL: ['description'],
+  DEAL: ['description', 'amount', 'ownerId'],
 };
+
+/**
+ * 只能设为“只读”、不能“隐藏”的字段：金额参与列表合计、报表与报价，负责人决定可见范围，隐藏会让大量页面出错或泄露。
+ * Fields that may be read-only but never hidden: amounts feed list totals, reports and quotes, and the owner decides
+ * visibility, so hiding them would break or leak through many pages.
+ */
+export const READ_ONLY_ONLY: Partial<Record<FieldEntity, readonly string[]>> = { DEAL: ['amount', 'ownerId'] };
 
 /** 审计对象类型对应的字段权限对象 / field-security entity of each audit entity type */
 export const AUDIT_ENTITY: Record<string, FieldEntity> = { lead: 'LEAD', account: 'ACCOUNT', contact: 'CONTACT', deal: 'DEAL' };
@@ -128,7 +137,15 @@ export function maskPage<P extends { items: unknown[] }>(ctx: AuthContext, entit
 function norm(v: unknown): unknown {
   if (v === undefined || v === '') return null;
   if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (v instanceof Prisma.Decimal) return v.toFixed(2);
   return v;
+}
+
+/** 金额字段的规范值：按数值比较，"100" 与 "100.00" 相同（只用于金额，避免把 "0571" 与 "571" 这类文本视为相同）/ comparable amount value, by number (amounts only, so text such as "0571" and "571" never match) */
+function normAmount(v: unknown): unknown {
+  if (typeof v === 'string' && /^\d{1,16}(\.\d{1,2})?$/.test(v)) return new Prisma.Decimal(v).toFixed(2);
+  if (typeof v === 'number' && Number.isFinite(v)) return new Prisma.Decimal(v).toFixed(2);
+  return norm(v);
 }
 
 /**
@@ -149,7 +166,10 @@ export function assertFieldWrites(ctx: AuthContext, entity: FieldEntity, input: 
     if (access === 'HIDDEN') {
       if (current !== null || norm(input[field]) !== null) errors[field] = ['field_hidden'];
     }
-    else if (JSON.stringify(norm(input[field])) !== JSON.stringify(norm(current?.[field]))) errors[field] = ['field_read_only'];
+    else {
+      const n = field === 'amount' ? normAmount : norm;
+      if (JSON.stringify(n(input[field])) !== JSON.stringify(n(current?.[field]))) errors[field] = ['field_read_only'];
+    }
   }
   if (Object.keys(errors).length) throw new ApiError(403, 'FORBIDDEN', 'Field not editable', errors);
 }

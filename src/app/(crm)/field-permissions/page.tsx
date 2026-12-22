@@ -20,6 +20,8 @@ interface FieldRow {
   label?: string;
   isActive?: boolean;
   required?: boolean;
+  /** 只能设为只读（商机金额、负责人）/ read-only at most (deal amount and owner) */
+  readOnlyOnly?: boolean;
 }
 interface RoleRow {
   key: string;
@@ -125,6 +127,7 @@ export default function FieldPermissionsPage() {
                 {f.custom && <Tag>{t('fieldPerms.custom')}</Tag>}
                 {f.custom && f.isActive === false && <Tag color="default">{t('fieldPerms.inactive')}</Tag>}
                 {f.required && <Typography.Text type="secondary">{t('fieldPerms.required')}</Typography.Text>}
+                {f.readOnlyOnly && <Typography.Text type="secondary">{t('fieldPerms.readOnlyOnly')}</Typography.Text>}
               </Space>
             ),
           },
@@ -139,7 +142,7 @@ export default function FieldPermissionsPage() {
                 size="small"
                 aria-label={label(f)}
                 data-testid={`field-perm-${f.field}`}
-                options={ACCESS.map((a) => ({ value: a, label: t(`fieldPerms.${a}` as MessageKey) }))}
+                options={ACCESS.filter((a) => !(f.readOnlyOnly && a === 'HIDDEN')).map((a) => ({ value: a, label: t(`fieldPerms.${a}` as MessageKey) }))}
               />
             ),
           },

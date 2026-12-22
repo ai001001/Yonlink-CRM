@@ -17,6 +17,7 @@ import { audit, by, setActor } from '../audit';
 import type { AuthContext } from '../auth';
 import { prisma } from '../db';
 import { ApiError, notFound } from '../errors';
+import { accessOf } from '../field-security';
 import { assertCanUpdate, visible } from '../permissions';
 import { assertIdNotLocked } from './record-locks';
 import { readableDeals, territoryReadScope } from './territory-rules';
@@ -68,6 +69,9 @@ async function recalc(tx: Prisma.TransactionClient, ctx: AuthContext, dealId: st
   const sum = await tx.dealLineItem.aggregate({ where: { organizationId: ctx.organizationId, dealId }, _sum: { lineTotal: true } });
   const amount = sum._sum.lineTotal ?? new Prisma.Decimal(0);
   if (!amount.equals(before)) {
+    // 金额只读的角色不能通过产品明细改变金额（事务内抛错，明细改动一并回滚）
+    // roles with a read-only amount cannot move it through line items (thrown inside the transaction, so it rolls back)
+    if (accessOf(ctx, 'DEAL', 'amount') !== 'EDIT') throw new ApiError(403, 'FORBIDDEN', 'Field not editable', { amount: ['field_read_only'] });
     await setActor(tx, ctx);
     await tx.deal.update({ where: { id: dealId }, data: { amount } });
     await audit(tx, { ...by(ctx), action: 'deal.update', entityType: 'deal', entityId: dealId, changes: { fields: { amount: [before.toString(), amount.toString()] }, via: 'deal.items' } });

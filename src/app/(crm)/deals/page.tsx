@@ -47,6 +47,7 @@ import type { Deal } from '@/lib/types';
 import { CLOSED_STAGES, usePipelines, DEAL_STAGES, CUSTOM_STAGES, OPEN_DEAL_STAGES } from '@/lib/pipelines';
 import { CustomFieldItems, CustomFieldValues, useCustomFields } from '@/components/CustomFields';
 import { FieldGuard, visibleIn } from '@/components/FieldGuard';
+import { fieldReadOnly } from '@/lib/field-access';
 import { TerritoryFilter, useTerritoryOptions } from '@/components/Territories';
 import { MacroRunner } from '@/components/Macros';
 import { BlueprintPanel, useBlueprintStatus } from '@/components/Blueprint';
@@ -389,13 +390,15 @@ export default function DealsPage() {
               <RecordSelect resource="/api/accounts" initialLabel={editing && editing !== 'new' ? editing.account.name : cloneFrom?.account.name} />
             </Form.Item>
             <div className="form-row">
-              <Form.Item
-                name="amount"
-                label={t('deals.amount')}
-                rules={[{ pattern: /^\d{1,16}(\.\d{1,2})?$/, message: t('deals.invalidAmount') }]}
-              >
-                <InputNumber<string> stringMode min="0" precision={2} style={{ width: '100%' }} disabled={amountLocked} />
-              </Form.Item>
+              <FieldGuard entity="DEAL" field="amount">
+                <Form.Item
+                  name="amount"
+                  label={t('deals.amount')}
+                  rules={[{ pattern: /^\d{1,16}(\.\d{1,2})?$/, message: t('deals.invalidAmount') }]}
+                >
+                  <InputNumber<string> stringMode min="0" precision={2} style={{ width: '100%' }} disabled={amountLocked || fieldReadOnly('DEAL', 'amount')} />
+                </Form.Item>
+              </FieldGuard>
               <Form.Item name="currency" label={t('deals.currency')}>
                 <Select options={currencyOptions} disabled={amountLocked} />
               </Form.Item>
@@ -421,9 +424,11 @@ export default function DealsPage() {
                   <DatePicker style={{ width: '100%' }} />
                 </Form.Item>
               </FieldGuard>
-              <Form.Item name="ownerId" label={t('common.owner')} extra={perm.canAssign ? undefined : t('common.ownerLocked')}>
-                <Select allowClear={perm.canAssign} disabled={!perm.canAssign} options={owners.map((u) => ({ value: u.id, label: u.name }))} />
-              </Form.Item>
+              <FieldGuard entity="DEAL" field="ownerId">
+                <Form.Item name="ownerId" label={t('common.owner')} extra={perm.canAssign ? undefined : t('common.ownerLocked')}>
+                  <Select allowClear={perm.canAssign} disabled={!perm.canAssign || fieldReadOnly('DEAL', 'ownerId')} options={owners.map((u) => ({ value: u.id, label: u.name }))} />
+                </Form.Item>
+              </FieldGuard>
             </div>
             <FieldGuard entity="DEAL" field="campaignId">
               <Form.Item name="campaignId" label={t('campaigns.source')}>

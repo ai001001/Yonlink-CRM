@@ -8,6 +8,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import * as me from '@/app/api/auth/me/route';
 import * as customFields from '@/app/api/custom-fields/route';
 import * as fieldPerms from '@/app/api/field-permissions/route';
+import * as dealBulk from '@/app/api/deals/bulk/route';
+import * as dealItem from '@/app/api/deals/[id]/route';
+import * as dealItems from '@/app/api/deals/[id]/items/route';
+import * as deals from '@/app/api/deals/route';
+import * as accounts from '@/app/api/accounts/route';
+import * as products from '@/app/api/products/route';
 import * as leadItem from '@/app/api/leads/[id]/route';
 import * as leads from '@/app/api/leads/route';
 import * as roles from '@/app/api/roles/route';
@@ -42,7 +48,11 @@ describe('field permissions R1 settings', () => {
     expect(s.fields[5]).toMatchObject({ custom: true, label: '预算', isActive: true, required: false });
     expect(s.roles.map((r: { key: string }) => r.key)).toEqual(['MANAGER', 'SALES', 'READONLY', role.id]);
     expect(s.rules).toEqual({});
-    expect((await settings('DEAL')).json.fields.map((f: { field: string }) => f.field)).toEqual(['description']);
+    expect((await settings('DEAL')).json.fields).toEqual([
+      { field: 'description', custom: false, readOnlyOnly: false },
+      { field: 'amount', custom: false, readOnlyOnly: true },
+      { field: 'ownerId', custom: false, readOnlyOnly: true },
+    ]);
     // 只有能管理用户的角色可读写 / only user managers may read and write
     for (const u of [mgr, sales]) {
       expect((await settings('LEAD', u.token)).status).toBe(403);
@@ -86,7 +96,10 @@ describe('field permissions R1 settings', () => {
     await expect(raw('SALES', role.id, 'LEAD', 'phone')).rejects.toThrow(/field_permissions_check/);
     await expect(raw(null, null, 'LEAD', 'phone')).rejects.toThrow(/field_permissions_check/);
     await expect(raw('SALES', null, 'LEAD', 'name')).rejects.toThrow(/field_permissions_check/);
+    // 商机金额、负责人不能“隐藏”（数据库同样拒绝）/ deal amount and owner can never be hidden (the database refuses too)
     await expect(raw('SALES', null, 'DEAL', 'amount')).rejects.toThrow(/field_permissions_check/);
+    await expect(raw('SALES', null, 'DEAL', 'ownerId')).rejects.toThrow(/field_permissions_check/);
+    await expect(raw('SALES', null, 'DEAL', 'stage')).rejects.toThrow(/field_permissions_check/);
     await expect(raw('SALES', null, 'LEAD', 'title')).rejects.toThrow(/field_permissions_role_key/);
   });
 });
@@ -171,5 +184,49 @@ describe('field permissions R1 writing', () => {
     await prisma.customRole.delete({ where: { id: role.id } });
     expect(await prisma.fieldPermission.count({ where: { customRoleId: role.id } })).toBe(0);
     expect(await prisma.fieldPermission.count({ where: { organizationId: a.org.id, role: 'SALES' } })).toBe(1);
+  });
+});
+
+describe('field permissions R1 deal amount and owner', () => {
+  it('商机金额与负责人只读：编辑、指派、产品明细、批量修改都受限，管理员不受限 / read-only deal amount and owner across edit, assign, line items and bulk; admins unrestricted', async () => {
+    // 财务角色：可修改全部记录、也能指派（用来确认拦截来自字段规则，而不是缺少指派权限）
+    // a finance role that may update everything and even assign (so refusals come from the field rules, not a missing permission)
+    const role = (await call(roles.POST, { token: a.token, body: { name: '财务', baseRole: 'READONLY', permissions: ['record.read.all', 'record.update.all', 'owner.assign'] } })).json;
+    const fin = await addUser(a.org.id, 'READONLY', '财务');
+    await call(userItem.PATCH, { token: a.token, params: { id: fin.user.id }, body: { customRoleId: role.id }, method: 'PATCH' });
+    // “隐藏”不允许 / hidden is not allowed
+    const hid = await put({ entity: 'DEAL', customRoleId: role.id, rules: { amount: 'HIDDEN', ownerId: 'HIDDEN' } });
+    expect(hid.status).toBe(400);
+    expect(hid.json.error.details).toEqual({ 'rules.amount': ['hidden_not_allowed'], 'rules.ownerId': ['hidden_not_allowed'] });
+    expect((await put({ entity: 'DEAL', customRoleId: role.id, rules: { amount: 'READ_ONLY', ownerId: 'READ_ONLY' } })).status).toBe(200);
+    expect((await call(me.GET, { token: fin.token })).json.fieldAccess).toEqual({ DEAL: { amount: 'READ_ONLY', ownerId: 'READ_ONLY' } });
+
+    const acc = (await call(accounts.POST, { token: a.token, body: { name: '客户甲' } })).json;
+    const deal = (await call(deals.POST, { token: a.token, body: { name: '商机甲', accountId: acc.id, amount: '100', ownerId: sales.user.id } })).json;
+    const patch = (body: object, token = fin.token) => call(dealItem.PATCH, { token, params: { id: deal.id }, body, method: 'PATCH' });
+    // 金额：数值相同可以（"100" 与 "100.00"），不同拒绝；负责人：相同可以，不同拒绝；其他字段照常
+    // amount: the same value passes ("100" vs "100.00"), a change is refused; owner likewise; other fields change as usual
+    expect((await patch({ amount: '100.00', ownerId: sales.user.id, description: '已核对' })).status).toBe(200);
+    expect((await patch({ amount: '1.00' })).json.error.details).toEqual({ amount: ['field_read_only'] });
+    expect((await patch({ ownerId: mgr.user.id })).json.error.details).toEqual({ ownerId: ['field_read_only'] });
+    expect((await patch({ ownerId: null })).json.error.details).toEqual({ ownerId: ['field_read_only'] });
+    // 产品明细会改变金额：一并拒绝且不留下明细 / line items move the amount: refused, and no item is left behind
+    const product = (await call(products.POST, { token: a.token, body: { sku: 'P-FIN', name: '产品', unitPrice: '50' } })).json;
+    const item = await call(dealItems.POST, { token: fin.token, params: { id: deal.id }, body: { productId: product.id, quantity: '1' } });
+    expect(item.status).toBe(403);
+    expect(item.json.error.details).toEqual({ amount: ['field_read_only'] });
+    expect(await prisma.dealLineItem.count({ where: { dealId: deal.id } })).toBe(0);
+    // 批量修改金额、批量指派：逐条失败 / mass update of the amount and bulk assign fail per record
+    const bulkAmount = (await call(dealBulk.POST, { token: fin.token, body: { action: 'update', ids: [deal.id], field: 'amount', value: '5' } })).json;
+    expect(bulkAmount.succeeded).toEqual([]);
+    expect(bulkAmount.failed).toHaveLength(1);
+    const bulkAssign = (await call(dealBulk.POST, { token: fin.token, body: { action: 'assign', ids: [deal.id], ownerId: mgr.user.id } })).json;
+    expect(bulkAssign.failed).toHaveLength(1);
+    expect(await prisma.deal.findUniqueOrThrow({ where: { id: deal.id } })).toMatchObject({ ownerId: sales.user.id, description: '已核对' });
+    expect((await prisma.deal.findUniqueOrThrow({ where: { id: deal.id } })).amount.toFixed(2)).toBe('100.00');
+    // 管理员与经理（无规则）不受影响 / admins and managers (no rules) are unaffected
+    expect((await patch({ amount: '200' }, a.token)).status).toBe(200);
+    expect((await call(dealItems.POST, { token: mgr.token, params: { id: deal.id }, body: { productId: product.id, quantity: '2' } })).status).toBe(201);
+    expect((await patch({ ownerId: mgr.user.id }, mgr.token)).status).toBe(200);
   });
 });
