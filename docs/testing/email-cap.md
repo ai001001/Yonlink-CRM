@@ -31,7 +31,8 @@
 结果：**14 个文件 169/169 通过**。原始输出：[results/email-cap-r2-integration.txt](results/email-cap-r2-integration.txt)
 
 ## 第三轮：回归测试
-R3_PLACEHOLDER
+命令：`bash scripts/regression.sh email-cap`
+结果：**第 1 次通过**：lint、typecheck 通过；241 个测试文件 1578/1578；两种构建成功；端到端 195/195。原始输出：[results/email-cap-r3-regression.txt](results/email-cap-r3-regression.txt)
 
 ### 失败与修复
 - **测试写法**：新用例起初直接把投递记录改为“失败”，违反投递表的一致性约束（失败必须有失败时间，并已清除密文）。改为按系统实际的失败写法设置后通过。
