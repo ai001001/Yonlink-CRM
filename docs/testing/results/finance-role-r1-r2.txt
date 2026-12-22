@@ -1,0 +1,29 @@
+# 财务自定义角色（本地测试库 yonlink_orgtest，2026-12-22）
+== 第一次运行 first run
+已建立角色 / role created: 财务
+已分配 / assigned: wujiu@ixai.online
+== 再次运行 re-run
+已更新角色 / role updated: 财务
+已分配，跳过 / already assigned: wujiu@ixai.online
+== 有效权限 effective permissions
+吴九: 系统角色=READONLY 自定义角色=财务
+record.read.all: 有 / yes
+record.update.all: 有 / yes
+purchase.read: 有 / yes
+record.create: 无 / no
+record.delete: 无 / no
+data.export: 无 / no
+owner.assign: 无 / no
+quote.approve: 无 / no
+user.manage: 无 / no
+审计 audit: user.update, role.create
+
+# R2 端到端（本地演示库，给周会计分配同一角色）/ end to end on the local demo org
+已建立角色 / role created: 财务
+已分配 / assigned: viewer@demo.yonlink.test
+发票 invoice: 第一张未付款发票 总计=60078 已收=0
+登记收款 100 record payment: 201
+收款后 after: PARTIALLY_PAID 已收=100
+新建线索 create lead: 403
+删除线索 delete lead: 403
+导出 export: 403
