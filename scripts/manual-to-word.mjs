@@ -194,6 +194,15 @@ for (const f of chapters) {
   all.push(blocks);
   console.log('已生成 / generated:', f.replace(/\.md$/, '.docx'));
 }
+// 附录：上线与运维相关的操作文档，单独生成 Word（不并入全册）/ appendices: operations documents, generated as separate Word files (not in the full volume)
+const appendices = [
+  ['deploy/正式组织切换.md', '附录A-正式组织切换.docx'],
+  ['import/导入方案.md', '附录B-数据导入方案.docx'],
+];
+for (const [from, to] of appendices) {
+  writeFileSync(join(out, to), await Packer.toBuffer(document([convert(readFileSync(join(root, 'docs', from), 'utf8'))])));
+  console.log('已生成 / generated:', to);
+}
 // 全册：封面 + 目录说明 + 各章 / the full volume: cover, contents note, chapters
 const cover = [
   new Paragraph({ children: [], spacing: { before: 3000 } }),

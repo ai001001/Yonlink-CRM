@@ -1,6 +1,6 @@
 # 永联CRM 使用手册
 
-适用版本：2026-12 上线版本（功能冻结后）。系统地址：https://yonlink-crm.ixai.online 。手册按“入职 → 日常使用”组织，每章开头标明适用角色。第 7–11 章是按岗位编写的图文操作手册，截图来自演示组织（数据均为【演示】数据），由 `npx tsx scripts/manual-screenshots.ts` 在本地演示库上重新生成。每章都有 Word 版本，位于 [word/](word/) 目录，由 `node scripts/manual-to-word.mjs` 从本目录的 Markdown 生成。
+适用版本：2026-12 上线版本（功能冻结后）。系统地址：https://yonlink-crm.ixai.online 。手册按“入职 → 日常使用”组织，每章开头标明适用角色。第 7–11 章是按岗位编写的图文操作手册，截图来自演示组织（数据均为【演示】数据），由 `npx tsx scripts/manual-screenshots.ts` 在本地演示库上重新生成。每章都有 Word 版本，位于 [word/](word/) 目录，由 `node scripts/manual-to-word.mjs` 从本目录的 Markdown 生成；同一目录另有附录 A《正式组织切换》、附录 B《数据导入方案》的 Word 版。
 
 | 章节 | 内容 | 主要读者 |
 |---|---|---|

@@ -1,0 +1,33 @@
+== accounts 预检 dry run
+{"dryRun":true,"total":5,"valid":3,"created":0,"updated":0,"assignedByRule":0,"duplicates":[],"errors":[{"row":5,"field":"name","reason":"required"},{"row":6,"field":"industry","reason":"invalid_value"}],"unknownColumns":[]}
+== accounts 导入 import
+{"dryRun":false,"total":5,"valid":3,"created":3,"updated":0,"assignedByRule":0,"duplicates":[],"errors":[{"row":5,"field":"name","reason":"required"},{"row":6,"field":"industry","reason":"invalid_value"}],"unknownColumns":[],"batchId":"b32de733-a280-4c3b-9580-f57ef5ec5ad9"}
+== contacts 预检 dry run
+{"dryRun":true,"total":3,"valid":2,"created":0,"updated":0,"assignedByRule":0,"duplicates":[],"errors":[{"row":4,"field":"accountName","reason":"account_not_found"}],"unknownColumns":[]}
+== contacts 导入 import
+{"dryRun":false,"total":3,"valid":2,"created":2,"updated":0,"assignedByRule":0,"duplicates":[],"errors":[{"row":4,"field":"accountName","reason":"account_not_found"}],"unknownColumns":[],"batchId":"69dd3502-c03c-4741-b2f9-4aa3094b701c"}
+== leads 预检 dry run
+{"dryRun":true,"total":3,"valid":2,"created":0,"updated":0,"assignedByRule":0,"duplicates":[],"errors":[{"row":4,"field":"status","reason":"invalid_value"}],"unknownColumns":[]}
+== leads 导入 import
+{"dryRun":false,"total":3,"valid":2,"created":2,"updated":0,"assignedByRule":0,"duplicates":[],"errors":[{"row":4,"field":"status","reason":"invalid_value"}],"unknownColumns":[],"batchId":"a4f62f61-8dec-46fe-b2af-4caa03d6cddf"}
+== deals 预检 dry run
+{"dryRun":true,"total":2,"valid":1,"created":0,"updated":0,"assignedByRule":0,"duplicates":[],"errors":[{"row":3,"field":"expectedCloseDate","reason":"invalid"}],"unknownColumns":[]}
+== deals 导入 import
+{"dryRun":false,"total":2,"valid":1,"created":1,"updated":0,"assignedByRule":0,"duplicates":[],"errors":[{"row":3,"field":"expectedCloseDate","reason":"invalid"}],"unknownColumns":[],"batchId":"b60bfa79-de40-4d14-b3a4-467aee552ce6"}
+== 导入后条数 counts after import: accounts=3 leads=2 deals=1
+== accounts 重复导入预检 re-import dry run
+{"dryRun":true,"total":5,"valid":0,"created":0,"updated":0,"assignedByRule":0,"duplicates":[{"row":2,"value":"【演示】导入演练·华东涡轮配件有限公司"},{"row":3,"value":"【演示】导入演练·华南重卡维修中心"},{"row":4,"value":"【演示】导入演练·西北动力再制造厂"}],"errors":[{"row":5,"field":"name","reason":"required"},{"row":6,"field":"industry","reason":"invalid_value"}],"unknownColumns":[]}
+== 撤销线索导入 undo leads batch
+{"removed":2,"skipped":{}}
+== 撤销客户导入（其下已有联系人与商机）undo accounts batch with dependents
+{"removed":2,"skipped":{"in_use":1}}
+== 撤销后条数 counts after undo: accounts=1 leads=0 deals=1
+== 按“商机 → 联系人 → 客户”顺序撤销 undo in order deals → contacts → accounts
+{"removed":1,"skipped":{}}
+{"removed":0,"skipped":{"gone":2}}
+{"error":{"code":"CONFLICT","message":"Already undone","details":{"batch":["already_undone"]}}}
+== 最终条数 final counts: accounts=1 leads=0 deals=0 contacts=1
+== 残留（先撤销客户导致）手工删除 leftover removed by hand (caused by undoing accounts first)
+ contact 204
+ account 204
+== 清理后 after cleanup: accounts=0
