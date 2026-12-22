@@ -1,0 +1,24 @@
+== 账号与汇报关系 accounts and reporting lines
+孙七	sunqi@ixai.online	SALES	上级=陈二
+李四	lisi@ixai.online	SALES	上级=张三
+刘一	liuyi@ixai.online	ADMIN	上级=—
+王五	wangwu@ixai.online	SALES	上级=张三
+郑十	zhengshi@ixai.online	ADMIN	上级=陈二
+陈二	chener@ixai.online	MANAGER	上级=刘一
+吴九	wujiu@ixai.online	READONLY	上级=陈二
+赵六	zhaoliu@ixai.online	SALES	上级=张三
+周八	zhouba@ixai.online	SALES	上级=孙七
+张三	zhangsan@ixai.online	MANAGER	上级=陈二
+== 审计 user.create 条数 audit entries: 10/10
+== 用初始密码登录 sign in with initial passwords (只记录状态 / status only)
+刘一	首字母大写邮箱登录 capitalized email login: 200
+陈二	首字母大写邮箱登录 capitalized email login: 200
+郑十	首字母大写邮箱登录 capitalized email login: 200
+张三	首字母大写邮箱登录 capitalized email login: 200
+李四	首字母大写邮箱登录 capitalized email login: 200
+王五	首字母大写邮箱登录 capitalized email login: 200
+赵六	首字母大写邮箱登录 capitalized email login: 200
+孙七	首字母大写邮箱登录 capitalized email login: 200
+周八	首字母大写邮箱登录 capitalized email login: 200
+吴九	首字母大写邮箱登录 capitalized email login: 200
+错误密码 wrong password: 401

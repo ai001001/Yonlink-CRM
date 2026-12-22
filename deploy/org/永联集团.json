@@ -1,0 +1,15 @@
+{
+  "organization": "永联集团",
+  "users": [
+    { "name": "刘一", "email": "Liuyi@ixai.online", "role": "ADMIN", "title": "董事长", "reportsTo": null },
+    { "name": "陈二", "email": "Chener@ixai.online", "role": "MANAGER", "title": "总经理", "reportsTo": "Liuyi@ixai.online" },
+    { "name": "郑十", "email": "Zhengshi@ixai.online", "role": "ADMIN", "title": "行政与系统管理员", "reportsTo": "Chener@ixai.online" },
+    { "name": "张三", "email": "Zhangsan@ixai.online", "role": "MANAGER", "title": "销售经理", "reportsTo": "Chener@ixai.online" },
+    { "name": "李四", "email": "Lisi@ixai.online", "role": "SALES", "title": "销售代表", "reportsTo": "Zhangsan@ixai.online" },
+    { "name": "王五", "email": "Wangwu@ixai.online", "role": "SALES", "title": "销售代表", "reportsTo": "Zhangsan@ixai.online" },
+    { "name": "赵六", "email": "Zhaoliu@ixai.online", "role": "SALES", "title": "销售代表", "reportsTo": "Zhangsan@ixai.online" },
+    { "name": "孙七", "email": "Sunqi@ixai.online", "role": "SALES", "title": "客服主管", "reportsTo": "Chener@ixai.online" },
+    { "name": "周八", "email": "Zhouba@ixai.online", "role": "SALES", "title": "客服专员", "reportsTo": "Sunqi@ixai.online" },
+    { "name": "吴九", "email": "Wujiu@ixai.online", "role": "READONLY", "title": "财务", "reportsTo": "Chener@ixai.online" }
+  ]
+}

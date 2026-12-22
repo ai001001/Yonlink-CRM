@@ -1,0 +1,8 @@
+# 正式组织开通脚本 R1 功能测试（本地全新空库 yonlink_orgtest，2026-12-22）
+== 第一次运行 first run
+组织 / organization: 永联集团；新建账号 / accounts created: 10；已存在跳过 / skipped: 0
+== 再次运行 re-run
+组织 / organization: 永联集团；新建账号 / accounts created: 0；已存在跳过 / skipped: 10
+== 凭据文件 credentials file: perms=600 rows=10; re-run rows=0
+== 拒绝覆盖 refuse overwrite
+CREDENTIALS_OUT 已存在，不覆盖
