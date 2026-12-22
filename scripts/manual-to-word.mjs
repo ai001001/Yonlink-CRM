@@ -1,10 +1,11 @@
 /**
  * 使用手册转 Word：把 docs/manual 下的 Markdown 章节逐章转换为 Word（docs/manual/word/），并合并生成全册。
  * 支持手册用到的 Markdown 子集：标题（# 至 ####）、段落、无序与有序列表（含缩进层级）、表格、引用、代码块，以及行内的
- * 粗体、行内代码与链接（链接只保留文字）。手册内容更新后重新运行即可，Word 版本不单独编辑。
+ * 粗体、行内代码与链接（链接只保留文字），以及独占一行的图片 ![图题](images/x.png)（按页宽缩放，图题显示在图下方）。手册内容更新后重新运行即可，Word 版本不单独编辑。
  * Manual to Word: converts each Markdown chapter in docs/manual into Word (docs/manual/word/) and builds a combined
  * volume. Supports the Markdown subset the manual uses: headings (# to ####), paragraphs, bullet and numbered lists
- * (with indent levels), tables, quotes, code blocks, and inline bold, inline code and links (text only). Re-run after
+ * (with indent levels), tables, quotes, code blocks, inline bold, inline code and links (text only), and images on
+ * their own line ![caption](images/x.png) (scaled to the page width, caption below). Re-run after
  * editing the manual; the Word files are never edited by hand.
  *
  * 用法 / usage: node scripts/manual-to-word.mjs
@@ -12,7 +13,7 @@
 import { readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  AlignmentType, BorderStyle, Document, Footer, HeadingLevel, LevelFormat, Packer, PageBreak, PageNumber, Paragraph,
+  AlignmentType, BorderStyle, ImageRun, Document, Footer, HeadingLevel, LevelFormat, Packer, PageBreak, PageNumber, Paragraph,
   ShadingType, Table, TableCell, TableRow, TextRun, WidthType,
 } from 'docx';
 
@@ -41,6 +42,25 @@ function inline(text, base = {}) {
   }
   if (last < text.length) runs.push(new TextRun({ text: text.slice(last), font: FONT, ...base }));
   return runs;
+}
+
+/** PNG 尺寸（像素）/ PNG size in pixels */
+function pngSize(buf) {
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+}
+
+/** 图片段落与图题：按内容宽度等比缩放 / an image paragraph and its caption, scaled to the content width */
+function image(caption, path) {
+  const data = readFileSync(join(src, path));
+  const { width, height } = pngSize(data);
+  // 内容宽度 DXA 转像素（96 DPI）/ content width from DXA to pixels at 96 DPI
+  const maxWidth = Math.floor((CONTENT_WIDTH / 1440) * 96);
+  const w = Math.min(maxWidth, width);
+  const h = Math.round((height * w) / width);
+  return [
+    new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 120, after: 60 }, children: [new ImageRun({ type: 'png', data, transformation: { width: w, height: h }, altText: { title: caption, description: caption, name: caption } })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: caption, font: FONT, size: 18, color: '595959' })] }),
+  ];
 }
 
 /** 表格 / a table */
@@ -91,6 +111,12 @@ function convert(md) {
       i++;
       continue;
     }
+    const img = /^!\[([^\]]*)\]\(([^)]+\.png)\)\s*$/.exec(line.trim());
+    if (img) {
+      blocks.push(...image(img[1], img[2]));
+      i++;
+      continue;
+    }
     const h = /^(#{1,4}) (.*)$/.exec(line);
     if (h) {
       const level = [HeadingLevel.TITLE, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][h[1].length - 1];
@@ -126,7 +152,7 @@ function convert(md) {
     // 普通段落（连续行合并）/ a paragraph (consecutive lines joined)
     let text = line.trim();
     i++;
-    while (i < lines.length && lines[i].trim() && !/^(#|\||```|>|\s*([-*]|\d+\.) )/.test(lines[i])) text += lines[i++].trim();
+    while (i < lines.length && lines[i].trim() && !/^(#|\||```|>|!\[|\s*([-*]|\d+\.) )/.test(lines[i])) text += lines[i++].trim();
     blocks.push(new Paragraph({ children: inline(text), spacing: { after: 120 } }));
   }
   return blocks;

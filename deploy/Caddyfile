@@ -1,7 +1,8 @@
 # 永联CRM 公网入口 / Yonlink-CRM public entry
 # 域名使用 sslip.io（解析到服务器公网 IP），Caddy 自动 HTTPS
 # The host is an sslip.io name resolving to the server IP; Caddy provides automatic HTTPS
-132-226-98-75.sslip.io {
+# 正式域名（2026-12-22）与原 sslip.io 地址使用同一配置 / the production domain (2026-12-22) shares the config with the sslip.io address
+yonlink-crm.ixai.online, 132-226-98-75.sslip.io {
 	encode gzip
 	# 请求体上限：附件上传为 11MB（文件上限 10MB 加表单开销），其他接口 1MB（导入文件在应用中限制在约 1MB）
 	# Body limits: attachment uploads 11MB (10MB files plus form overhead); everything else 1MB (imports are capped at
