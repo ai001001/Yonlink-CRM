@@ -23,7 +23,7 @@
 ## 三轮测试
 - R1 功能：[results/password-change-r1-functional.txt](results/password-change-r1-functional.txt)（本功能、两步验证、权限、自定义角色、共享、登录、个人设置，7 文件 36/36）
 - R2 集成：[results/password-change-r2-integration.txt](results/password-change-r2-integration.txt)（同上范围，7 文件 56/56）
-- R3 回归：`scripts/regression.sh password-change` → [results/password-change-r3-regression.txt](results/password-change-r3-regression.txt)
+- R3 回归：`scripts/regression.sh password-change` → **PASS**（lint、typecheck、243 文件 1584/1584、静态导出、生产构建、E2E 196/196）[results/password-change-r3-regression.txt](results/password-change-r3-regression.txt)
 
 ## 对现有用例的调整
 个人设置、两步验证、自定义角色三个端到端用例会用管理员新建的账号登录，现在先完成首次改密（`e2e/helpers.ts` 的 `changeInitialPassword`），其余断言不变。
