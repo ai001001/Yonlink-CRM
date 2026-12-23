@@ -28,4 +28,5 @@
 - R3 回归：`scripts/regression.sh registration`
   - 第 1 次：FAIL，[results/registration-r3-regression-run1-fail.txt](results/registration-r3-regression-run1-fail.txt)。单元/集成 1587/1588，唯一失败是英文文案里写了“【演示】”（违反“英文不含中文”），已修复；E2E 197/197。
   - 第 2 次（修复后，规则允许的唯一一次重跑）：FAIL，[results/registration-r3-regression.txt](results/registration-r3-regression.txt)。lint、typecheck、单元/集成 1588/1588、两种构建通过；E2E 195/197。失败的 `approval-processes.spec.ts`“提交审批并由经理批准”（审批对话框 5 秒内未关闭）与 `mobile.spec.ts`“客户详情、电话可点拨”（5 秒内未找到电话链接）都是演示组织中的流程，不经过注册代码；当时机器负载约 4.7（2 核）。
-  - 诊断：随后单独运行这两个文件，8/8 通过（负载约 3.7）。判断为已知的高负载偶发超时，不是本功能引起。按规则不再重跑，是否上线由负责人决定。
+  - 诊断：随后单独运行这两个文件，8/8 通过（负载约 3.7）。判断为已知的高负载偶发超时，不是本功能引起。按规则不再重跑。
+  - 2026-12-23 负责人决定：按现结果上线。
