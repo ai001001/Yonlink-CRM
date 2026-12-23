@@ -34,7 +34,7 @@ export const userUpdateSchema = z.strictObject({ name: requiredText(100), role: 
 /** 重置密码 / Reset password */
 export const passwordResetSchema = z.strictObject({ password });
 
-const select = { id: true, name: true, email: true, role: true, customRoleId: true, customRole: { select: { id: true, name: true } }, reportsToId: true, reportsTo: { select: { id: true, name: true } }, mfaEnabledAt: true, isActive: true, isDemo: true, createdAt: true } satisfies Prisma.UserSelect;
+const select = { id: true, name: true, email: true, role: true, mustChangePassword: true, customRoleId: true, customRole: { select: { id: true, name: true } }, reportsToId: true, reportsTo: { select: { id: true, name: true } }, mfaEnabledAt: true, isActive: true, isDemo: true, createdAt: true } satisfies Prisma.UserSelect;
 
 /**
  * 本组织全部用户（含停用）。
@@ -58,7 +58,8 @@ export async function createUser(ctx: AuthContext, input: z.infer<typeof userCre
   return prisma.$transaction(async (tx) => {
     const reportsToId = await checkReportsTo(tx, ctx, null, input.reportsToId ?? null);
     const user = await tx.user.create({
-      data: { organizationId: ctx.organizationId, name: input.name, email: input.email, role: input.role, customRoleId, reportsToId, passwordHash },
+      // 管理员设置的初始密码：本人首次登录须修改 / an admin-set initial password: the user changes it on first sign-in
+      data: { organizationId: ctx.organizationId, name: input.name, email: input.email, role: input.role, customRoleId, reportsToId, passwordHash, mustChangePassword: true },
       select,
     });
     await audit(tx, { ...by(ctx), action: 'user.create', entityType: 'user', entityId: user.id, changes: { after: snapshot('user', user) } });
@@ -174,7 +175,7 @@ export async function resetPassword(ctx: AuthContext, id: string, input: z.infer
   await requireUser(ctx, id);
   const passwordHash = await hashPassword(input.password);
   await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id }, data: { passwordHash } });
+    await tx.user.update({ where: { id }, data: { passwordHash, mustChangePassword: true } });
     await tx.session.deleteMany({ where: { userId: id } });
     await audit(tx, { ...by(ctx), action: 'user.reset_password', entityType: 'user', entityId: id });
   });

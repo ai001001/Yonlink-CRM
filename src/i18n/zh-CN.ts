@@ -2918,6 +2918,8 @@ export const zhCN = {
   'mfa.backToPassword': '返回重新输入密码',
   'mfa.requiredByOrg': '组织要求启用两步验证，不能关闭。',
   'mfa.requiredSetup': '组织要求启用两步验证。',
+  'profile.changeRequiredScreen': '你正在使用管理员设置的初始或重置密码。请先修改为只有你自己知道的新密码，完成后即可正常使用。',
+  'users.mustChangePassword': '待改密码',
   'mfa.requiredScreen': '组织要求所有用户启用两步验证。请先完成设置，完成后即可正常使用。',
   'mfa.notConfigured': '服务器尚未配置两步验证的加密密钥，暂不能使用。',
   'mfa.demoAccount': '演示账号不能启用两步验证。',

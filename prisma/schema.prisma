@@ -190,6 +190,8 @@ model User {
   isActive                 Boolean                   @default(true) @map("is_active")
   /// 演示账号：仅在 DEMO_LOGIN_ENABLED=1 时可免密一键登录 / demo account: password-less login only when DEMO_LOGIN_ENABLED=1
   isDemo                   Boolean                   @default(false) @map("is_demo")
+  /// 须修改密码：管理员设置的初始或重置密码，本人修改前只能访问改密码与退出 / must change password: an admin-set initial or reset password; until changed only the change and sign-out are allowed
+  mustChangePassword       Boolean                   @default(false) @map("must_change_password")
   createdAt                DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization             Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)

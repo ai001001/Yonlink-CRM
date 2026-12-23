@@ -36,6 +36,8 @@ export interface AuthContext {
   access?: RecordAccess;
   /** 组织要求两步验证而本人尚未启用：只能访问个人设置中的两步验证与退出 / the organization requires two-step verification and the user has not set it up: only the setup and sign-out are allowed */
   mfaSetupRequired?: boolean;
+  /** 须修改管理员设置的初始或重置密码：只能访问改密码、个人信息与退出 / an admin-set password must be changed first: only the change, profile and sign-out are allowed */
+  passwordChangeRequired?: boolean;
   /** 请求来源（用于审计）/ request origin (for auditing) */
   meta?: RequestMeta;
   /** 当前会话 ID（修改密码、退出其他设备时保留当前会话）/ current session id (kept when changing the password or signing out elsewhere) */
@@ -242,14 +244,14 @@ export async function authenticate(req: Request): Promise<AuthContext> {
   if (token.startsWith(API_KEY_PREFIX)) return authenticateApiKey(req, token);
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, mfaEnabledAt: true, organization: { select: { requireMfa: true, allowedIps: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
+    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, mfaEnabledAt: true, mustChangePassword: true, organization: { select: { requireMfa: true, allowedIps: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
   });
   if (!session || session.expiresAt.getTime() <= Date.now() || !session.user.isActive) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
   }
   // IP 限制对已登录的会话同样生效（演示账号除外）/ the IP restriction applies to existing sessions too (demo accounts exempt)
   if (!session.user.isDemo && !ipAllowed(session.user.organization.allowedIps, clientIp(req))) throw new ApiError(403, 'FORBIDDEN', 'Access is not allowed from this network', { ip: ['not_allowed'] });
-  return { userId: session.user.id, organizationId: session.user.organizationId, role: session.user.role, permissions: effectivePermissions(session.user.role, session.user.customRole?.permissions), fieldRules: await loadFieldRules(session.user.organizationId, session.user.role, session.user.customRoleId), access: await loadRecordAccess(session.user.organizationId, session.user.id, session.user.role), meta: requestMeta(req), sessionId: session.id, mfaSetupRequired: session.user.organization.requireMfa && !session.user.mfaEnabledAt && !session.user.isDemo };
+  return { userId: session.user.id, organizationId: session.user.organizationId, role: session.user.role, permissions: effectivePermissions(session.user.role, session.user.customRole?.permissions), fieldRules: await loadFieldRules(session.user.organizationId, session.user.role, session.user.customRoleId), access: await loadRecordAccess(session.user.organizationId, session.user.id, session.user.role), meta: requestMeta(req), sessionId: session.id, mfaSetupRequired: session.user.organization.requireMfa && !session.user.mfaEnabledAt && !session.user.isDemo, passwordChangeRequired: session.user.mustChangePassword && !session.user.isDemo };
 }
 
 /**

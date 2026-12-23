@@ -170,3 +170,18 @@ export async function pickRecord(page: Page, scope: Locator, label: string, sear
     await expect(picked).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 20000 });
 }
+
+/**
+ * 完成首次登录的强制改密：管理员新建的账号登录后只显示改密页，填写当前（初始）密码与新密码后进入系统。
+ * Complete the forced password change on first sign-in: accounts created by an admin see only the change page; fill
+ * in the current (initial) and the new password to enter the app.
+ */
+export async function changeInitialPassword(page: Page, current: string, next: string): Promise<void> {
+  const forced = page.getByTestId('password-change-required');
+  await expect(forced).toBeVisible();
+  await forced.getByLabel('当前密码').fill(current);
+  await forced.getByLabel('新密码', { exact: true }).fill(next);
+  await forced.getByLabel('确认新密码').fill(next);
+  await forced.getByRole('button', { name: '修改密码' }).click();
+  await expect(page.getByTestId('user-menu')).toBeVisible();
+}

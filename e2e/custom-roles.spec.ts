@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { DEMO_ROLES } from '../prisma/demo-data';
-import { nav, selectOption, sideMenu } from './helpers';
+import { changeInitialPassword, nav, selectOption, sideMenu } from './helpers';
 
 const SAVE = /保\s*存/;
 
@@ -59,6 +59,8 @@ test('管理员新建自定义角色并分配，用户按角色权限使用 / ad
   await page.getByLabel('邮箱').fill('e2e.role@demo.yonlink.test');
   await page.getByLabel('密码').fill('E2e-Role-Pass-1');
   await page.getByRole('button', { name: /登\s*录/ }).first().click();
+  // 管理员设置的初始密码：先修改 / an admin-set initial password: change it first
+  await changeInitialPassword(page, 'E2e-Role-Pass-1', 'E2e-Role-Pass-2');
   await expect(page.getByTestId('current-role')).toHaveText('E2E 受限经理');
   await expect(sideMenu(page).getByRole('link', { name: '回收站', exact: true })).toHaveCount(0);
   await nav(page, '客户');

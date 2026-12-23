@@ -27,6 +27,8 @@ interface UserRow {
   mfaEnabled: boolean;
   isActive: boolean;
   isDemo: boolean;
+  /** 须修改初始或重置密码 / must change the initial or reset password */
+  mustChangePassword: boolean;
   createdAt: string;
 }
 
@@ -156,6 +158,7 @@ export default function UsersPage() {
                 {v}
                 {r.id === me?.id && t('users.you')}
                 {r.isDemo && <Tag color="orange">{t('users.demo')}</Tag>}
+                {r.mustChangePassword && !r.isDemo && <Tag color="gold">{t('users.mustChangePassword')}</Tag>}
               </Space>
             ),
           },

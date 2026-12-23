@@ -1,12 +1,14 @@
 /**
- * 个人设置 第三轮：端到端回归（专用账号：修改名称 → 当前密码错误提示 → 修改密码 → 旧密码不能登录、新密码可以 →
- * 登录记录；演示账号没有修改密码表单）。不修改公共 E2E 管理员账号的密码。
+ * 个人设置 第三轮：端到端回归（专用账号：首次登录只显示强制改密页、其他页面不可用 → 改掉管理员设置的初始密码后进入系统 →
+ * 修改名称 → 当前密码错误提示 → 修改密码 → 旧密码不能登录、新密码可以 → 登录记录；演示账号没有修改密码表单）。
+ * 不修改公共 E2E 管理员账号的密码。
  * Profile round 3: end-to-end regression using a dedicated account (the shared E2E admin password is never changed).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './helpers';
 
 const EMAIL = `e2e-profile-${Date.now()}@yonlink.test`;
+const INITIAL = 'ProfileInit!2026';
 const OLD = 'ProfileOld!2026';
 const NEW = 'ProfileNew!2026';
 
@@ -30,13 +32,27 @@ test('修改名称与密码 / rename and change the password', async ({ page }) 
   // 管理员新建专用账号 / the admin creates a dedicated account
   await signIn(page);
   const token = await page.evaluate(() => localStorage.getItem('yonlink-crm.token'));
-  const created = await page.request.post('/api/admin/users', { headers: { Authorization: `Bearer ${token}` }, data: { name: 'E2E 个人设置', email: EMAIL, role: 'SALES', password: OLD } });
+  const created = await page.request.post('/api/admin/users', { headers: { Authorization: `Bearer ${token}` }, data: { name: 'E2E 个人设置', email: EMAIL, role: 'SALES', password: INITIAL } });
   expect(created.ok()).toBe(true);
   await page.getByTestId('user-menu').hover();
   await page.getByText('退出登录').click();
 
-  await signInAs(page, EMAIL, OLD);
+  // 首次登录：只显示强制改密页，没有菜单；直接打开其他页面也一样 / first sign-in: only the forced change, no menu, even when opening another page
+  await signInAs(page, EMAIL, INITIAL);
+  const forced = page.getByTestId('password-change-required');
+  await expect(forced).toBeVisible();
+  await expect(forced).toContainText('你正在使用管理员设置的初始或重置密码');
+  await expect(page.getByTestId('user-menu')).toHaveCount(0);
+  await page.goto('/leads');
+  await expect(page.getByTestId('password-change-required')).toBeVisible();
+  await expect(page.getByTestId('sider')).toHaveCount(0);
+  // 改掉初始密码后进入系统 / after replacing the initial password the app opens
+  await forced.getByLabel('当前密码').fill(INITIAL);
+  await forced.getByLabel('新密码', { exact: true }).fill(OLD);
+  await forced.getByLabel('确认新密码').fill(OLD);
+  await forced.getByRole('button', { name: '修改密码' }).click();
   await expect(page.getByTestId('user-menu')).toContainText('E2E 个人设置');
+  await expect(page.getByTestId('password-change-required')).toHaveCount(0);
   await openProfile(page);
   await expect(page.getByTestId('profile')).toContainText(EMAIL);
 

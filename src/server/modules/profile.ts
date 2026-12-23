@@ -108,7 +108,7 @@ export async function changePassword(ctx: AuthContext, input: z.infer<typeof pas
   if (input.newPassword === input.currentPassword) throw new ApiError(400, 'VALIDATION_ERROR', 'New password must differ', { newPassword: ['same'] });
   const passwordHash = await hashPassword(input.newPassword);
   return prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: ctx.userId }, data: { passwordHash } });
+    await tx.user.update({ where: { id: ctx.userId }, data: { passwordHash, mustChangePassword: false } });
     const { count } = await tx.session.deleteMany({ where: { userId: ctx.userId, ...(ctx.sessionId ? { id: { not: ctx.sessionId } } : {}) } });
     await audit(tx, { ...by(ctx), action: 'user.change_password', entityType: 'user', entityId: ctx.userId, changes: { revokedSessions: count } });
     return { revokedSessions: count };

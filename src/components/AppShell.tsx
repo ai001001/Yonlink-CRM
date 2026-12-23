@@ -8,7 +8,7 @@
 import { Fragment, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Alert, Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Spin, Tag, Tooltip, Typography, type MenuProps } from 'antd';
+import { Alert, Avatar, Button, Card, Drawer, Dropdown, Grid, Layout, Menu, Spin, Tag, Tooltip, Typography, type MenuProps } from 'antd';
 import { AccountBookOutlined, AimOutlined, ApartmentOutlined, ApiOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BlockOutlined, BranchesOutlined, ContactsOutlined, CustomerServiceOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, EllipsisOutlined, EyeInvisibleOutlined, FieldTimeOutlined, FileTextOutlined, FormOutlined, FundOutlined, GlobalOutlined, ImportOutlined, LayoutOutlined, LinkOutlined, LockOutlined, LogoutOutlined, MailOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, NodeIndexOutlined, NotificationOutlined, PieChartOutlined, PlayCircleOutlined, PrinterOutlined, ProfileOutlined, ReadOutlined, RiseOutlined, SafetyCertificateOutlined, SafetyOutlined, ScheduleOutlined, SettingOutlined, ShareAltOutlined, ShopOutlined, ShoppingCartOutlined, ShoppingOutlined, StarOutlined, TagsOutlined, TeamOutlined, ThunderboltOutlined, UnorderedListOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
 import { t, tEnum } from '@/i18n';
 import { api } from '@/lib/api';
@@ -18,6 +18,7 @@ import { useAuth } from './AuthProvider';
 import { ContactInfo } from './ContactInfo';
 import { GlobalSearch } from './GlobalSearch';
 import { MfaSettings } from './MfaSettings';
+import { PasswordChangeForm } from './PasswordChangeForm';
 import { LanguageSwitch } from './LanguageSwitch';
 import { NotificationBell } from './NotificationBell';
 import { QuickAccess } from './QuickAccess';
@@ -296,6 +297,27 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <div style={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
         <Spin />
+      </div>
+    );
+  }
+
+  // 管理员设置的初始或重置密码：先修改（服务端也只放行改密码与退出）/ an admin-set password: change it first (the server allows nothing else)
+  if (me.passwordChangeRequired) {
+    return (
+      <div style={{ maxWidth: 480, margin: '48px auto', padding: '0 16px' }} data-testid="password-change-required">
+        <Alert type="warning" showIcon title={t('profile.changeRequiredScreen')} style={{ marginBottom: 16 }} />
+        <Card title={t('profile.password')}>
+          <PasswordChangeForm onChanged={() => void refresh()} />
+        </Card>
+        <Button
+          style={{ marginTop: 16 }}
+          onClick={async () => {
+            await signOut();
+            router.replace('/login');
+          }}
+        >
+          {t('nav.logout')}
+        </Button>
       </div>
     );
   }

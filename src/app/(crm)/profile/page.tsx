@@ -9,8 +9,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Button, Card, Col, Descriptions, Form, Input, Popconfirm, Row, Space, Spin, Table, Tag, Typography } from 'antd';
 import { useAuth } from '@/components/AuthProvider';
 import { MfaSettings } from '@/components/MfaSettings';
-import { t, tEnum, type MessageKey } from '@/i18n';
-import { api, ClientApiError } from '@/lib/api';
+import { PasswordChangeForm } from '@/components/PasswordChangeForm';
+import { t, tEnum } from '@/i18n';
+import { api } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 
 /** 个人信息 / profile payload */
@@ -32,9 +33,7 @@ export default function ProfilePage() {
   const { refresh } = useAuth();
   const [data, setData] = useState<Profile | null>(null);
   const [renaming, setRenaming] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [nameForm] = Form.useForm<{ name: string }>();
-  const [pwForm] = Form.useForm<{ currentPassword: string; newPassword: string; confirm: string }>();
 
   const load = useCallback(async () => {
     try {
@@ -59,25 +58,6 @@ export default function ProfilePage() {
       void refresh();
     } catch (err) {
       message.error((err as Error).message);
-    }
-  };
-
-  const changePassword = async () => {
-    const v = await pwForm.validateFields();
-    setSaving(true);
-    try {
-      const r = await api<{ revokedSessions: number }>('/api/profile/password', { method: 'POST', body: { currentPassword: v.currentPassword, newPassword: v.newPassword } });
-      message.success(t('profile.passwordChanged', { n: r.revokedSessions }));
-      pwForm.resetFields();
-      void load();
-    } catch (err) {
-      const d = err instanceof ClientApiError ? err.details : undefined;
-      const code = d?.currentPassword?.[0] ?? d?.newPassword?.[0];
-      if (code === 'incorrect') pwForm.setFields([{ name: 'currentPassword', errors: [t('profile.error.incorrect')] }]);
-      else if (code === 'same') pwForm.setFields([{ name: 'newPassword', errors: [t('profile.error.same')] }]);
-      message.error(code && ['incorrect', 'same', 'demo'].includes(code) ? t(`profile.error.${code}` as MessageKey) : (err as Error).message);
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -152,38 +132,7 @@ export default function ProfilePage() {
             {u.isDemo ? (
               <Alert type="info" showIcon title={t('profile.demoPassword')} />
             ) : (
-              <Form form={pwForm} name="profile-password" layout="vertical" onFinish={changePassword}>
-                <Typography.Paragraph type="secondary">{t('profile.passwordRule')}</Typography.Paragraph>
-                <Form.Item name="currentPassword" label={t('profile.currentPassword')} rules={[{ required: true, message: t('common.required', { field: t('profile.currentPassword') }) }]}>
-                  <Input.Password autoComplete="current-password" maxLength={200} />
-                </Form.Item>
-                <Form.Item
-                  name="newPassword"
-                  label={t('profile.newPassword')}
-                  rules={[
-                    { required: true, message: t('common.required', { field: t('profile.newPassword') }) },
-                    { min: 10, message: t('profile.passwordRule') },
-                  ]}
-                >
-                  <Input.Password autoComplete="new-password" maxLength={200} />
-                </Form.Item>
-                <Form.Item
-                  name="confirm"
-                  label={t('profile.confirmPassword')}
-                  dependencies={['newPassword']}
-                  rules={[
-                    { required: true, message: t('common.required', { field: t('profile.confirmPassword') }) },
-                    ({ getFieldValue }) => ({
-                      validator: (_, v: string) => (!v || v === getFieldValue('newPassword') ? Promise.resolve() : Promise.reject(new Error(t('profile.passwordMismatch')))),
-                    }),
-                  ]}
-                >
-                  <Input.Password autoComplete="new-password" maxLength={200} />
-                </Form.Item>
-                <Button type="primary" htmlType="submit" loading={saving}>
-                  {t('profile.password')}
-                </Button>
-              </Form>
+              <PasswordChangeForm onChanged={() => void load()} />
             )}
           </Card>
         </Col>

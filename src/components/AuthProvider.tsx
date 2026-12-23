@@ -21,6 +21,8 @@ export interface Me {
   permissions: string[];
   /** 组织要求两步验证而本人未启用：只能先完成设置 / required two-step setup pending: only the setup is available */
   mfaSetupRequired?: boolean;
+  /** 须先修改管理员设置的密码 / an admin-set password must be changed first */
+  passwordChangeRequired?: boolean;
   /** 字段权限（隐藏、只读的字段）/ field-level rules (hidden and read-only fields) */
   fieldAccess?: FieldAccessRules;
   /** 可编辑范围：自己及下属、读写共享给自己的负责人（系统管理员为 null）/ editable scope: the team and read/write-shared owners (null for admins) */

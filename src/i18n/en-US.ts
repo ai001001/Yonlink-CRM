@@ -2925,6 +2925,8 @@ export const enUS: Record<MessageKey, string> = {
   'mfa.backToPassword': 'Back to the password',
   'mfa.requiredByOrg': 'Your organization requires two-step verification; it cannot be turned off.',
   'mfa.requiredSetup': 'Your organization requires two-step verification.',
+  'profile.changeRequiredScreen': 'You are using an initial or reset password set by an administrator. Change it to a new password only you know to continue.',
+  'users.mustChangePassword': 'Password change pending',
   'mfa.requiredScreen': 'Your organization requires two-step verification for every user. Set it up to continue.',
   'mfa.notConfigured': 'The server has no encryption key for two-step verification yet, so it is unavailable.',
   'mfa.demoAccount': 'Demo accounts cannot enable two-step verification.',

@@ -7,9 +7,10 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { currentStep, totpAt } from '../src/server/mfa';
-import { signIn } from './helpers';
+import { changeInitialPassword, signIn } from './helpers';
 
 const EMAIL = 'e2e.mfa@yonlink.test';
+const INITIAL = 'E2e-Mfa-Init-123';
 const PASSWORD = 'E2e-Mfa-Pass-123';
 
 /** 通过界面用邮箱密码登录（只到密码步骤）/ password step of the sign-in form */
@@ -24,14 +25,18 @@ test('用户启用两步验证并用验证码登录；管理员看到状态 / a 
   test.setTimeout(120_000);
   await signIn(page);
   const admin = await page.evaluate(() => localStorage.getItem('yonlink-crm.token'));
-  const res = await page.request.post('/api/admin/users', { headers: { Authorization: `Bearer ${admin}` }, data: { name: 'E2E 两步验证', email: EMAIL, role: 'SALES', password: PASSWORD } });
+  const res = await page.request.post('/api/admin/users', { headers: { Authorization: `Bearer ${admin}` }, data: { name: 'E2E 两步验证', email: EMAIL, role: 'SALES', password: INITIAL } });
   expect(res.ok(), await res.text()).toBe(true);
 
   // 该用户：个人设置中启用 / the user enables it in the profile
   const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const user = await ctx.newPage();
-  await passwordStep(user);
-  await expect(user.getByTestId('user-menu')).toBeVisible();
+  // 首次登录：改掉管理员设置的初始密码 / first sign-in: replace the admin-set initial password
+  await user.goto('/login');
+  await user.getByLabel('邮箱').fill(EMAIL);
+  await user.getByLabel('密码').fill(INITIAL);
+  await user.getByRole('button', { name: /^登\s*录$/ }).click();
+  await changeInitialPassword(user, INITIAL, PASSWORD);
   await user.goto('/profile');
   const card = user.getByTestId('mfa-card');
   await card.getByTestId('mfa-start').click();

@@ -4,5 +4,6 @@
 import { authedRoute, parseBody, preflight } from '@/server/http';
 import { changePassword, passwordChangeSchema } from '@/server/modules/profile';
 
-export const POST = authedRoute(async (req, ctx) => Response.json(await changePassword(ctx, await parseBody(req, passwordChangeSchema))));
+// 须改密码或须设置两步验证时都可以改密码 / allowed while a password change or two-step setup is pending
+export const POST = authedRoute(async (req, ctx) => Response.json(await changePassword(ctx, await parseBody(req, passwordChangeSchema))), { allowMfaSetup: true, allowPasswordChange: true });
 export const OPTIONS = preflight;

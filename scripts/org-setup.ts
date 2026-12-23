@@ -71,7 +71,7 @@ if (!ids.has(first.email)) {
   const passwordHash = await hashPassword(password);
   const admin = await prisma.$transaction(async (tx) => {
     orgId ??= (await tx.organization.create({ data: { name: plan.organization } })).id;
-    const user = await tx.user.create({ data: { organizationId: orgId, email: first.email, name: first.name, role: 'ADMIN', passwordHash } });
+    const user = await tx.user.create({ data: { organizationId: orgId, email: first.email, name: first.name, role: 'ADMIN', passwordHash, mustChangePassword: true } });
     await audit(tx, { organizationId: orgId, actorId: user.id, action: 'user.create', entityType: 'user', entityId: user.id, changes: { after: snapshot('user', user) } });
     return user;
   });
