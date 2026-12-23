@@ -199,6 +199,7 @@ const appendices = [
   ['deploy/正式组织切换.md', '附录A-正式组织切换.docx'],
   ['import/导入方案.md', '附录B-数据导入方案.docx'],
   ['deploy/永联集团组织架构.md', '附录C-永联集团组织架构与账号.docx'],
+  ['deploy/新公司注册与开通.md', '附录D-新公司注册与开通.docx'],
 ];
 for (const [from, to] of appendices) {
   writeFileSync(join(out, to), await Packer.toBuffer(document([convert(readFileSync(join(root, 'docs', from), 'utf8'))])));

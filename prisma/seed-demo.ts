@@ -51,7 +51,7 @@ export async function seedDemo(options: { reset?: boolean } = {}): Promise<void>
   org ??= await prisma.organization.create({ data: { name: DEMO_ORG_NAME } });
   const o = org.id;
 
-  const ids = {} as Record<(typeof DEMO_USERS)[number]['key'], string>;
+  const ids = {} as DemoUserIds;
   for (const u of DEMO_USERS) {
     const existing = await prisma.user.findUnique({ where: { email: u.email } });
     const user =
@@ -75,6 +75,21 @@ export async function seedDemo(options: { reset?: boolean } = {}): Promise<void>
     return;
   }
 
+  await seedDemoInto(o, ids, options);
+}
+
+/** 演示账号键 → 用户 ID / demo account key → user id */
+export type DemoUserIds = Record<(typeof DEMO_USERS)[number]['key'], string>;
+
+/**
+ * 在指定组织中写入整套【演示】业务数据（演示组织与邀请码注册的新公司共用）；各角色的记录归属到给定的用户。
+ * Write the full set of 【演示】 business data into an organization (shared by the demo organization and companies
+ * registered with an invite code); each role's records belong to the given users.
+ * @param o 组织 ID / organization id
+ * @param ids 各演示角色对应的用户 / users for each demo role
+ * @param options.reset 先清空该组织的业务数据 / wipe the organization's business data first
+ */
+export async function seedDemoInto(o: string, ids: DemoUserIds, options: { reset?: boolean } = {}): Promise<void> {
   const data = buildDemoData();
   const owner = (k: OwnerKey) => ids[k];
 

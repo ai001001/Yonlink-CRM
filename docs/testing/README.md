@@ -139,6 +139,7 @@
 | 全系统发信上限（每天 50 封） | ✅ | ✅ | ✅ | [email-cap.md](email-cap.md) |
 | 商机金额与负责人只读（字段权限） | ✅ | ✅ | ✅ | [field-perm-deal-amount.md](field-perm-deal-amount.md) |
 | 首次登录强制改密码 | ✅ | ✅ | ✅ | [password-change.md](password-change.md) |
+| 公司注册（邀请码） | ✅ | ✅ | 进行中 | [registration.md](registration.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)

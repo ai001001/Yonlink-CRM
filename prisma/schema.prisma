@@ -29,6 +29,8 @@ model Organization {
   createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   users                User[]
+  /// 注册本组织时使用的邀请码 / the invite code used to register this organization
+  inviteCodes          InviteCode[]
   accounts             Account[]
   contacts             Contact[]
   leads                Lead[]
@@ -3627,4 +3629,21 @@ model ProductBundleItem {
   @@unique([organizationId, bundleId, componentId])
   @@index([organizationId, componentId])
   @@map("product_bundle_items")
+}
+
+/// 公司注册邀请码（平台级，不属于任何组织）：只保存 SHA-256 哈希，一次性使用，有有效期；使用后关联到注册的组织
+/// Company registration invite code (platform level, owned by no organization): only the SHA-256 hash is stored;
+/// single use with an expiry; linked to the registered organization once used
+model InviteCode {
+  id             String        @id @default(uuid()) @db.Uuid
+  codeHash       String        @unique @map("code_hash") @db.Char(64)
+  /// 备注（发给谁）/ note (who it was given to)
+  note           String?       @db.VarChar(200)
+  expiresAt      DateTime      @map("expires_at") @db.Timestamptz(6)
+  usedAt         DateTime?     @map("used_at") @db.Timestamptz(6)
+  organizationId String?       @map("organization_id") @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("invite_codes")
 }

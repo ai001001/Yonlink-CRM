@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Alert, App, Button, Card, Divider, Form, Input, Table, Tag, Typography } from 'antd';
 import { useAuth } from '@/components/AuthProvider';
@@ -133,6 +134,11 @@ export default function LoginPage() {
           <Button type="primary" htmlType="submit" block loading={submitting}>
             {t('login.submit')}
           </Button>
+          {!STATIC_PREVIEW && (
+            <div style={{ marginTop: 12, textAlign: 'center' }}>
+              <Link href="/register" data-testid="register-link">{t('register.link')}</Link>
+            </div>
+          )}
         </Form>
         )}
         <div style={{ marginTop: 16 }}>
