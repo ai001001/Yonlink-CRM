@@ -27,3 +27,8 @@
 
 ## 对现有用例的调整
 个人设置、两步验证、自定义角色三个端到端用例会用管理员新建的账号登录，现在先完成首次改密（`e2e/helpers.ts` 的 `changeInitialPassword`），其余断言不变。
+
+## 上线记录（2026-12-23）
+- 部署前备份 `20261223-012704Z`；数据库迁移随部署完成。
+- 以郑十身份执行 `ORG_NAME=永联集团 ACTOR_EMAIL=Zhengshi@ixai.online npx tsx scripts/org-require-password-change.ts`：10 个账号全部标记（均未自行改过初始密码），审计 10 条。
+- 只读核对：永联集团 10 人“须改密码”；演示账号 0 个受影响；两个地址访问正常。未用真实账号登录验证。
