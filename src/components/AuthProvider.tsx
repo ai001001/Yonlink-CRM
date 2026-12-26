@@ -23,6 +23,8 @@ export interface Me {
   mfaSetupRequired?: boolean;
   /** 须先修改管理员设置的密码 / an admin-set password must be changed first */
   passwordChangeRequired?: boolean;
+  /** 平台管理员 / platform admin */
+  platformAdmin?: boolean;
   /** 字段权限（隐藏、只读的字段）/ field-level rules (hidden and read-only fields) */
   fieldAccess?: FieldAccessRules;
   /** 可编辑范围：自己及下属、读写共享给自己的负责人（系统管理员为 null）/ editable scope: the team and read/write-shared owners (null for admins) */

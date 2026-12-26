@@ -21,6 +21,8 @@ import { createUser } from '../src/server/modules/users';
 /** 规划文件格式 / plan file format */
 const planSchema = z.strictObject({
   organization: z.string().trim().min(1).max(200),
+  /** 平台运营组织（其系统管理员使用平台管理后台）/ the platform operations organization (its admins use the platform console) */
+  platform: z.boolean().default(false),
   users: z
     .array(
       z.strictObject({
@@ -70,7 +72,7 @@ if (!ids.has(first.email)) {
   const password = newPassword();
   const passwordHash = await hashPassword(password);
   const admin = await prisma.$transaction(async (tx) => {
-    orgId ??= (await tx.organization.create({ data: { name: plan.organization } })).id;
+    orgId ??= (await tx.organization.create({ data: { name: plan.organization, isPlatform: plan.platform } })).id;
     const user = await tx.user.create({ data: { organizationId: orgId, email: first.email, name: first.name, role: 'ADMIN', passwordHash, mustChangePassword: true } });
     await audit(tx, { organizationId: orgId, actorId: user.id, action: 'user.create', entityType: 'user', entityId: user.id, changes: { after: snapshot('user', user) } });
     return user;

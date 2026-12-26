@@ -26,6 +26,12 @@ model Organization {
   aiDailyLimit         Int                     @default(20) @map("ai_daily_limit")
   /// 线索保留期限（天，#83）：未转化且不合格的线索超过期限后可匿名化；null 为不启用 / lead retention days (#83); null = off
   leadRetentionDays    Int?                    @map("lead_retention_days")
+  /// 平台运营组织：其系统管理员可以使用平台管理后台（查看、停用各公司，发邀请码），不能被停用 / the platform operations organization: its admins use the platform console; never disabled
+  isPlatform           Boolean                 @default(false) @map("is_platform")
+  /// 停用时间（平台停用公司后，该公司所有登录、API 密钥与客户门户都不可用；数据保留）/ when the platform disabled the company (all sign-ins, API keys and the portal stop; data is kept)
+  disabledAt           DateTime?               @map("disabled_at") @db.Timestamptz(6)
+  /// 停用原因 / reason for disabling
+  disabledReason       String?                 @map("disabled_reason") @db.VarChar(200)
   createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   users                User[]

@@ -38,6 +38,8 @@ export interface AuthContext {
   mfaSetupRequired?: boolean;
   /** 须修改管理员设置的初始或重置密码：只能访问改密码、个人信息与退出 / an admin-set password must be changed first: only the change, profile and sign-out are allowed */
   passwordChangeRequired?: boolean;
+  /** 平台管理员（平台运营组织的系统管理员）/ platform admin (an admin of the platform operations organization) */
+  platformAdmin?: boolean;
   /** 请求来源（用于审计）/ request origin (for auditing) */
   meta?: RequestMeta;
   /** 当前会话 ID（修改密码、退出其他设备时保留当前会话）/ current session id (kept when changing the password or signing out elsewhere) */
@@ -106,7 +108,7 @@ export async function login(email: string, password: string, meta?: RequestMeta)
     throw new ApiError(429, 'RATE_LIMITED', 'Too many failed attempts');
   }
 
-  const user = await prisma.user.findUnique({ where: { email: key } });
+  const user = await prisma.user.findUnique({ where: { email: key }, include: { organization: { select: { disabledAt: true } } } });
   dummyHash ??= hashPassword(randomBytes(16).toString('hex'));
   const ok = await verify(user?.passwordHash ?? (await dummyHash), password);
   if (!user || !ok || !user.isActive) {
@@ -133,6 +135,8 @@ export async function login(email: string, password: string, meta?: RequestMeta)
   // IP restriction (demo accounts exempt): no session outside the allowed ranges; counted as a failure and audited
   await assertIpAllowed(user, meta, () => failures.set(key, { count: (entry && entry.resetAt > now ? entry.count : 0) + 1, resetAt: entry && entry.resetAt > now ? entry.resetAt : now + WINDOW_MS }));
   failures.delete(key);
+  // 公司被平台停用：密码正确也不发会话（密码错误时仍按普通失败处理，不泄露停用状态）/ company disabled by the platform: no session even with the right password
+  if (user.organization.disabledAt) throw new ApiError(403, 'FORBIDDEN', 'Organization disabled', { organization: ['disabled'] });
 
   // 已启用两步验证：不发会话，发 5 分钟内有效的第二步挑战 / two-step on: no session yet, a 5-minute second-step challenge instead
   if (user.mfaEnabledAt) {
@@ -244,14 +248,16 @@ export async function authenticate(req: Request): Promise<AuthContext> {
   if (token.startsWith(API_KEY_PREFIX)) return authenticateApiKey(req, token);
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, mfaEnabledAt: true, mustChangePassword: true, organization: { select: { requireMfa: true, allowedIps: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
+    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, mfaEnabledAt: true, mustChangePassword: true, organization: { select: { requireMfa: true, allowedIps: true, isPlatform: true, disabledAt: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
   });
   if (!session || session.expiresAt.getTime() <= Date.now() || !session.user.isActive) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
   }
+  // 公司被平台停用：已登录的会话立即失效 / a company disabled by the platform: existing sessions stop at once
+  if (session.user.organization.disabledAt) throw new ApiError(401, 'UNAUTHORIZED', 'Organization disabled', { organization: ['disabled'] });
   // IP 限制对已登录的会话同样生效（演示账号除外）/ the IP restriction applies to existing sessions too (demo accounts exempt)
   if (!session.user.isDemo && !ipAllowed(session.user.organization.allowedIps, clientIp(req))) throw new ApiError(403, 'FORBIDDEN', 'Access is not allowed from this network', { ip: ['not_allowed'] });
-  return { userId: session.user.id, organizationId: session.user.organizationId, role: session.user.role, permissions: effectivePermissions(session.user.role, session.user.customRole?.permissions), fieldRules: await loadFieldRules(session.user.organizationId, session.user.role, session.user.customRoleId), access: await loadRecordAccess(session.user.organizationId, session.user.id, session.user.role), meta: requestMeta(req), sessionId: session.id, mfaSetupRequired: session.user.organization.requireMfa && !session.user.mfaEnabledAt && !session.user.isDemo, passwordChangeRequired: session.user.mustChangePassword && !session.user.isDemo };
+  return { userId: session.user.id, organizationId: session.user.organizationId, role: session.user.role, permissions: effectivePermissions(session.user.role, session.user.customRole?.permissions), fieldRules: await loadFieldRules(session.user.organizationId, session.user.role, session.user.customRoleId), access: await loadRecordAccess(session.user.organizationId, session.user.id, session.user.role), meta: requestMeta(req), sessionId: session.id, mfaSetupRequired: session.user.organization.requireMfa && !session.user.mfaEnabledAt && !session.user.isDemo, passwordChangeRequired: session.user.mustChangePassword && !session.user.isDemo, platformAdmin: session.user.organization.isPlatform && session.user.role === 'ADMIN' };
 }
 
 /**
@@ -274,10 +280,10 @@ export async function contextForUser(organizationId: string, userId: string): Pr
 async function authenticateApiKey(req: Request, token: string): Promise<AuthContext> {
   const key = await prisma.apiKey.findUnique({
     where: { keyHash: hashToken(token) },
-    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, organization: { select: { allowedIps: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
+    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, organization: { select: { allowedIps: true, disabledAt: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
   });
   const now = Date.now();
-  if (!key || key.revokedAt || (key.expiresAt && key.expiresAt.getTime() <= now) || !key.user.isActive) {
+  if (!key || key.revokedAt || (key.expiresAt && key.expiresAt.getTime() <= now) || !key.user.isActive || key.user.organization.disabledAt) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Invalid API key');
   }
   if (!key.user.isDemo && !ipAllowed(key.user.organization.allowedIps, clientIp(req))) throw new ApiError(403, 'FORBIDDEN', 'Access is not allowed from this network', { ip: ['not_allowed'] });

@@ -9,7 +9,7 @@ import { Fragment, Suspense, useCallback, useEffect, useState, type ReactNode } 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Avatar, Button, Card, Drawer, Dropdown, Grid, Layout, Menu, Spin, Tag, Tooltip, Typography, type MenuProps } from 'antd';
-import { AccountBookOutlined, AimOutlined, ApartmentOutlined, ApiOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BlockOutlined, BranchesOutlined, ContactsOutlined, CustomerServiceOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, EllipsisOutlined, EyeInvisibleOutlined, FieldTimeOutlined, FileTextOutlined, FormOutlined, FundOutlined, GlobalOutlined, ImportOutlined, LayoutOutlined, LinkOutlined, LockOutlined, LogoutOutlined, MailOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, NodeIndexOutlined, NotificationOutlined, PieChartOutlined, PlayCircleOutlined, PrinterOutlined, ProfileOutlined, ReadOutlined, RiseOutlined, SafetyCertificateOutlined, SafetyOutlined, ScheduleOutlined, SettingOutlined, ShareAltOutlined, ShopOutlined, ShoppingCartOutlined, ShoppingOutlined, StarOutlined, TagsOutlined, TeamOutlined, ThunderboltOutlined, UnorderedListOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
+import { AccountBookOutlined, AimOutlined, ApartmentOutlined, ApiOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BlockOutlined, BranchesOutlined, ClusterOutlined, ContactsOutlined, CustomerServiceOutlined, DashboardOutlined, DeleteOutlined, DollarOutlined, EllipsisOutlined, EyeInvisibleOutlined, FieldTimeOutlined, FileTextOutlined, FormOutlined, FundOutlined, GlobalOutlined, ImportOutlined, LayoutOutlined, LinkOutlined, LockOutlined, LogoutOutlined, MailOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, NodeIndexOutlined, NotificationOutlined, PieChartOutlined, PlayCircleOutlined, PrinterOutlined, ProfileOutlined, ReadOutlined, RiseOutlined, SafetyCertificateOutlined, SafetyOutlined, ScheduleOutlined, SettingOutlined, ShareAltOutlined, ShopOutlined, ShoppingCartOutlined, ShoppingOutlined, StarOutlined, TagsOutlined, TeamOutlined, ThunderboltOutlined, UnorderedListOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
 import { t, tEnum } from '@/i18n';
 import { api } from '@/lib/api';
 import { MODULES_CHANGED, type CustomModule } from '@/lib/modules';
@@ -133,6 +133,8 @@ const NAV_GROUPS: { key: string; label: string | null; icon?: React.ReactNode; i
       { key: '/recycle-bin', icon: <DeleteOutlined />, label: t('nav.recycleBin'), permission: 'record.delete' },
       { key: '/privacy', icon: <EyeInvisibleOutlined />, label: t('nav.privacy'), permission: 'privacy.manage' },
       { key: '/audit-logs', icon: <AuditOutlined />, label: t('nav.audit'), permission: 'audit.read' },
+      // 平台管理后台：只给平台管理员显示（服务端另行校验）/ platform console: shown to platform admins only (checked server-side too)
+      { key: '/platform', icon: <ClusterOutlined />, label: t('nav.platform'), permission: 'platform' },
     ],
   },
 ];
@@ -341,6 +343,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  // 菜单可见性：平台管理员另加界面用的 platform 标记（服务端另行校验）/ menu visibility: platform admins get a UI-only platform flag (checked server-side too)
+  const navPermissions = me.platformAdmin ? [...me.permissions, 'platform'] : me.permissions;
+
   // 头像菜单（个人设置、退出）/ avatar menu (profile, sign out)
   const userMenu = (
     <Dropdown
@@ -412,7 +417,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div style={{ flex: 1 }}>
-            <Menu theme="dark" mode="inline" selectedKeys={[current]} openKeys={openKeys} onOpenChange={changeOpen} items={menuItems(me.permissions, modules)} onClick={() => setMenuOpen(false)} />
+            <Menu theme="dark" mode="inline" selectedKeys={[current]} openKeys={openKeys} onOpenChange={changeOpen} items={menuItems(navPermissions, modules)} onClick={() => setMenuOpen(false)} />
           </div>
           <ContactInfo variant="block" />
         </Drawer>
@@ -484,7 +489,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               selectedKeys={[current]}
               // 收起侧栏时由菜单自行以弹出方式显示分组 / when collapsed the menu shows groups as pop-ups
               {...(collapsed ? {} : { openKeys, onOpenChange: changeOpen })}
-              items={menuItems(me.permissions, modules)}
+              items={menuItems(navPermissions, modules)}
             />
             <Suspense>
               <ModuleParam onChange={setModuleParam} />

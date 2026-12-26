@@ -1,0 +1,7 @@
+{
+  "organization": "平台运营",
+  "platform": true,
+  "users": [
+    { "name": "平台管理员", "email": "Platform@ixai.online", "role": "ADMIN", "title": "平台管理员", "reportsTo": null }
+  ]
+}

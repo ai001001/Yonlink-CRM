@@ -119,7 +119,8 @@ export default function LoginPage() {
               const next = await signIn(v.email, v.password);
               if (next) setChallenge(next.challenge);
             } catch (err) {
-              message.error((err as { details?: Record<string, string[]> }).details?.ip ? t('mfa.ipBlocked') : (err as Error).message);
+              const details = (err as { details?: Record<string, string[]> }).details;
+              message.error(details?.ip ? t('mfa.ipBlocked') : details?.organization ? t('login.orgDisabled') : (err as Error).message);
             } finally {
               setSubmitting(false);
             }
