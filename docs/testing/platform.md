@@ -28,4 +28,6 @@
 ## 三轮测试
 - R1 功能：[results/platform-r1-functional.txt](results/platform-r1-functional.txt)（平台、注册、登录、权限、强制改密、门户、集成，7 文件 34/34）
 - R2 集成：[results/platform-r2-integration.txt](results/platform-r2-integration.txt)（平台、注册、登录、门户、集成、权限，6 文件 47/47）
-- R3 回归：`scripts/regression.sh platform` → [results/platform-r3-regression.txt](results/platform-r3-regression.txt)
+- R3 回归：`scripts/regression.sh platform`
+  - 第 1 次：FAIL，[results/platform-r3-regression-run1-fail.txt](results/platform-r3-regression-run1-fail.txt)。唯一失败是备份恢复测试：新迁移按真实日期命名，排在早期“未来日期”迁移之前，全新建库时列的物理顺序与逐次升级的库不同（数据一致）。测试改为按 jsonb 比较数据；以后新迁移命名须大于现有最大名。
+  - 第 2 次（修复后）：**PASS**，[results/platform-r3-regression.txt](results/platform-r3-regression.txt)（lint、typecheck、247 文件 1594/1594、静态导出、生产构建、E2E 198/198）。
