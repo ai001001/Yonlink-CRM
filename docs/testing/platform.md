@@ -31,3 +31,8 @@
 - R3 回归：`scripts/regression.sh platform`
   - 第 1 次：FAIL，[results/platform-r3-regression-run1-fail.txt](results/platform-r3-regression-run1-fail.txt)。唯一失败是备份恢复测试：新迁移按真实日期命名，排在早期“未来日期”迁移之前，全新建库时列的物理顺序与逐次升级的库不同（数据一致）。测试改为按 jsonb 比较数据；以后新迁移命名须大于现有最大名。
   - 第 2 次（修复后）：**PASS**，[results/platform-r3-regression.txt](results/platform-r3-regression.txt)（lint、typecheck、247 文件 1594/1594、静态导出、生产构建、E2E 198/198）。
+
+## 上线记录（2026-12-26）
+- 部署前备份 `20261226-171709Z`；数据库迁移随部署完成（`migrate status`：up to date）。
+- 按 `deploy/org/平台运营.json` 建立“平台运营”组织与平台账号 `Platform@ixai.online`（系统管理员，首次登录强制改密）；随机初始密码只写入服务器文件 `~/yonlink-deploy/shared/平台账号-初始密码-20261226.txt`（权限 600），开发方未查看。
+- 只读检查：三个组织（演示组织 5 人、永联集团 10 人、平台运营 1 人）均为正常；未登录访问平台接口返回 401；登录页 200。未用真实账号登录验证。
