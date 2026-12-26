@@ -38,10 +38,13 @@ export async function freshTarget(): Promise<void> {
 }
 
 /**
- * 表的全部行（JSON 文本，排序后便于比较）。
- * All rows of a table as sorted JSON text for comparison.
+ * 表的全部行（JSON 文本，排序后便于比较）。先转为 jsonb，键按固定顺序排列：全新建库按迁移文件名顺序执行，列的物理顺序
+ * 可能与逐次升级的源库不同（恢复按列名写回，数据不受影响），比较时只看数据、不看列顺序。
+ * All rows of a table as sorted JSON text for comparison. Cast to jsonb so keys come in a fixed order: a fresh
+ * database applies migrations in file-name order, so its physical column order may differ from an incrementally
+ * upgraded source (restore writes by column name, so data is unaffected); the comparison checks data, not column order.
  */
 export async function tableRows(url: string, table: string): Promise<string[]> {
-  const rows = await query<{ j: string }>(url, `SELECT row_to_json(t)::text AS j FROM "${table}" t`);
+  const rows = await query<{ j: string }>(url, `SELECT row_to_json(t)::jsonb::text AS j FROM "${table}" t`);
   return rows.map((r) => r.j).sort();
 }
