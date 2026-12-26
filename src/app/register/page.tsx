@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, Button, Card, Form, Input, Result, Typography } from 'antd';
 import { ContactInfo } from '@/components/ContactInfo';
+import { ResendVerification } from '@/components/ResendVerification';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { t } from '@/i18n';
 import { api, ClientApiError, STATIC_PREVIEW } from '@/lib/api';
@@ -48,6 +49,8 @@ export default function RegisterPage() {
       const d = err instanceof ClientApiError ? err.details : undefined;
       if (d?.inviteCode) form.setFields([{ name: 'inviteCode', errors: [t('register.error.invite')] }]);
       else if (d?.email?.[0] === 'taken') form.setFields([{ name: 'email', errors: [t('register.error.emailTaken')] }]);
+      else if (d?.email?.[0] === 'global_daily_limit') setError(t('register.error.mailLimit'));
+      else if (d?.email?.[0] === 'not_configured') setError(t('register.error.mailOff'));
       else setError(err instanceof ClientApiError && err.status === 429 ? t('register.error.tooMany') : (err as Error).message);
     } finally {
       setSubmitting(false);
@@ -68,11 +71,7 @@ export default function RegisterPage() {
             status="success"
             title={t('register.successTitle', { name: done.organization })}
             subTitle={t(done.demoData ? 'register.successHint' : 'register.successNoDemo', { email: done.email })}
-            extra={
-              <Link href="/login">
-                <Button type="primary">{t('register.goLogin')}</Button>
-              </Link>
-            }
+            extra={<ResendVerification email={done.email} />}
           />
         ) : (
           <>

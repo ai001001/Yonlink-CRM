@@ -251,6 +251,46 @@ export async function sendEmail(ctx: AuthContext, input: z.infer<typeof emailSen
 }
 
 /**
+ * 系统邮件入队（如注册邮箱验证）：与客户邮件相同的加密发件队列与全系统每日上限，没有回复地址，不记入客户邮件记录。
+ * 须在调用方事务内执行，上限在全局锁内判断；发信未配置时返回 503，达到上限返回 429。
+ * Enqueue a system email (e.g. registration verification): the same encrypted outbox and system-wide daily cap as
+ * CRM email, no reply-to, not recorded as a CRM email. Runs inside the caller's transaction; the cap is checked under
+ * the global lock. 503 when email is not configured, 429 at the cap.
+ * @returns 发件队列 ID / the outbox id
+ */
+export async function enqueueSystemEmail(
+  tx: Prisma.TransactionClient,
+  input: { organizationId: string; eventType: string; to: string; subject: string; text: string; subjectType?: string; subjectId?: string },
+): Promise<string> {
+  const ring = outboxKeyring();
+  if (!smtpConfig() || !ring) throw new ApiError(503, 'NOT_CONFIGURED', 'Email is not configured', { email: ['not_configured'] });
+  const now = new Date();
+  await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtextextended('email:global', 0))`;
+  if ((await tx.emailOutbox.count({ where: { createdAt: { gte: new Date(now.getTime() - DAY_MS) }, status: { notIn: ['FAILED', 'CANCELLED'] } } })) >= globalDailyLimit()) {
+    throw new ApiError(429, 'RATE_LIMITED', 'System-wide daily email limit reached', { email: ['global_daily_limit'] });
+  }
+  const id = randomUUID();
+  const binding: OutboxBinding = { id, eventType: input.eventType, organizationId: input.organizationId, idempotencyKey: `${input.eventType}:${id}` };
+  const sealed = encryptPayload(ring, binding, { to: input.to, subject: input.subject.replace(/[\r\n]+/g, ' ').slice(0, 200), text: input.text });
+  await tx.emailOutbox.create({
+    data: {
+      id,
+      organizationId: input.organizationId,
+      eventType: input.eventType,
+      idempotencyKey: binding.idempotencyKey,
+      subjectType: input.subjectType ?? null,
+      subjectId: input.subjectId ?? null,
+      recipientHint: maskEmail(input.to),
+      payloadCiphertext: new Uint8Array(sealed.ciphertext),
+      payloadNonce: new Uint8Array(sealed.nonce),
+      payloadKeyId: sealed.keyId,
+      deliverBefore: new Date(now.getTime() + DELIVER_WITHIN_MS),
+    },
+  });
+  return id;
+}
+
+/**
  * 记录的邮件（最新在前，最多 100 封；只有元数据与投递状态）。
  * A record's emails (newest first, up to 100; metadata and delivery status only).
  */

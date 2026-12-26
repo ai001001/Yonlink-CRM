@@ -185,3 +185,32 @@ export async function changeInitialPassword(page: Page, current: string, next: s
   await forced.getByRole('button', { name: '修改密码' }).click();
   await expect(page.getByTestId('user-menu')).toBeVisible();
 }
+
+/**
+ * 取出注册验证链接中的令牌：直接读测试库的发件队列，用测试专用的固定密钥解密（不经过真实发信）。
+ * The token of a registration verification link: read the test database outbox and decrypt it with the fixed
+ * test-only key (no real email is sent).
+ */
+export async function verificationToken(email: string): Promise<string> {
+  const { Client } = await import('pg');
+  const { decryptPayload, outboxKeyring } = await import('../src/server/email-crypto');
+  const { E2E_EMAIL_ENV } = await import('../playwright.config');
+  const client = new Client({ connectionString: process.env.TEST_DATABASE_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query(
+      `SELECT o.id, o.event_type, o.organization_id, o.idempotency_key, o.payload_ciphertext, o.payload_nonce, o.payload_key_id
+       FROM email_outbox o JOIN users u ON u.id = o.subject_id WHERE o.event_type = 'auth.email_verification' AND u.email = $1 ORDER BY o.created_at DESC LIMIT 1`,
+      [email.toLowerCase()],
+    );
+    const r = rows[0];
+    const payload = decryptPayload<{ text: string }>(
+      outboxKeyring(E2E_EMAIL_ENV),
+      { id: r.id, eventType: r.event_type, organizationId: r.organization_id, idempotencyKey: r.idempotency_key },
+      { ciphertext: r.payload_ciphertext, nonce: r.payload_nonce, keyId: r.payload_key_id },
+    );
+    return decodeURIComponent(/\/verify-email\?token=([A-Za-z0-9_%-]+)/.exec(payload.text)![1]!);
+  } finally {
+    await client.end();
+  }
+}

@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { changeInitialPassword, nav } from './helpers';
+import { changeInitialPassword, nav, verificationToken } from './helpers';
 
 test('平台管理员查看公司、发邀请码、停用与启用公司 / the platform admin reviews companies, issues codes, disables and enables', async ({ page }) => {
   test.setTimeout(240_000);
@@ -54,6 +54,8 @@ test('平台管理员查看公司、发邀请码、停用与启用公司 / the p
   const company = `E2E 临时公司 ${stamp}`;
   const reg = await page.request.post('/api/auth/register', { data: { inviteCode: code, organization: company, name: '临时', email: `e2e-throwaway-${stamp}@yonlink.test`, password: 'E2e-Throwaway-01' } });
   expect(reg.status()).toBe(201);
+  // 临时公司负责人先验证邮箱 / the throwaway owner verifies the email first
+  expect((await page.request.post('/api/auth/verify-email', { data: { token: await verificationToken(`e2e-throwaway-${stamp}@yonlink.test`) } })).status()).toBe(200);
 
   // 停用（须填原因）再启用 / disable with a reason, then enable
   await page.reload();

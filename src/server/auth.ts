@@ -137,6 +137,8 @@ export async function login(email: string, password: string, meta?: RequestMeta)
   failures.delete(key);
   // 公司被平台停用：密码正确也不发会话（密码错误时仍按普通失败处理，不泄露停用状态）/ company disabled by the platform: no session even with the right password
   if (user.organization.disabledAt) throw new ApiError(403, 'FORBIDDEN', 'Organization disabled', { organization: ['disabled'] });
+  // 注册邮箱未验证：密码正确也不发会话 / registration email not verified: no session even with the right password
+  if (user.emailVerificationPending) throw new ApiError(403, 'FORBIDDEN', 'Email not verified', { email: ['unverified'] });
 
   // 已启用两步验证：不发会话，发 5 分钟内有效的第二步挑战 / two-step on: no session yet, a 5-minute second-step challenge instead
   if (user.mfaEnabledAt) {
@@ -248,13 +250,14 @@ export async function authenticate(req: Request): Promise<AuthContext> {
   if (token.startsWith(API_KEY_PREFIX)) return authenticateApiKey(req, token);
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, mfaEnabledAt: true, mustChangePassword: true, organization: { select: { requireMfa: true, allowedIps: true, isPlatform: true, disabledAt: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
+    include: { user: { select: { id: true, organizationId: true, isActive: true, isDemo: true, mfaEnabledAt: true, mustChangePassword: true, emailVerificationPending: true, organization: { select: { requireMfa: true, allowedIps: true, isPlatform: true, disabledAt: true } }, role: true, customRoleId: true, customRole: { select: { permissions: true } } } } },
   });
   if (!session || session.expiresAt.getTime() <= Date.now() || !session.user.isActive) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
   }
   // 公司被平台停用：已登录的会话立即失效 / a company disabled by the platform: existing sessions stop at once
   if (session.user.organization.disabledAt) throw new ApiError(401, 'UNAUTHORIZED', 'Organization disabled', { organization: ['disabled'] });
+  if (session.user.emailVerificationPending) throw new ApiError(401, 'UNAUTHORIZED', 'Email not verified', { email: ['unverified'] });
   // IP 限制对已登录的会话同样生效（演示账号除外）/ the IP restriction applies to existing sessions too (demo accounts exempt)
   if (!session.user.isDemo && !ipAllowed(session.user.organization.allowedIps, clientIp(req))) throw new ApiError(403, 'FORBIDDEN', 'Access is not allowed from this network', { ip: ['not_allowed'] });
   return { userId: session.user.id, organizationId: session.user.organizationId, role: session.user.role, permissions: effectivePermissions(session.user.role, session.user.customRole?.permissions), fieldRules: await loadFieldRules(session.user.organizationId, session.user.role, session.user.customRoleId), access: await loadRecordAccess(session.user.organizationId, session.user.id, session.user.role), meta: requestMeta(req), sessionId: session.id, mfaSetupRequired: session.user.organization.requireMfa && !session.user.mfaEnabledAt && !session.user.isDemo, passwordChangeRequired: session.user.mustChangePassword && !session.user.isDemo, platformAdmin: session.user.organization.isPlatform && session.user.role === 'ADMIN' };

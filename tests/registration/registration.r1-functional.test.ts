@@ -3,7 +3,8 @@
  * 邀请码无效/已用/过期返回同一错误；邮箱已注册时不消耗邀请码；输入校验；失败过多限流）。
  * Company registration (invite code) round 1: functional tests.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as verify from '@/app/api/auth/verify-email/route';
 import * as login from '@/app/api/auth/login/route';
 import * as me from '@/app/api/auth/me/route';
 import * as register from '@/app/api/auth/register/route';
@@ -11,6 +12,7 @@ import * as accounts from '@/app/api/accounts/route';
 import { hashToken } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { call, createTenant, resetDb } from '../helpers';
+import { configureMail, latestVerification, unconfigureMail } from './mail';
 
 /** 建一个邀请码（只存哈希）/ create an invite code (hash only) */
 async function invite(code: string, days = 30) {
@@ -21,7 +23,9 @@ const reg = (b: object, ip = '203.0.113.10') => call(register.POST, { body: b, h
 
 beforeEach(async () => {
   await resetDb();
+  configureMail();
 });
+afterEach(() => unconfigureMail());
 
 describe('registration R1', () => {
   it('有效邀请码开通公司：管理员、同事、标记、审计、登录、演示数据 / a valid code opens a company: admin, colleagues, marking, audit, sign-in, demo data', { timeout: 180_000 }, async () => {
@@ -48,7 +52,13 @@ describe('registration R1', () => {
     expect(accs.length).toBeGreaterThan(20);
     expect(accs.every((a) => a.name.startsWith('【演示】'))).toBe(true);
     expect(await prisma.deal.count({ where: { organizationId: orgId } })).toBeGreaterThan(20);
-    // 用首字母大写的邮箱登录，进入系统（不须改密）/ sign in with a capitalised email; no forced change
+    // 验证邮箱前不能登录；验证后用首字母大写的邮箱登录，进入系统（不须改密）/ no sign-in before verification; afterwards a capitalised email signs in, no forced change
+    const early = await call(login.POST, { body: { email: 'Boss@new-co.test', password: 'Boss-Pass-0001' } });
+    expect(early.status).toBe(403);
+    expect(early.json.error.details).toEqual({ email: ['unverified'] });
+    const mail = await latestVerification('boss@new-co.test');
+    expect(mail.to).toBe('boss@new-co.test');
+    expect((await call(verify.POST, { body: { token: mail.token } })).status).toBe(200);
     const signIn = await call(login.POST, { body: { email: 'Boss@new-co.test', password: 'Boss-Pass-0001' } });
     expect(signIn.status).toBe(200);
     const token = signIn.json.token as string;

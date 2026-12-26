@@ -3,7 +3,8 @@
  */
 import { requestMeta } from '@/server/audit';
 import { parseBody, preflight, publicRoute } from '@/server/http';
+import { appBaseUrl } from '@/server/modules/email-verification';
 import { registerOrganization, registerSchema } from '@/server/modules/registration';
 
-export const POST = publicRoute(async (req) => Response.json(await registerOrganization(await parseBody(req, registerSchema), requestMeta(req)), { status: 201 }));
+export const POST = publicRoute(async (req) => Response.json(await registerOrganization(await parseBody(req, registerSchema), appBaseUrl(req), requestMeta(req)), { status: 201 }));
 export const OPTIONS = preflight;

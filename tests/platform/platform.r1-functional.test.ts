@@ -3,7 +3,7 @@
  * API 密钥不可用，平台运营组织不能停用；启用后恢复；邀请码生成只返回一次、列表不含邀请码、可用于注册、可作废；审计）。
  * Platform console round 1: functional tests.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as disable from '@/app/api/platform/organizations/[id]/disable/route';
 import * as enable from '@/app/api/platform/organizations/[id]/enable/route';
 import * as orgs from '@/app/api/platform/organizations/route';
@@ -16,6 +16,7 @@ import * as register from '@/app/api/auth/register/route';
 import * as leads from '@/app/api/leads/route';
 import { prisma } from '@/server/db';
 import { addUser, call, createTenant, resetDb } from '../helpers';
+import { configureMail, unconfigureMail } from '../registration/mail';
 
 let p: Awaited<ReturnType<typeof createTenant>>;
 let b: Awaited<ReturnType<typeof createTenant>>;
@@ -25,7 +26,9 @@ beforeEach(async () => {
   p = await createTenant('P');
   await prisma.organization.update({ where: { id: p.org.id }, data: { isPlatform: true, name: '平台运营' } });
   b = await createTenant('B');
+  configureMail();
 });
+afterEach(() => unconfigureMail());
 
 describe('platform R1', () => {
   it('只有平台管理员可用；概况只含计数与时间 / platform admins only; the overview has counts and times only', async () => {

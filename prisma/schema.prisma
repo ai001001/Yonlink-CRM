@@ -200,6 +200,9 @@ model User {
   isDemo                   Boolean                   @default(false) @map("is_demo")
   /// 须修改密码：管理员设置的初始或重置密码，本人修改前只能访问改密码与退出 / must change password: an admin-set initial or reset password; until changed only the change and sign-out are allowed
   mustChangePassword       Boolean                   @default(false) @map("must_change_password")
+  /// 注册邮箱待验证：验证前不能登录 / registration email awaiting verification: no sign-in until verified
+  emailVerificationPending Boolean                   @default(false) @map("email_verification_pending")
+  emailVerifications       EmailVerification[]
   createdAt                DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization             Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -3652,4 +3655,19 @@ model InviteCode {
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("invite_codes")
+}
+
+/// 注册邮箱验证令牌：只存 SHA-256 哈希，24 小时有效，一次性 / registration email verification token: SHA-256 hash only, 24 hours, single use
+model EmailVerification {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash") @db.Char(64)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt         DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user           User      @relation(fields: [organizationId, userId], references: [organizationId, id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("email_verifications")
 }

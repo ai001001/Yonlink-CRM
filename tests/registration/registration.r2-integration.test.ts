@@ -4,7 +4,8 @@
  * Company registration (invite code) round 2: integration tests.
  */
 import { execFileSync } from 'node:child_process';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as verify from '@/app/api/auth/verify-email/route';
 import * as accountItem from '@/app/api/accounts/[id]/route';
 import * as accounts from '@/app/api/accounts/route';
 import * as demoAccounts from '@/app/api/auth/demo-accounts/route';
@@ -15,15 +16,22 @@ import { prisma } from '@/server/db';
 import { DEMO_ORG_NAME } from '../../prisma/demo-data';
 import { seedDemo } from '../../prisma/seed-demo';
 import { call, resetDb } from '../helpers';
+import { configureMail, latestVerification, unconfigureMail } from './mail';
 
 const invite = (code: string) => prisma.inviteCode.create({ data: { codeHash: hashToken(code), expiresAt: new Date(Date.now() + 86_400_000) } });
 const reg = (code: string, email: string, organization = '新公司') =>
   call(register.POST, { body: { inviteCode: code, organization, name: '负责人', email, password: 'Owner-Pass-0001' }, headers: { 'x-forwarded-for': '203.0.113.20' } });
-const tokenOf = async (email: string) => (await call(login.POST, { body: { email, password: 'Owner-Pass-0001' } })).json.token as string;
+/** 验证邮箱后登录，返回令牌 / verify the email, then sign in and return the token */
+const tokenOf = async (email: string) => {
+  await call(verify.POST, { body: { token: (await latestVerification(email)).token } });
+  return (await call(login.POST, { body: { email, password: 'Owner-Pass-0001' } })).json.token as string;
+};
 
 beforeEach(async () => {
   await resetDb();
+  configureMail();
 });
+afterEach(() => unconfigureMail());
 
 describe('registration R2', () => {
   it('与演示组织共存且隔离；登录页只列演示组织的账号 / coexists with the demo organization, isolated; the sign-in page lists demo accounts only', { timeout: 300_000 }, async () => {

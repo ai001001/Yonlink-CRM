@@ -11,6 +11,7 @@ import { Alert, App, Button, Card, Divider, Form, Input, Table, Tag, Typography 
 import { useAuth } from '@/components/AuthProvider';
 import { ContactInfo } from '@/components/ContactInfo';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { ResendVerification } from '@/components/ResendVerification';
 import { t, tEnum } from '@/i18n';
 import { api, STATIC_PREVIEW } from '@/lib/api';
 
@@ -34,6 +35,8 @@ export default function LoginPage() {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [demo, setDemo] = useState<DemoAccount[]>([]);
   const [demoBusy, setDemoBusy] = useState<string | null>(null);
+  // 注册邮箱未验证：显示重新发送 / registration email unverified: offer a resend
+  const [unverified, setUnverified] = useState<string | null>(null);
   // 挂载后再渲染内容：预渲染为默认语言，浏览器可能是英文，避免水合不一致 / render after mount (prerender uses the default locale)
   const [mounted, setMounted] = useState(false);
 
@@ -120,7 +123,8 @@ export default function LoginPage() {
               if (next) setChallenge(next.challenge);
             } catch (err) {
               const details = (err as { details?: Record<string, string[]> }).details;
-              message.error(details?.ip ? t('mfa.ipBlocked') : details?.organization ? t('login.orgDisabled') : (err as Error).message);
+              setUnverified(details?.email?.[0] === 'unverified' ? v.email : null);
+              message.error(details?.ip ? t('mfa.ipBlocked') : details?.organization ? t('login.orgDisabled') : details?.email ? t('login.unverified') : (err as Error).message);
             } finally {
               setSubmitting(false);
             }
@@ -135,6 +139,12 @@ export default function LoginPage() {
           <Button type="primary" htmlType="submit" block loading={submitting}>
             {t('login.submit')}
           </Button>
+          {unverified && (
+            <div style={{ marginTop: 12 }}>
+              <Alert type="warning" showIcon title={t('login.unverified')} style={{ marginBottom: 8 }} />
+              <ResendVerification email={unverified} />
+            </div>
+          )}
           {!STATIC_PREVIEW && (
             <div style={{ marginTop: 12, textAlign: 'center' }}>
               <Link href="/register" data-testid="register-link">{t('register.link')}</Link>
