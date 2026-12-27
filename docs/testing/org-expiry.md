@@ -26,3 +26,8 @@
 - R3 回归：`scripts/regression.sh org-expiry`
   - 第 1 次：FAIL，[results/org-expiry-r3-regression-run1-fail.txt](results/org-expiry-r3-regression-run1-fail.txt)。单元/集成 1604/1604、两种构建通过；E2E 197/198，失败的 `notifications.spec.ts`“分配通知”（5 秒内未打开线索详情）是演示组织流程，与本功能无关，当时负载约 5；随后单独运行 2/2 通过，判断为负载超时。
   - 第 2 次（规则允许的一次重跑）：**PASS**，[results/org-expiry-r3-regression.txt](results/org-expiry-r3-regression.txt)（lint、typecheck、251 文件 1604/1604、静态导出、生产构建、E2E 198/198）。
+
+## 上线记录（2026-12-27）
+- 部署前备份 `20261227-044239Z`；数据库迁移随部署完成（`migrate status`：up to date）。
+- 线上未设置 `TRIAL_DAYS`，新注册公司按默认试用 30 天。
+- 只读检查：演示组织、永联集团、平台运营均为“不到期、正常”；登录页与注册页 200；未登录调用设置到期接口返回 401。未修改任何公司的到期日。
