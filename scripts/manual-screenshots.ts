@@ -5,7 +5,10 @@
  * and captures each listed page into docs/manual/images/. All data shown is demo data. When a click step fails the
  * page is still captured and the failure is reported at the end.
  *
- * 用法 / usage: MANUAL_BASE_URL=http://127.0.0.1:3097 npx tsx scripts/manual-screenshots.ts
+ * 先运行 manual-screenshots-prep.ts 准备平台账号等数据；“林管理到期”分组需在准备后单独拍，拍完用 --reset 恢复。
+ * Run manual-screenshots-prep.ts first; take the 林管理到期 group on its own, then reset with --reset.
+ *
+ * 用法 / usage: MANUAL_BASE_URL=http://127.0.0.1:3097 [MANUAL_ONLY=分组] npx tsx scripts/manual-screenshots.ts
  */
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -37,8 +40,27 @@ const button = (name: string | RegExp) => async (page: Page) => {
   await page.waitForTimeout(1000);
 };
 
+/** 本地截图专用密码（见 manual-screenshots-prep.ts）/ the local screenshot password (see manual-screenshots-prep.ts) */
+const SHOT_PASSWORD = 'Manual-Shot-0001';
+
+/**
+ * 分组：键为演示账号姓名（一键登录）、'login'（不登录）或 'pw:邮箱'（用截图专用密码登录）。
+ * Groups: a demo account name (one-click sign-in), 'login' (signed out) or 'pw:<email>' (the screenshot password).
+ */
 const shots: Record<string, Shot[]> = {
-  login: [{ file: '00-login.png', path: '/login' }],
+  login: [
+    { file: '00-login.png', path: '/login' },
+    { file: '01-register.png', path: '/register' },
+    { file: '01-verify-failed.png', path: '/verify-email?token=not-a-real-token-for-the-manual-000' },
+  ],
+  'pw:newbie@demo.yonlink.test': [{ file: '02-forced-change.png', path: '/' }],
+  'pw:platform@demo.yonlink.test': [
+    { file: 'ops-platform-orgs.png', path: '/platform' },
+    { file: 'ops-platform-expiry.png', path: '/platform', act: async (p) => { await p.getByTestId('platform-orgs').locator('tr').filter({ hasText: '演示涡轮' }).getByRole('button', { name: '到期日' }).click(); await p.waitForTimeout(800); } },
+    { file: 'ops-platform-invites.png', path: '/platform', act: async (p) => { await p.getByRole('tab', { name: '邀请码' }).click(); await p.waitForTimeout(800); } },
+    { file: 'ops-platform-new-invite.png', path: '/platform', act: async (p) => { await p.getByRole('tab', { name: '邀请码' }).click(); await p.getByRole('button', { name: '生成邀请码' }).click(); await p.waitForTimeout(800); } },
+  ],
+  林管理到期: [{ file: '09-expiry-notice.png', path: '/' }],
   王芳: [
     { file: '01-dashboard.png', path: '/' },
     { file: '01-user-menu.png', path: '/', act: async (p) => { await p.getByTestId('user-menu').hover(); await p.waitForTimeout(800); } },
@@ -104,12 +126,21 @@ const shots: Record<string, Shot[]> = {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium' });
 const failures: string[] = [];
+// MANUAL_ONLY 只拍指定分组（逗号分隔）/ MANUAL_ONLY limits the groups (comma-separated)
+const only = process.env.MANUAL_ONLY?.split(',');
 for (const [who, list] of Object.entries(shots)) {
+  if (only && !only.includes(who)) continue;
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN', deviceScaleFactor: 1 });
   const page = await context.newPage();
-  if (who !== 'login') {
+  if (who.startsWith('pw:')) {
     await page.goto(base + '/login');
-    await page.getByTestId('demo-accounts').getByRole('button', { name: `登录 ${who}` }).click();
+    await page.getByLabel('邮箱').fill(who.slice(3));
+    await page.getByLabel('密码').fill(SHOT_PASSWORD);
+    await page.getByRole('button', { name: /^登\s*录$/ }).click();
+    await page.waitForTimeout(2500);
+  } else if (who !== 'login') {
+    await page.goto(base + '/login');
+    await page.getByTestId('demo-accounts').getByRole('button', { name: `登录 ${who.replace(/到期$/, '')}` }).click();
     await page.getByTestId('user-menu').waitFor();
   }
   for (const s of list) {

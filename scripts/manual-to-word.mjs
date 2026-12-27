@@ -1,9 +1,11 @@
 /**
- * 使用手册转 Word：把 docs/manual 下的 Markdown 章节逐章转换为 Word（docs/manual/word/），并合并生成全册。
+ * 手册转 Word：把《使用手册》（docs/manual）与《运维手册》（docs/ops）的 Markdown 章节逐章转换为 Word（各自的 word/ 目录），
+ * 并各合并生成一本全册（封面、自动目录、每章另起一页）。
  * 支持手册用到的 Markdown 子集：标题（# 至 ####）、段落、无序与有序列表（含缩进层级）、表格、引用、代码块，以及行内的
  * 粗体、行内代码与链接（链接只保留文字），以及独占一行的图片 ![图题](images/x.png)（按页宽缩放，图题显示在图下方）。手册内容更新后重新运行即可，Word 版本不单独编辑。
- * Manual to Word: converts each Markdown chapter in docs/manual into Word (docs/manual/word/) and builds a combined
- * volume. Supports the Markdown subset the manual uses: headings (# to ####), paragraphs, bullet and numbered lists
+ * Manual to Word: converts each Markdown chapter of the user manual (docs/manual) and the operations manual
+ * (docs/ops) into Word (each word/ directory) and builds one full volume per manual (cover, automatic contents, each
+ * chapter on a new page). Supports the Markdown subset the manual uses: headings (# to ####), paragraphs, bullet and numbered lists
  * (with indent levels), tables, quotes, code blocks, inline bold, inline code and links (text only), and images on
  * their own line ![caption](images/x.png) (scaled to the page width, caption below). Re-run after
  * editing the manual; the Word files are never edited by hand.
@@ -14,13 +16,10 @@ import { readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   AlignmentType, BorderStyle, ImageRun, Document, Footer, HeadingLevel, LevelFormat, Packer, PageBreak, PageNumber, Paragraph,
-  ShadingType, Table, TableCell, TableRow, TextRun, WidthType,
+  ShadingType, Table, TableCell, TableOfContents, TableRow, TextRun, WidthType,
 } from 'docx';
 
 const root = resolve(import.meta.dirname, '..');
-const src = join(root, 'docs', 'manual');
-const out = join(src, 'word');
-mkdirSync(out, { recursive: true });
 
 const FONT = { ascii: 'Arial', hAnsi: 'Arial', eastAsia: 'Microsoft YaHei', cs: 'Arial' };
 const MONO = { ascii: 'Consolas', hAnsi: 'Consolas', eastAsia: 'Microsoft YaHei', cs: 'Consolas' };
@@ -50,8 +49,8 @@ function pngSize(buf) {
 }
 
 /** 图片段落与图题：按内容宽度等比缩放 / an image paragraph and its caption, scaled to the content width */
-function image(caption, path) {
-  const data = readFileSync(join(src, path));
+function image(caption, path, dir) {
+  const data = readFileSync(join(dir, path));
   const { width, height } = pngSize(data);
   // 内容宽度 DXA 转像素（96 DPI）/ content width from DXA to pixels at 96 DPI
   const maxWidth = Math.floor((CONTENT_WIDTH / 1440) * 96);
@@ -90,7 +89,8 @@ function table(rows) {
 }
 
 /** Markdown 转段落列表 / Markdown to document blocks */
-function convert(md) {
+/** @param dir Markdown 文件所在目录（解析图片路径）/ the Markdown file's directory (resolves image paths) */
+function convert(md, dir) {
   const blocks = [];
   const lines = md.split('\n');
   let i = 0;
@@ -113,13 +113,13 @@ function convert(md) {
     }
     const img = /^!\[([^\]]*)\]\(([^)]+\.png)\)\s*$/.exec(line.trim());
     if (img) {
-      blocks.push(...image(img[1], img[2]));
+      blocks.push(...image(img[1], img[2], dir));
       i++;
       continue;
     }
     const h = /^(#{1,4}) (.*)$/.exec(line);
     if (h) {
-      const level = [HeadingLevel.TITLE, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][h[1].length - 1];
+      const level = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4][h[1].length - 1];
       blocks.push(new Paragraph({ heading: level, children: inline(h[2]) }));
       i++;
       continue;
@@ -159,17 +159,21 @@ function convert(md) {
 }
 
 const heading = (size, before, after) => ({ run: { font: FONT, size, bold: true, color: '1F3864' }, paragraph: { spacing: { before, after }, keepNext: true } });
-function document(sections) {
+function document(sections, title) {
   return new Document({
     creator: '永联CRM',
-    title: '永联CRM 使用手册',
+    title,
+    // 打开时更新目录 / refresh the contents on open
+    features: { updateFields: true },
     styles: {
       default: { document: { run: { font: FONT, size: 22 }, paragraph: { spacing: { line: 312 } } } },
       paragraphStyles: [
         { id: 'Title', name: 'Title', basedOn: 'Normal', next: 'Normal', run: { font: FONT, size: 40, bold: true, color: '1F3864' }, paragraph: { spacing: { before: 0, after: 240 }, keepNext: true } },
-        { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', ...heading(30, 360, 160) },
-        { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', ...heading(26, 240, 120) },
-        { id: 'Heading3', name: 'Heading 3', basedOn: 'Normal', next: 'Normal', ...heading(23, 200, 100) },
+        // 章标题另起一页 / chapter titles start a new page
+        { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', run: { font: FONT, size: 36, bold: true, color: '1F3864' }, paragraph: { spacing: { before: 0, after: 240 }, keepNext: true, pageBreakBefore: true } },
+        { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', ...heading(28, 360, 160) },
+        { id: 'Heading3', name: 'Heading 3', basedOn: 'Normal', next: 'Normal', ...heading(24, 240, 120) },
+        { id: 'Heading4', name: 'Heading 4', basedOn: 'Normal', next: 'Normal', ...heading(22, 200, 100) },
       ],
     },
     numbering: {
@@ -180,39 +184,40 @@ function document(sections) {
     },
     sections: sections.map((children) => ({
       properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } } },
-      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '永联CRM 使用手册 · 第 ', font: FONT, size: 18, color: '808080' }), new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 18, color: '808080' }), new TextRun({ text: ' 页', font: FONT, size: 18, color: '808080' })] })] }) },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `${title} · 第 `, font: FONT, size: 18, color: '808080' }), new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 18, color: '808080' }), new TextRun({ text: ' 页', font: FONT, size: 18, color: '808080' })] })] }) },
       children,
     })),
   });
 }
 
-const chapters = readdirSync(src).filter((f) => /^\d\d-.*\.md$/.test(f)).sort();
-const all = [];
-for (const f of chapters) {
-  const blocks = convert(readFileSync(join(src, f), 'utf8'));
-  writeFileSync(join(out, f.replace(/\.md$/, '.docx')), await Packer.toBuffer(document([blocks])));
-  all.push(blocks);
-  console.log('已生成 / generated:', f.replace(/\.md$/, '.docx'));
-}
-// 附录：上线与运维相关的操作文档，单独生成 Word（不并入全册）/ appendices: operations documents, generated as separate Word files (not in the full volume)
-const appendices = [
-  ['deploy/正式组织切换.md', '附录A-正式组织切换.docx'],
-  ['import/导入方案.md', '附录B-数据导入方案.docx'],
-  ['deploy/永联集团组织架构.md', '附录C-永联集团组织架构与账号.docx'],
-  ['deploy/新公司注册与开通.md', '附录D-新公司注册与开通.docx'],
+/** 两本手册 / the two manuals */
+const VOLUMES = [
+  { dir: join(root, 'docs', 'manual'), title: '永联CRM 使用手册', subtitle: '从新公司开通、员工入职到日常使用', file: '永联CRM使用手册（全册）.docx' },
+  { dir: join(root, 'docs', 'ops'), title: '永联CRM 运维手册', subtitle: '平台运营、发布、备份、例行检查与故障处理', file: '永联CRM运维手册（全册）.docx' },
 ];
-for (const [from, to] of appendices) {
-  writeFileSync(join(out, to), await Packer.toBuffer(document([convert(readFileSync(join(root, 'docs', from), 'utf8'))])));
-  console.log('已生成 / generated:', to);
+
+for (const vol of VOLUMES) {
+  const out = join(vol.dir, 'word');
+  mkdirSync(out, { recursive: true });
+  const chapters = readdirSync(vol.dir).filter((f) => /^\d\d-.*\.md$/.test(f)).sort();
+  const all = [];
+  for (const f of chapters) {
+    const blocks = convert(readFileSync(join(vol.dir, f), 'utf8'), vol.dir);
+    writeFileSync(join(out, f.replace(/\.md$/, '.docx')), await Packer.toBuffer(document([blocks], vol.title)));
+    all.push(...blocks);
+    console.log('已生成 / generated:', f.replace(/\.md$/, '.docx'));
+  }
+  // 全册：封面 + 目录 + 各章（每章另起一页）/ the full volume: cover, contents, chapters (each on a new page)
+  const cover = [
+    new Paragraph({ children: [], spacing: { before: 3000 } }),
+    new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: vol.title, font: FONT, size: 56, bold: true, color: '1F3864' })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 240 }, children: [new TextRun({ text: vol.subtitle, font: FONT, size: 30, color: '404040' })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 1200 }, children: [new TextRun({ text: '系统地址：https://yonlink-crm.ixai.online', font: FONT, size: 22 })] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `版本日期：${new Date().toISOString().slice(0, 10)}`, font: FONT, size: 22 })] }),
+    new Paragraph({ children: [new PageBreak()] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '目录', font: FONT, size: 36, bold: true, color: '1F3864' })] }),
+    new TableOfContents('目录', { hyperlink: true, headingStyleRange: '1-2' }),
+  ];
+  writeFileSync(join(out, vol.file), await Packer.toBuffer(document([[...cover, ...all]], vol.title)));
+  console.log('已生成 / generated:', vol.file);
 }
-// 全册：封面 + 目录说明 + 各章 / the full volume: cover, contents note, chapters
-const cover = [
-  new Paragraph({ children: [], spacing: { before: 3000 } }),
-  new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '永联CRM 使用手册', font: FONT, size: 56, bold: true, color: '1F3864' })] }),
-  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 240 }, children: [new TextRun({ text: '从入职到日常使用', font: FONT, size: 30, color: '404040' })] }),
-  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 1200 }, children: [new TextRun({ text: '系统地址：https://yonlink-crm.ixai.online', font: FONT, size: 22 })] }),
-  new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `版本日期：${new Date().toISOString().slice(0, 10)}`, font: FONT, size: 22 })] }),
-  new Paragraph({ children: [new PageBreak()] }),
-];
-writeFileSync(join(out, '永联CRM使用手册（全册）.docx'), await Packer.toBuffer(document([cover, ...all])));
-console.log('已生成 / generated: 永联CRM使用手册（全册）.docx');
