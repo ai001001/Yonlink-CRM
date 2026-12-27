@@ -23,4 +23,6 @@
 ## 三轮测试
 - R1 功能：[results/org-expiry-r1-functional.txt](results/org-expiry-r1-functional.txt)（到期、平台、注册、邮箱验证、权限、集成、门户，8 文件 38/38）
 - R2 集成：[results/org-expiry-r2-integration.txt](results/org-expiry-r2-integration.txt)（到期、平台、注册、邮箱验证、门户、集成，6 文件 18/18）
-- R3 回归：`scripts/regression.sh org-expiry` → [results/org-expiry-r3-regression.txt](results/org-expiry-r3-regression.txt)
+- R3 回归：`scripts/regression.sh org-expiry`
+  - 第 1 次：FAIL，[results/org-expiry-r3-regression-run1-fail.txt](results/org-expiry-r3-regression-run1-fail.txt)。单元/集成 1604/1604、两种构建通过；E2E 197/198，失败的 `notifications.spec.ts`“分配通知”（5 秒内未打开线索详情）是演示组织流程，与本功能无关，当时负载约 5；随后单独运行 2/2 通过，判断为负载超时。
+  - 第 2 次（规则允许的一次重跑）：**PASS**，[results/org-expiry-r3-regression.txt](results/org-expiry-r3-regression.txt)（lint、typecheck、251 文件 1604/1604、静态导出、生产构建、E2E 198/198）。
