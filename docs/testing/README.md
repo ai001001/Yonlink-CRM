@@ -139,7 +139,7 @@
 | 全系统发信上限（每天 50 封） | ✅ | ✅ | ✅ | [email-cap.md](email-cap.md) |
 | 商机金额与负责人只读（字段权限） | ✅ | ✅ | ✅ | [field-perm-deal-amount.md](field-perm-deal-amount.md) |
 | 首次登录强制改密码 | ✅ | ✅ | ✅ | [password-change.md](password-change.md) |
-| 注册邮箱验证 | ✅ | ✅ | 进行中 | [email-verify.md](email-verify.md) |
+| 注册邮箱验证 | ✅ | ✅ | ✅ | [email-verify.md](email-verify.md) |
 | 平台管理后台 | ✅ | ✅ | ✅ | [platform.md](platform.md) |
 | 公司注册（邀请码） | ✅ | ✅ | ⚠️ 负责人批准上线（E2E 2 个负载超时，与本功能无关） | [registration.md](registration.md) |
 

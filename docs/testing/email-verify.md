@@ -25,7 +25,7 @@
 ## 三轮测试
 - R1 功能：[results/email-verify-r1-functional.txt](results/email-verify-r1-functional.txt)（邮箱验证、注册、平台、邮件、强制改密，5 文件 20/20）
 - R2 集成：[results/email-verify-r2-integration.txt](results/email-verify-r2-integration.txt)（同上范围，5 文件 11/11）
-- R3 回归：`scripts/regression.sh email-verify` → [results/email-verify-r3-regression.txt](results/email-verify-r3-regression.txt)
+- R3 回归：`scripts/regression.sh email-verify` → **PASS**（lint、typecheck、249 文件 1599/1599、静态导出、生产构建、E2E 198/198）[results/email-verify-r3-regression.txt](results/email-verify-r3-regression.txt)
 
 ## 测试中发现并修复
 - 发件队列表的约束只允许 `crm.email` 一种事件，验证邮件写入失败；新增迁移放宽为同时允许 `auth.email_verification`（其余条件不变）。该改动单独成一个迁移，因为第一个迁移已在测试库执行，不能再修改其内容。
