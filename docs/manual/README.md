@@ -1,6 +1,6 @@
 # 永联CRM 使用手册
 
-给各公司员工与管理员使用。按“新公司开通 → 新员工入职 → 日常工作 → 人员变动”的顺序编写，每章开头写明上一步与下一步，关键流程配流程图，操作配截图（截图数据均为【演示】数据）。系统地址：https://yonlink-crm.ixai.online
+给各公司员工与管理员使用。按“新公司开通 → 新员工入职 → 日常工作 → 人员变动”的顺序编写，每章开头写明上一步与下一步，关键流程配流程图；每个操作拆成“第 1 步、第 2 步……”，每一步配一张只含关键区域的截图，红框标出要点的位置（截图数据均为【演示】数据）。系统地址：https://yonlink-crm.ixai.online
 
 平台运营方（发邀请码、续期、停用公司、服务器维护）请看 [《永联CRM 运维手册》](../ops/README.md)。
 
@@ -25,6 +25,6 @@
 ## 维护方式
 - 手册内容只改 Markdown，然后重新生成：
   - 流程图：`node scripts/manual-flows.mjs`
-  - 截图（本地截图库 `yonlink_manual`，不连接线上）：先 `npx tsx scripts/manual-screenshots-prep.ts`，再 `npx tsx scripts/manual-screenshots.ts`
+  - 分步截图（本地截图库 `yonlink_manual`，不连接线上；只截关键区域并用红框标出要点的位置，2 倍清晰度）：先 `npx tsx scripts/manual-screenshots-prep.ts`，再 `npx tsx scripts/manual-steps.ts`，图片在 `images/steps/`
   - Word：`node scripts/manual-to-word.mjs`
 - Word 文件不单独编辑。

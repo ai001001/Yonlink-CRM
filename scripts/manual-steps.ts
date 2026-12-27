@@ -1,0 +1,555 @@
+/**
+ * 手册分步截图：在本地演示库上按真实操作逐步执行，每一步只截关键区域（对话框、按钮附近、详情区块），并用红框标出要点的位置。
+ * 以 2 倍清晰度截取，缩到页面宽度后文字仍清楚。只允许本地实例；会在本地演示库中新建记录（均为【演示】数据）。
+ * Step-by-step manual screenshots: performs real actions on the local demo database and, for each step, captures only
+ * the key area (dialog, the area around a button, a detail section) with the target outlined in red, at 2x so text
+ * stays readable when scaled down. Local instances only; creates 【演示】 records in the local demo database.
+ *
+ * 用法 / usage: MANUAL_BASE_URL=http://127.0.0.1:3097 [STEPS=ch1,ch2] npx tsx scripts/manual-steps.ts
+ */
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { chromium, type Browser, type Locator, type Page } from '@playwright/test';
+
+const base = process.env.MANUAL_BASE_URL ?? 'http://127.0.0.1:3097';
+if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(base)) throw new Error('只允许本地实例 / local instances only');
+const out = resolve(import.meta.dirname, '..', 'docs', 'manual', 'images', 'steps');
+mkdirSync(out, { recursive: true });
+const RUN = Date.now().toString(36).slice(-4);
+
+/** 截图选项 / capture options */
+interface CapOpts {
+  /** 红框标出的元素 / elements outlined in red */
+  mark?: Locator | Locator[];
+  /** 区域四周留白（像素）/ padding around the region */
+  pad?: number;
+  /** 只截区域顶部的高度（像素）/ only the top part of the region */
+  height?: number;
+}
+
+/** 截取区域并标注 / capture a region with marks */
+async function cap(page: Page, file: string, region: Locator, opts: CapOpts = {}): Promise<void> {
+  const marks = opts.mark ? (Array.isArray(opts.mark) ? opts.mark : [opts.mark]) : [];
+  for (const m of marks) await m.first().evaluate((el) => { (el as HTMLElement).style.outline = '3px solid #e11d48'; (el as HTMLElement).style.outlineOffset = '2px'; (el as HTMLElement).style.borderRadius = '4px'; });
+  await page.waitForTimeout(200);
+  await region.first().scrollIntoViewIfNeeded().catch(() => undefined);
+  await page.waitForTimeout(200);
+  // 页面上显示的本地地址换成线上地址（与线上实际显示一致）/ show the production address instead of the local one (as production shows it)
+  await page.evaluate((local) => {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue?.includes(local)) n.nodeValue = n.nodeValue.replaceAll(local, 'https://yonlink-crm.ixai.online');
+  }, base);
+  const box = await region.first().boundingBox();
+  if (!box) throw new Error(`区域不可见 / region not visible: ${file}`);
+  const pad = opts.pad ?? 12;
+  const vp = page.viewportSize()!;
+  const x = Math.max(0, box.x - pad);
+  const y = Math.max(0, box.y - pad);
+  const width = Math.min(vp.width - x, box.width + pad * 2);
+  const height = Math.min(opts.height ?? box.height + pad * 2, vp.height - y);
+  await page.screenshot({ path: join(out, file), clip: { x, y, width, height } });
+  for (const m of marks) await m.first().evaluate((el) => { (el as HTMLElement).style.outline = ''; });
+  console.log('截图 / step:', file);
+}
+
+/**
+ * 以元素为中心截一块固定大小的区域（按钮、菜单项等小目标），并标出该元素；靠近页面边缘时自动平移。
+ * Capture a fixed-size area around an element (buttons, menu entries) and outline it; shifted near the page edges.
+ */
+async function capNear(page: Page, file: string, el: Locator, size: { w: number; h: number } = { w: 760, h: 300 }): Promise<void> {
+  await el.first().scrollIntoViewIfNeeded().catch(() => undefined);
+  await page.waitForTimeout(200);
+  const box = await el.first().boundingBox();
+  if (!box) throw new Error(`元素不可见 / element not visible: ${file}`);
+  const vp = page.viewportSize()!;
+  const x = Math.min(Math.max(0, box.x + box.width / 2 - size.w / 2), vp.width - size.w);
+  const y = Math.min(Math.max(0, box.y + box.height / 2 - size.h / 2), vp.height - size.h);
+  await el.first().evaluate((n) => { (n as HTMLElement).style.outline = '3px solid #e11d48'; (n as HTMLElement).style.outlineOffset = '2px'; });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: join(out, file), clip: { x, y, width: size.w, height: size.h } });
+  await el.first().evaluate((n) => { (n as HTMLElement).style.outline = ''; });
+  console.log('截图 / step:', file);
+}
+
+/** 在表单项中选择下拉选项 / pick an option in a form select */
+async function pick(page: Page, scope: Locator, label: string, option: string): Promise<void> {
+  await scope.getByLabel(label, { exact: true }).click({ force: true });
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: option }).first().click();
+  await page.waitForTimeout(300);
+}
+
+/** 新的浏览器上下文 / a new browser context */
+let current: Page | null = null;
+async function newPage(browser: Browser): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 1200 }, locale: 'zh-CN', deviceScaleFactor: 2 });
+  current = await ctx.newPage();
+  return current;
+}
+
+/** 演示账号一键登录 / one-click demo sign-in */
+async function demo(browser: Browser, name: string): Promise<Page> {
+  const page = await newPage(browser);
+  await page.goto(base + '/login');
+  await page.getByTestId('demo-accounts').getByRole('button', { name: `登录 ${name}` }).click();
+  await page.getByTestId('user-menu').waitFor();
+  return page;
+}
+
+/** 打开左侧菜单项 / open a side-menu entry */
+async function nav(page: Page, name: string): Promise<void> {
+  const link = page.getByTestId('sider').locator('ul.ant-menu-root').getByRole('link', { name, exact: true });
+  if (!(await link.isVisible())) await page.getByTestId('sider-toolbar').getByRole('button', { name: '全部展开' }).click();
+  await link.click();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(800);
+}
+
+/** 关闭右侧详情 / close the detail drawer */
+async function closeDrawer(page: Page): Promise<void> {
+  await page.locator('.ant-drawer-close:visible').first().click();
+  await page.waitForTimeout(600);
+}
+
+/**
+ * 一步操作：先截按钮附近并标出按钮，点击；如果弹出确认框或填写窗口，截下来（文件名加 -confirm）并点其中的主按钮。
+ * One step: capture around the button with it outlined, click it; if a confirmation or form window appears, capture it
+ * (file name with -confirm) and press its primary button.
+ */
+async function step(page: Page, file: string | null, target: Locator, opts: { fill?: (modal: Locator) => Promise<void> } = {}): Promise<void> {
+  if (file) await capNear(page, file, target);
+  await target.first().click();
+  await page.waitForTimeout(900);
+  const pop = page.locator('.ant-popconfirm:visible, .ant-popover:visible').filter({ has: page.locator('.ant-btn-primary') }).first();
+  const modal = page.locator('.ant-modal-wrap:visible .ant-modal').last();
+  if (await pop.isVisible().catch(() => false)) {
+    if (file) await cap(page, file.replace('.png', '-confirm.png'), pop, { mark: pop.locator('.ant-btn-primary') });
+    await pop.locator('.ant-btn-primary').first().click();
+  } else if (await modal.isVisible().catch(() => false)) {
+    if (opts.fill) await opts.fill(modal);
+    if (file) await cap(page, file.replace('.png', '-confirm.png'), modal, { mark: modal.locator('.ant-modal-footer .ant-btn-primary, .ant-modal-confirm-btns .ant-btn-primary') });
+    await modal.locator('.ant-modal-footer .ant-btn-primary, .ant-modal-confirm-btns .ant-btn-primary').last().click();
+  }
+  await page.waitForTimeout(1500);
+}
+
+const sider = (p: Page) => p.getByTestId('sider');
+const main = (p: Page) => p.getByRole('main');
+const dialog = (p: Page, name: string | RegExp) => p.getByRole('dialog', { name });
+const btn = (scope: Page | Locator, name: string | RegExp) => scope.getByRole('button', { name }).first();
+
+/** 各章的分步截图 / step screenshots per chapter */
+const FLOWS: Record<string, (b: Browser) => Promise<void>> = {
+  // 第 1 章：注册、验证、登录 / chapter 1: register, verify, sign in
+  async ch1(b) {
+    const p = await newPage(b);
+    await p.goto(base + '/login');
+    const card = p.locator('.ant-card').first();
+    await cap(p, 'ch1-01-register-link.png', card, { mark: p.getByTestId('register-link'), height: 520 });
+    await p.getByTestId('register-link').click();
+    const reg = p.getByTestId('register');
+    await reg.waitFor();
+    await cap(p, 'ch1-02-register-empty.png', reg);
+    await reg.getByLabel('邀请码').fill('Ab3dE5fG7hJ9kL1mN2pQ');
+    await reg.getByLabel('公司名称').fill('【演示】某某科技有限公司');
+    await reg.getByLabel('你的姓名').fill('张总');
+    await reg.getByLabel('邮箱').fill('zhang@example.com');
+    await reg.getByLabel('密码', { exact: true }).fill('Example-Pass-01');
+    await reg.getByLabel('确认新密码').fill('Example-Pass-01');
+    await cap(p, 'ch1-03-register-filled.png', reg, { mark: btn(reg, '注册并开通') });
+    await p.goto(base + '/verify-email?token=example-expired-token-0000000000000');
+    const v = p.getByTestId('verify-email');
+    await v.getByText('验证链接无效').waitFor();
+    await cap(p, 'ch1-04-verify-failed.png', v, { mark: v.getByTestId('resend-verification') });
+    await p.goto(base + '/login');
+    await p.getByLabel('邮箱').fill('zhang@example.com');
+    await p.getByLabel('密码').fill('Example-Pass-01');
+    await cap(p, 'ch1-05-login.png', p.locator('.ant-card').first(), { mark: btn(p, /^登\s*录$/), height: 470 });
+    await p.context().close();
+    // 管理员视角：设置菜单、头像菜单 / the admin's view: setup menu and avatar menu
+    const a = await demo(b, '林管理');
+    await a.getByTestId('sider-toolbar').getByRole('button', { name: '全部展开' }).click();
+    const setup = sider(a).getByText('设置', { exact: true }).first();
+    await setup.scrollIntoViewIfNeeded();
+    await cap(a, 'ch1-06-setup-menu.png', sider(a), { mark: sider(a).getByRole('link', { name: '用户管理', exact: true }) });
+    await a.context().close();
+  },
+
+  // 第 2 章：新增用户、首次登录改密码 / chapter 2: add a user, first sign-in password change
+  async ch2(b) {
+    const a = await demo(b, '林管理');
+    await nav(a, '用户管理');
+    await capNear(a, 'ch2-01-users-add.png', btn(main(a), '新增用户'));
+    await btn(main(a), '新增用户').click();
+    const d = dialog(a, '新增用户');
+    await d.waitFor();
+    await a.waitForTimeout(500);
+    await cap(a, 'ch2-02-user-dialog.png', d);
+    const email = `newhire-${RUN}@demo.yonlink.test`;
+    await d.getByLabel('姓名').fill('【演示】赵新人');
+    await d.getByLabel('登录邮箱').fill(email);
+    await pick(a, d, '角色', '销售代表');
+    await pick(a, d, '汇报上级', '郑经理');
+    await d.getByLabel('初始密码').fill('Initial-Pass-01');
+    await cap(a, 'ch2-03-user-filled.png', d, { mark: btn(d, /保\s*存/) });
+    await btn(d, /保\s*存/).click();
+    await d.waitFor({ state: 'hidden' });
+    await a.waitForTimeout(800);
+    const row = main(a).locator('tr').filter({ hasText: '【演示】赵新人' });
+    await cap(a, 'ch2-04-user-row.png', row, { mark: row.getByText('待改密码'), pad: 8 });
+    await a.context().close();
+    // 新员工首次登录 / the new employee's first sign-in
+    const n = await newPage(b);
+    await n.goto(base + '/login');
+    await n.getByLabel('邮箱').fill(email);
+    await n.getByLabel('密码').fill('Initial-Pass-01');
+    await btn(n, /^登\s*录$/).click();
+    const forced = n.getByTestId('password-change-required');
+    await forced.waitFor();
+    await forced.getByLabel('当前密码').fill('Initial-Pass-01');
+    await forced.getByLabel('新密码', { exact: true }).fill('My-Own-Pass-01');
+    await forced.getByLabel('确认新密码').fill('My-Own-Pass-01');
+    await cap(n, 'ch2-05-forced-filled.png', forced, { mark: btn(forced, '修改密码') });
+    await btn(forced, '修改密码').click();
+    await n.getByTestId('user-menu').waitFor();
+    await n.waitForTimeout(1200);
+    await cap(n, 'ch2-06-after-login.png', n.locator('header').first(), { mark: n.getByTestId('user-menu') });
+    await n.context().close();
+  },
+
+  // 第 3 章：基础操作 / chapter 3: basics
+  async ch3(b) {
+    const p = await demo(b, '王芳');
+    await cap(p, 'ch3-01-menu.png', sider(p), { mark: sider(p).getByRole('link', { name: '线索', exact: true }), height: 560 });
+    await cap(p, 'ch3-02-header.png', p.locator('header').first(), { mark: p.getByPlaceholder('搜索线索、客户、商机') });
+    await nav(p, '线索');
+    const card = main(p).locator('.ant-card').first();
+    await cap(p, 'ch3-03-list-tools.png', card, { mark: btn(main(p), '高级筛选'), height: 330 });
+    const first = main(p).locator('.ant-table-tbody tr.ant-table-row').first();
+    await first.locator('input[type=checkbox]').check({ force: true });
+    await main(p).locator('.ant-table-tbody tr.ant-table-row').nth(1).locator('input[type=checkbox]').check({ force: true });
+    await p.waitForTimeout(500);
+    await capNear(p, 'ch3-04-bulk-bar.png', main(p).getByText(/已选择 \d+ 条/), { w: 1200, h: 200 });
+    await btn(main(p), '取消选择').click();
+    await first.locator('td button.ant-btn-link').first().click();
+    const drawer = dialog(p, /线索详情/);
+    await drawer.waitFor();
+    await p.waitForTimeout(800);
+    await cap(p, 'ch3-05-detail-actions.png', drawer, { mark: btn(drawer, /关\s*注/), height: 360 });
+    await closeDrawer(p);
+    await p.getByTestId('notification-bell').click();
+    await p.waitForTimeout(800);
+    const pop = p.getByTestId('notification-popover');
+    if (await pop.isVisible()) await cap(p, 'ch3-06-bell.png', pop);
+    await p.goto(base + '/profile');
+    await p.getByTestId('profile').waitFor();
+    await p.waitForTimeout(800);
+    await cap(p, 'ch3-07-profile.png', main(p).locator('.ant-card').first(), { mark: btn(main(p), '修改名称') });
+    await p.context().close();
+  },
+
+  // 第 4 章：线索 → 转化 → 商机 → 产品明细 → 阶段 → 跟进 / chapter 4: lead to deal
+  async ch4(b) {
+    const p = await demo(b, '王芳');
+    await nav(p, '线索');
+    await capNear(p, 'ch4-01-lead-new.png', btn(main(p), '新增线索'));
+    await btn(main(p), '新增线索').click();
+    const d = dialog(p, '新增线索');
+    await d.waitFor();
+    const lead = '【演示】刘建国';
+    await d.getByLabel('姓名').fill(lead);
+    await d.getByLabel('公司').fill('【演示】华东重卡配件有限公司');
+    await d.getByLabel('职位').fill('采购经理');
+    await d.getByLabel('手机').fill('13700001234');
+    await pick(p, d, '线索来源', '展会');
+    await cap(p, 'ch4-02-lead-form.png', d, { mark: btn(d, /保\s*存/) });
+    await btn(d, /保\s*存/).click();
+    await d.waitFor({ state: 'hidden' });
+    await p.waitForTimeout(800);
+    const row = main(p).locator('tr.ant-table-row').filter({ hasText: lead }).first();
+    await cap(p, 'ch4-03-lead-row.png', row, { mark: row.getByRole('button', { name: '转化' }), pad: 8 });
+    await row.getByRole('button', { name: '转化' }).click();
+    const c = dialog(p, '转化线索');
+    await c.waitFor();
+    await c.getByText('同时创建商机').click();
+    await p.waitForTimeout(500);
+    await cap(p, 'ch4-04-convert.png', c, { mark: btn(c, '确认转化') });
+    await btn(c, '确认转化').click();
+    await p.waitForTimeout(1500);
+    // 商机：新增 / deals: new
+    await nav(p, '商机');
+    await capNear(p, 'ch4-05-deal-new.png', btn(main(p), '新增商机'));
+    await btn(main(p), '新增商机').click();
+    const nd = dialog(p, '新增商机');
+    await nd.waitFor();
+    const deal = '【演示】华东重卡年度配件采购';
+    await nd.getByLabel('商机名称').fill(deal);
+    await nd.getByLabel('关联客户').click();
+    await p.keyboard.type('华东重卡');
+    await p.waitForTimeout(1200);
+    await p.locator('.ant-select-dropdown:visible .ant-select-item-option').first().click();
+    await nd.getByLabel('预计成交日期').fill(new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10));
+    await nd.getByLabel('预计成交日期').press('Enter');
+    await cap(p, 'ch4-06-deal-form.png', nd, { mark: btn(nd, /保\s*存/) });
+    await btn(nd, /保\s*存/).click();
+    await nd.waitFor({ state: 'hidden' });
+    await p.waitForTimeout(1000);
+    // 产品明细 / line items
+    await main(p).getByPlaceholder(/搜索/).first().fill(deal);
+    await main(p).getByPlaceholder(/搜索/).first().press('Enter');
+    await p.waitForTimeout(1200);
+    await main(p).locator('tr.ant-table-row').filter({ hasText: deal }).locator('td button.ant-btn-link').first().click();
+    const dr = dialog(p, /商机详情/);
+    await dr.waitFor();
+    await dr.getByRole('tab', { name: '产品明细' }).click();
+    await p.waitForTimeout(800);
+    const items = dr.getByTestId('deal-items');
+    const add = items.locator('form');
+    // 第一个下拉是价格表，第二个是产品 / the first select is the price book, the second the product
+    await add.locator('.ant-select').nth(1).click();
+    await p.waitForTimeout(1200);
+    await p.locator('.ant-select-dropdown:visible .ant-select-item-option').first().click();
+    await p.waitForTimeout(800);
+    await cap(p, 'ch4-07-add-product.png', items, { mark: btn(items, '添加产品'), height: 300 });
+    await btn(items, '添加产品').click();
+    await p.waitForTimeout(1500);
+    await cap(p, 'ch4-08-items-added.png', items, { height: 420 });
+    // 修改阶段 / change the stage
+    await dr.getByRole('tab', { name: '基本资料' }).click();
+    await btn(dr, /编\s*辑/).click();
+    const ed = dialog(p, '编辑商机');
+    await ed.waitFor();
+    await pick(p, ed, '销售阶段', '需求分析');
+    await cap(p, 'ch4-09-stage.png', ed, { mark: ed.getByLabel('销售阶段').locator('xpath=ancestor::div[contains(@class,"ant-form-item")][1]') });
+    await btn(ed, /保\s*存/).click();
+    await ed.waitFor({ state: 'hidden' });
+    await closeDrawer(p);
+    // 跟进 / follow-up
+    await nav(p, '跟进');
+    await capNear(p, 'ch4-10-activity-new.png', btn(main(p), '新增跟进'));
+    await btn(main(p), '新增跟进').click();
+    const ad = dialog(p, '新增跟进');
+    await ad.waitFor();
+    await ad.getByLabel('主题').fill('【演示】电话确认样品需求');
+    await cap(p, 'ch4-11-activity-form.png', ad, { mark: btn(ad, /保\s*存/) });
+    await btn(ad, /保\s*存/).click();
+    await ad.waitFor({ state: 'hidden' }).catch(() => undefined);
+    await p.context().close();
+  },
+
+  // 第 5 章：报价 → 订单 → 发货 → 发票 → 收款 / chapter 5: quote to cash
+  async ch5(b) {
+    const p = await demo(b, '郑经理');
+    await nav(p, '商机');
+    await main(p).getByPlaceholder(/搜索/).first().fill('【演示】华东重卡年度配件采购');
+    await main(p).getByPlaceholder(/搜索/).first().press('Enter');
+    await p.waitForTimeout(1200);
+    await main(p).locator('tr.ant-table-row').first().locator('td button.ant-btn-link').first().click();
+    const dr = dialog(p, /商机详情/);
+    await dr.waitFor();
+    await dr.getByRole('tab', { name: '报价单' }).click();
+    await p.waitForTimeout(800);
+    await step(p, 'ch5-01-quote-new.png', btn(dr, '生成报价单'));
+    const q = dialog(p, /报价单详情/);
+    await q.waitFor();
+    await p.waitForTimeout(800);
+    await cap(p, 'ch5-02-quote-detail.png', q, { mark: btn(q, '标记为已发送'), height: 700 });
+    await step(p, null, btn(q, '标记为已发送'));
+    await step(p, 'ch5-03-quote-accept.png', btn(q, '客户已接受'));
+    await step(p, 'ch5-04-order-new.png', btn(q, '生成销售订单'));
+    // 生成后在报价单中出现订单号，点开 / the order number appears in the quote; open it
+    const soLink = q.getByText(/^SO-\d{4}-\d+$/).first();
+    await capNear(p, 'ch5-04b-order-link.png', soLink, { w: 900, h: 240 });
+    await soLink.click();
+    const o = dialog(p, /销售订单/).last();
+    await o.waitFor();
+    await p.waitForTimeout(800);
+    await step(p, 'ch5-05-order-ship.png', btn(o, '标记已发货'));
+    await step(p, 'ch5-06-invoice-new.png', btn(o, '生成发票'));
+    const invLink = o.getByText(/^INV-\d{4}-\d+$/).first();
+    if (await invLink.isVisible().catch(() => false)) {
+      await capNear(p, 'ch5-06b-invoice-link.png', invLink, { w: 900, h: 240 });
+      await invLink.click();
+    }
+    const inv = dialog(p, /发票/).last();
+    await inv.waitFor();
+    await p.waitForTimeout(800);
+    await step(p, 'ch5-07-payment.png', btn(inv, '登记收款'), {
+      fill: async (m) => {
+        await m.locator('input').first().fill('1000');
+      },
+    });
+    await p.waitForTimeout(1000);
+    await cap(p, 'ch5-08-paid.png', inv, { height: 520 });
+    await p.context().close();
+  },
+
+  // 第 6 章：工单 / chapter 6: tickets
+  async ch6(b) {
+    // 用经理账号（能看到全部客户），截图只含局部区域 / the manager sees every account; captures show local areas only
+    const p = await demo(b, '郑经理');
+    await nav(p, '服务工单');
+    await capNear(p, 'ch6-01-ticket-new.png', btn(main(p), '新建工单'));
+    await btn(main(p), '新建工单').click();
+    const d = dialog(p, '新建工单');
+    await d.waitFor();
+    await d.getByLabel('主题').fill('【演示】增压器异响，需上门检查');
+    await d.getByLabel('客户').click();
+    await p.waitForTimeout(1200);
+    await p.locator('.ant-select-dropdown:visible .ant-select-item-option').first().click();
+    await p.waitForTimeout(600);
+    await pick(p, d, '优先级', '高');
+    await cap(p, 'ch6-02-ticket-form.png', d, { mark: btn(d, /保\s*存/) });
+    await btn(d, /保\s*存/).click();
+    await d.waitFor({ state: 'hidden' });
+    await p.waitForTimeout(1000);
+    await main(p).locator('tr.ant-table-row').filter({ hasText: '增压器异响，需上门检查' }).first().locator('td button.ant-btn-link, td a').first().click();
+    const t = dialog(p, /工单详情/);
+    await t.waitFor();
+    await p.waitForTimeout(800);
+    await step(p, 'ch6-03-ticket-start.png', btn(t, '开始处理'));
+    const comment = t.locator('textarea').first();
+    if (await comment.isVisible().catch(() => false)) {
+      await comment.fill('【演示】已电话联系客户，约定明天上门。');
+      await capNear(p, 'ch6-04-ticket-comment.png', comment, { w: 1000, h: 360 });
+    }
+    await step(p, 'ch6-05-ticket-wait.png', btn(t, '等待客户'));
+    await step(p, 'ch6-06-ticket-resolve.png', btn(t, /解\s*决/), {
+      fill: async (m) => {
+        await m.locator('textarea').first().fill('【演示】更换密封圈后异响消除。');
+      },
+    });
+    await cap(p, 'ch6-07-ticket-resolved.png', t, { height: 520 });
+    await p.context().close();
+  },
+
+  // 第 7 章：审批与目标 / chapter 7: approvals and targets
+  async ch7(b) {
+    const p = await demo(b, '郑经理');
+    await nav(p, '审批');
+    const row = main(p).locator('tr.ant-table-row').first();
+    await cap(p, 'ch7-01-approval-row.png', row, { mark: row.getByRole('button', { name: /批\s*准/ }), pad: 8 });
+    await step(p, 'ch7-02-approve.png', row.getByRole('button', { name: /批\s*准/ }), {
+      fill: async (m) => {
+        await m.locator('textarea').first().fill('【演示】同意，按 8% 折扣执行。').catch(() => undefined);
+      },
+    });
+    await nav(p, '销售预测');
+    const target = main(p).locator('tr').filter({ hasText: '王芳' }).first().locator('input').first();
+    await target.fill('500000');
+    await target.press('Enter');
+    await p.waitForTimeout(800);
+    await capNear(p, 'ch7-03-set-target.png', target, { w: 1100, h: 320 });
+    await p.context().close();
+  },
+
+  // 第 8 章：自定义角色、字段权限 / chapter 8: custom role, field permissions
+  async ch8(b) {
+    const p = await demo(b, '林管理');
+    await nav(p, '角色与权限');
+    const newRole = btn(main(p), /新建|新增/);
+    await capNear(p, 'ch8-01-role-new.png', newRole);
+    await newRole.click();
+    const d = p.locator('.ant-modal-wrap:visible .ant-modal').last();
+    await d.waitFor();
+    await d.getByLabel(/名称/).first().fill('【演示】财务专员');
+    await p.waitForTimeout(400);
+    await cap(p, 'ch8-02-role-form.png', d, { mark: d.locator('.ant-modal-footer .ant-btn-primary') });
+    await d.locator('.ant-modal-footer .ant-btn-primary').click();
+    await p.waitForTimeout(1200);
+    await nav(p, '字段权限');
+    await main(p).locator('.ant-segmented').getByText('商机', { exact: true }).click();
+    await p.waitForTimeout(800);
+    await main(p).getByTestId('field-perm-amount').getByText('只读', { exact: true }).click();
+    await cap(p, 'ch8-03-field-perm.png', main(p).locator('.ant-card').first(), { mark: [main(p).getByTestId('field-perm-amount'), main(p).getByTestId('field-perm-save')] });
+    await p.context().close();
+  },
+
+  // 第 9 章：批量指派、停用账号 / chapter 9: bulk assign, deactivate
+  async ch9(b) {
+    const m = await demo(b, '郑经理');
+    await nav(m, '线索');
+    await main(m).locator('.ant-table-tbody tr.ant-table-row').first().locator('input[type=checkbox]').check({ force: true });
+    await m.waitForTimeout(500);
+    const assign = main(m).getByLabel('批量指派负责人').locator('xpath=ancestor::div[contains(@class,"ant-select")][1]');
+    await capNear(m, 'ch9-01-bulk-assign.png', assign, { w: 1100, h: 220 });
+    await assign.click();
+    await m.waitForTimeout(600);
+    await m.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '陈静' }).first().click();
+    await m.waitForTimeout(800);
+    const d = m.locator('.ant-modal-wrap:visible .ant-modal').last();
+    await d.waitFor();
+    await cap(m, 'ch9-02-bulk-assign-confirm.png', d, { mark: d.locator('.ant-modal-confirm-btns .ant-btn-primary, .ant-modal-footer .ant-btn-primary') });
+    await d.locator('.ant-modal-confirm-btns .ant-btn-primary, .ant-modal-footer .ant-btn-primary').last().click();
+    await m.waitForTimeout(1000);
+    await m.context().close();
+    const a = await demo(b, '林管理');
+    await nav(a, '用户管理');
+    const row = main(a).locator('tr').filter({ hasText: '【演示】赵新人' }).first();
+    // 重复运行时账号可能已停用：先恢复启用 / on re-runs the account may already be inactive: re-enable it first
+    if (await row.getByRole('button', { name: '启用' }).isVisible().catch(() => false)) await step(a, null, row.getByRole('button', { name: '启用' }));
+    await cap(a, 'ch9-03-deactivate.png', row, { mark: row.getByRole('button', { name: '停用' }), pad: 8 });
+    await step(a, null, row.getByRole('button', { name: '停用' }));
+    await cap(a, 'ch9-04-deactivated.png', main(a).locator('tr').filter({ hasText: '【演示】赵新人' }).first(), { pad: 8 });
+    await a.context().close();
+  },
+
+  // 运维第 1 章：平台管理 / ops chapter 1: platform console
+  async ops(b) {
+    const p = await newPage(b);
+    await p.goto(base + '/login');
+    await p.getByLabel('邮箱').fill('platform@demo.yonlink.test');
+    await p.getByLabel('密码').fill('Manual-Shot-0001');
+    await btn(p, /^登\s*录$/).click();
+    await p.getByTestId('user-menu').waitFor();
+    await nav(p, '平台管理');
+    await capNear(p, 'ops-01-menu.png', sider(p).getByRole('link', { name: '平台管理', exact: true }), { w: 700, h: 260 });
+    await p.getByRole('tab', { name: '邀请码' }).click();
+    await capNear(p, 'ops-02-invite-new.png', btn(main(p), '生成邀请码'));
+    await btn(main(p), '生成邀请码').click();
+    const d = dialog(p, '生成邀请码');
+    await d.waitFor();
+    await d.getByLabel('备注').fill('【演示】某某公司 张先生');
+    await cap(p, 'ops-03-invite-form.png', d, { mark: d.locator('.ant-modal-footer .ant-btn-primary') });
+    await d.locator('.ant-modal-footer .ant-btn-primary').click();
+    await d.getByTestId('invite-code').waitFor();
+    await cap(p, 'ops-04-invite-code.png', d, { mark: d.getByTestId('invite-code') });
+    await btn(d, /关\s*闭/).click();
+    await p.getByRole('tab', { name: '公司' }).click();
+    await p.waitForTimeout(600);
+    const row = main(p).getByTestId('platform-orgs').locator('tr').filter({ hasText: '演示涡轮' });
+    await cap(p, 'ops-05-org-row.png', row, { mark: [row.getByRole('button', { name: '到期日' }), row.getByRole('button', { name: /停\s*用/ })], pad: 8 });
+    await row.getByRole('button', { name: '到期日' }).click();
+    const e = p.locator('.ant-modal-wrap:visible .ant-modal').last();
+    await e.waitFor();
+    await e.getByRole('button', { name: '延长 30 天' }).click();
+    await cap(p, 'ops-06-expiry.png', e, { mark: [e.getByRole('button', { name: '延长 30 天' }), e.locator('.ant-modal-footer .ant-btn-primary')] });
+    await btn(e, /取\s*消/).click();
+    await row.getByRole('button', { name: /停\s*用/ }).click();
+    const x = p.locator('.ant-modal-wrap:visible .ant-modal').last();
+    await x.waitFor();
+    await x.getByLabel('停用原因').fill('【演示】未续费');
+    await cap(p, 'ops-07-disable.png', x, { mark: x.getByLabel('停用原因') });
+    await btn(x, /取\s*消/).click();
+    await p.context().close();
+  },
+};
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium' });
+const only = process.env.STEPS?.split(',');
+const failed: string[] = [];
+for (const [name, flow] of Object.entries(FLOWS)) {
+  if (only && !only.includes(name)) continue;
+  try {
+    await flow(browser);
+  } catch (err) {
+    // 失败时保存当前页面供诊断（不进入手册）/ keep the current page for diagnosis (not used in the manual)
+    const at = (err as Error).stack?.split('\n').find((l) => l.includes('manual-steps.ts'))?.trim() ?? '';
+    failed.push(`${name}: ${(err as Error).message.split('\n')[0]} ${at}`);
+    if (process.env.STEPS_DEBUG_DIR && current) await current.screenshot({ path: join(process.env.STEPS_DEBUG_DIR, `fail-${name}.png`) }).catch(() => undefined);
+  }
+}
+await browser.close();
+if (failed.length) {
+  console.log('失败 / failed:\n' + failed.join('\n'));
+  process.exitCode = 1;
+}
