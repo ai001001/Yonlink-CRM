@@ -132,6 +132,13 @@ async function step(page: Page, file: string | null, target: Locator, opts: { fi
   await page.waitForTimeout(1500);
 }
 
+/** 保存窗口；重复运行时同名记录已存在、窗口未关闭，则点取消 / save a window; on re-runs a duplicate keeps it open, so cancel */
+async function saveOrCancel(d: Locator): Promise<void> {
+  await btn(d, /保\s*存/).click();
+  const closed = await d.waitFor({ state: 'hidden', timeout: 5000 }).then(() => true).catch(() => false);
+  if (!closed) await btn(d, /取\s*消/).click();
+}
+
 const sider = (p: Page) => p.getByTestId('sider');
 const main = (p: Page) => p.getByRole('main');
 const dialog = (p: Page, name: string | RegExp) => p.getByRole('dialog', { name });
@@ -530,6 +537,86 @@ const FLOWS: Record<string, (b: Browser) => Promise<void>> = {
     await x.getByLabel('停用原因').fill('【演示】未续费');
     await cap(p, 'ops-07-disable.png', x, { mark: x.getByLabel('停用原因') });
     await btn(x, /取\s*消/).click();
+    await p.context().close();
+  },
+
+  // 第 8 章：工作流、邮件模板、打印模板、导入 / chapter 8: workflow, email template, print template, import
+  async ch8b(b) {
+    const p = await demo(b, '林管理');
+    // 工作流规则 / workflow rule
+    await nav(p, '工作流规则');
+    await capNear(p, 'ch8-10-workflow-new.png', btn(main(p), '新建工作流规则'));
+    await btn(main(p), '新建工作流规则').click();
+    const w = dialog(p, '新建工作流规则');
+    await w.waitFor();
+    await w.getByLabel('规则名称').fill('【演示】线索确认后提醒并建任务');
+    await pick(p, w, '触发时机', '指定字段变化时');
+    await pick(p, w, '变化的字段', '线索状态');
+    await cap(p, 'ch8-11-workflow-trigger.png', w, { mark: [w.getByLabel('规则名称'), w.getByLabel('触发时机').locator('xpath=ancestor::div[contains(@class,"ant-form-item")][1]')], height: 520 });
+    await w.getByTestId('workflow-add-condition').click();
+    await pick(p, w, '字段 1', '线索状态');
+    await pick(p, w, '值 1', '已确认');
+    await w.getByLabel('提醒内容 1', { exact: true }).fill('【演示】有线索已确认，请尽快跟进');
+    await w.getByTestId('workflow-add-action').click();
+    await pick(p, w, '动作类型 2', '创建任务');
+    await w.getByLabel('任务主题 2', { exact: true }).fill('【演示】发送产品资料');
+    await cap(p, 'ch8-12-workflow-actions.png', w, { mark: [w.getByTestId('workflow-add-condition'), w.getByTestId('workflow-add-action'), btn(w, /保\s*存/)] });
+    await saveOrCancel(w);
+    await p.waitForTimeout(800);
+    const wr = main(p).locator('tr.ant-table-row').filter({ hasText: '线索确认后提醒并建任务' }).first();
+    await cap(p, 'ch8-13-workflow-row.png', wr, { mark: wr.getByRole('switch'), pad: 8 });
+    // 邮件模板 / email template
+    await nav(p, '邮件模板');
+    await capNear(p, 'ch8-20-email-template-new.png', main(p).getByTestId('template-new'));
+    await main(p).getByTestId('template-new').click();
+    const e = dialog(p, '新建模板');
+    await e.waitFor();
+    await e.getByLabel('模板名称').fill('【演示】展会后首次联系');
+    await e.getByLabel('主题').fill('{{name}}，感谢您在展会上的交流');
+    await e.getByLabel('正文').fill('{{name}} 您好：\n\n感谢您在展会上关注我们的产品。附上产品资料，期待进一步交流。\n\n{{sender}}');
+    await cap(p, 'ch8-21-email-template-form.png', e, { mark: btn(e, /保\s*存/) });
+    await saveOrCancel(e);
+    // 打印模板 / print template
+    await nav(p, '打印模板');
+    await capNear(p, 'ch8-30-print-template-new.png', btn(main(p), '新建打印模板'));
+    await btn(main(p), '新建打印模板').click();
+    const t = dialog(p, '新建打印模板');
+    await t.waitFor();
+    await t.getByLabel('模板名称').fill('【演示】标准报价单');
+    await t.getByLabel('文档标题').fill('报价确认书');
+    await t.getByLabel('抬头').fill('【演示】某某科技有限公司　地址：浙江省杭州市　电话：0571-55550000');
+    await t.getByLabel('页脚条款').fill('1. 报价含税含运费。2. 有效期 30 天。');
+    await t.getByLabel('显示签字栏').click();
+    await cap(p, 'ch8-31-print-template-form.png', t, { mark: btn(t, /保\s*存/) });
+    await btn(t, /取\s*消/).click();
+    // 导入 / import
+    await nav(p, '线索');
+    await capNear(p, 'ch8-40-import-button.png', btn(main(p), /导\s*入/));
+    await btn(main(p), /导\s*入/).click();
+    const im = dialog(p, '导入线索');
+    await im.waitFor();
+    await p.waitForTimeout(600);
+    await cap(p, 'ch8-41-import-dialog.png', im, { mark: im.getByRole('button', { name: '下载模板' }) });
+    const csv = `姓名,公司,职位,电话,手机,邮箱,线索来源,线索状态,负责人邮箱,备注\n【演示】导入线索甲,【演示】华中物流车队,车队经理,027-55550301,13700000301,lead-a-${RUN}@example.com,展会,新线索,,导入示例\n【演示】导入线索乙,【演示】西南工程机械,采购,028-55550302,13700000302,lead-b-${RUN}@example.com,官网,新线索,,导入示例\n`;
+    await im.locator('input[type=file]').setInputFiles({ name: '线索导入.csv', mimeType: 'text/csv', buffer: Buffer.from('\ufeff' + csv, 'utf8') });
+    await im.getByTestId('import-mapping').waitFor();
+    await p.waitForTimeout(800);
+    await cap(p, 'ch8-42-import-mapping.png', im, { mark: btn(im, /预\s*检/) });
+    await btn(im, /预\s*检/).click();
+    await im.getByTestId('import-report').waitFor();
+    await p.waitForTimeout(800);
+    const confirmBtn = im.getByRole('button', { name: /确认导入/ });
+    await cap(p, 'ch8-43-import-report.png', im, { mark: [im.getByTestId('import-report'), confirmBtn] });
+    await confirmBtn.click();
+    await p.waitForTimeout(1500);
+    // 导入后窗口自动关闭，新线索出现在列表顶部 / the window closes and the new leads lead the list
+    await im.waitFor({ state: 'hidden' }).catch(() => undefined);
+    await p.waitForTimeout(800);
+    await capNear(p, 'ch8-44-import-done.png', main(p).locator('tr.ant-table-row').filter({ hasText: '导入线索甲' }).first(), { w: 1300, h: 420 });
+    await nav(p, '导入记录');
+    const ir = main(p).locator('tr.ant-table-row').filter({ hasText: '线索导入.csv' }).first();
+    await cap(p, 'ch8-45-import-undo.png', ir, { mark: ir.getByRole('button', { name: '撤销导入' }), pad: 8 });
+    await step(p, 'ch8-46-import-undo-click.png', ir.getByRole('button', { name: '撤销导入' }));
     await p.context().close();
   },
 };
