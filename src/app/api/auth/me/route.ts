@@ -23,6 +23,8 @@ export const GET = authedRoute(async (_req, ctx) => {
     passwordChangeRequired: !!ctx.passwordChangeRequired,
     // 平台管理员：界面显示平台管理后台入口 / platform admin: the UI shows the platform console
     platformAdmin: !!ctx.platformAdmin,
+    // 公司到期时间：管理员在到期前 7 天看到提醒 / the company's expiry: admins see a reminder in the last 7 days
+    orgExpiresAt: ctx.orgExpiresAt ?? null,
     // 可编辑范围（界面显示用）：自己及下属，读写共享给自己的负责人，以及单独读写共享给自己的记录（#82）
     // editable scope (UI only): the team, read/write-shared owners and records shared read/write one by one (#82)
     access: ctx.access

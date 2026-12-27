@@ -1,6 +1,6 @@
 /**
  * 平台管理后台：只有平台运营组织的系统管理员可用。查看各公司概况（人数、记录数、最近登录、注册所用邀请码），
- * 停用与启用公司，生成与作废邀请码。不读取、不返回任何公司的业务记录内容。操作审计写在平台运营组织。
+ * 停用与启用公司，设置到期时间（试用、续期），生成与作废邀请码。不读取、不返回任何公司的业务记录内容。操作审计写在平台运营组织。
  * - 停用：该公司所有用户的会话与门户会话立即删除，之后登录、API 密钥与客户门户都不可用；数据完整保留，可随时启用。
  * - 平台运营组织不能被停用（数据库约束同样禁止）。
  * Platform console: platform operations admins only. Shows each company's overview (people, record counts, last
@@ -19,6 +19,8 @@ import { optionalText } from '../validation';
 
 /** 停用 / disable */
 export const disableSchema = z.strictObject({ reason: z.string().trim().min(1).max(200) });
+/** 到期时间（null 为不到期）/ expiry (null = never) */
+export const expirySchema = z.strictObject({ expiresAt: z.coerce.date().nullable() });
 /** 新邀请码 / new invite code */
 export const inviteCreateSchema = z.strictObject({ note: optionalText(200), validDays: z.number().int().min(1).max(365).default(30) });
 
@@ -35,6 +37,7 @@ interface OrgRow {
   created_at: Date;
   disabled_at: Date | null;
   disabled_reason: string | null;
+  expires_at: Date | null;
   users: number;
   active_users: number;
   accounts: number;
@@ -51,7 +54,7 @@ interface OrgRow {
 export async function listOrganizations(ctx: AuthContext) {
   requirePlatform(ctx);
   const rows = await prisma.$queryRaw<OrgRow[]>`
-    SELECT o.id, o.name, o.is_platform, o.created_at, o.disabled_at, o.disabled_reason,
+    SELECT o.id, o.name, o.is_platform, o.created_at, o.disabled_at, o.disabled_reason, o.expires_at,
       (SELECT count(*)::int FROM users u WHERE u.organization_id = o.id) AS users,
       (SELECT count(*)::int FROM users u WHERE u.organization_id = o.id AND u.is_active) AS active_users,
       (SELECT count(*)::int FROM accounts a WHERE a.organization_id = o.id) AS accounts,
@@ -68,6 +71,7 @@ export async function listOrganizations(ctx: AuthContext) {
       createdAt: r.created_at,
       disabledAt: r.disabled_at,
       disabledReason: r.disabled_reason,
+      expiresAt: r.expires_at,
       users: r.users,
       activeUsers: r.active_users,
       accounts: r.accounts,
@@ -115,6 +119,22 @@ export async function enableOrganization(ctx: AuthContext, id: string) {
   return prisma.$transaction(async (tx) => {
     const updated = await tx.organization.update({ where: { id }, data: { disabledAt: null, disabledReason: null }, select: { id: true, name: true, disabledAt: true, disabledReason: true } });
     await audit(tx, { ...by(ctx), action: 'platform.org_enable', entityType: 'security', entityId: id, changes: { organization: org.name } });
+    return updated;
+  });
+}
+
+/**
+ * 设置公司到期时间（延长试用、续期，或清除为不到期）；平台运营组织不能设置。写审计。
+ * Set a company's expiry (extend a trial, renew, or clear to never); not for the platform organization. Audited.
+ */
+export async function setOrganizationExpiry(ctx: AuthContext, id: string, input: z.infer<typeof expirySchema>) {
+  requirePlatform(ctx);
+  const org = await prisma.organization.findUnique({ where: { id }, select: { id: true, name: true, isPlatform: true, expiresAt: true } });
+  if (!org) throw notFound();
+  if (org.isPlatform) throw new ApiError(400, 'VALIDATION_ERROR', 'The platform organization never expires', { organization: ['platform'] });
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.organization.update({ where: { id }, data: { expiresAt: input.expiresAt }, select: { id: true, name: true, expiresAt: true } });
+    await audit(tx, { ...by(ctx), action: 'platform.org_expiry', entityType: 'security', entityId: id, changes: { organization: org.name, from: org.expiresAt?.toISOString() ?? null, to: input.expiresAt?.toISOString() ?? null } });
     return updated;
   });
 }

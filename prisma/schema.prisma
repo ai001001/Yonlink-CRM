@@ -32,6 +32,8 @@ model Organization {
   disabledAt           DateTime?               @map("disabled_at") @db.Timestamptz(6)
   /// 停用原因 / reason for disabling
   disabledReason       String?                 @map("disabled_reason") @db.VarChar(200)
+  /// 到期时间（试用期或服务期结束）：到期后与停用相同，数据保留；为空表示不到期 / expiry (end of the trial or service): afterwards like disabled, data kept; null = never
+  expiresAt            DateTime?               @map("expires_at") @db.Timestamptz(6)
   createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
   users                User[]

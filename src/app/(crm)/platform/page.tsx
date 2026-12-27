@@ -7,10 +7,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Space, Table, Tabs, Tag, Typography } from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDate, fmtDateTime } from '@/lib/format';
 
 interface Org {
   id: string;
@@ -19,6 +20,7 @@ interface Org {
   createdAt: string;
   disabledAt: string | null;
   disabledReason: string | null;
+  expiresAt: string | null;
   users: number;
   activeUsers: number;
   accounts: number;
@@ -45,6 +47,8 @@ export default function PlatformPage() {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [loading, setLoading] = useState(true);
   const [disabling, setDisabling] = useState<Org | null>(null);
+  const [renewing, setRenewing] = useState<Org | null>(null);
+  const [expiry, setExpiry] = useState<Dayjs | null>(null);
   const [issuing, setIssuing] = useState(false);
   const [issued, setIssued] = useState<{ code: string; note: string | null; expiresAt: string } | null>(null);
   const [disableForm] = Form.useForm<{ reason: string }>();
@@ -107,6 +111,20 @@ export default function PlatformPage() {
                   },
                   { title: t('platform.users'), render: (_, r) => `${r.activeUsers} / ${r.users}` },
                   { title: t('platform.records'), render: (_, r) => t('platform.recordCounts', { accounts: r.accounts, leads: r.leads, deals: r.deals }) },
+                  {
+                    title: t('platform.expiresAt'),
+                    render: (_, r) => {
+                      if (r.isPlatform) return '—';
+                      if (!r.expiresAt) return <Tag>{t('platform.noExpiry')}</Tag>;
+                      const days = Math.ceil((new Date(r.expiresAt).getTime() - Date.now()) / 86_400_000);
+                      return (
+                        <Space>
+                          <span>{fmtDate(r.expiresAt)}</span>
+                          {days <= 0 ? <Tag color="red">{t('platform.expired')}</Tag> : days <= 7 ? <Tag color="orange">{t('platform.daysLeft', { days })}</Tag> : null}
+                        </Space>
+                      );
+                    },
+                  },
                   { title: t('platform.lastLogin'), render: (_, r) => fmtDateTime(r.lastLogin) || '—' },
                   { title: t('platform.createdAt'), render: (_, r) => fmtDateTime(r.createdAt) },
                   { title: t('platform.invite'), render: (_, r) => r.inviteNote ?? '—' },
@@ -114,7 +132,12 @@ export default function PlatformPage() {
                   {
                     title: t('common.actions'),
                     render: (_, r) =>
-                      r.isPlatform ? null : r.disabledAt ? (
+                      r.isPlatform ? null : (
+                        <Space>
+                          <Button size="small" onClick={() => { setExpiry(r.expiresAt ? dayjs(r.expiresAt) : null); setRenewing(r); }}>
+                            {t('platform.setExpiry')}
+                          </Button>
+                          {r.disabledAt ? (
                         <Popconfirm title={t('platform.enableConfirm', { name: r.name })} onConfirm={() => run(() => api(`/api/platform/organizations/${r.id}/enable`, { method: 'POST' }), t('platform.enabledOk'))}>
                           <Button size="small">{t('platform.enable')}</Button>
                         </Popconfirm>
@@ -122,6 +145,8 @@ export default function PlatformPage() {
                         <Button size="small" danger onClick={() => { disableForm.resetFields(); setDisabling(r); }}>
                           {t('platform.disable')}
                         </Button>
+                          )}
+                        </Space>
                       ),
                   },
                 ]}
@@ -186,6 +211,32 @@ export default function PlatformPage() {
             <Input maxLength={200} />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title={renewing ? t('platform.expiryTitle', { name: renewing.name }) : ''}
+        open={!!renewing}
+        onCancel={() => setRenewing(null)}
+        okText={t('common.save')}
+        onOk={async () => {
+          await run(() => api(`/api/platform/organizations/${renewing!.id}/expiry`, { method: 'POST', body: { expiresAt: expiry ? expiry.endOf('day').toISOString() : null } }), t('platform.expirySaved'));
+          setRenewing(null);
+        }}
+      >
+        <Typography.Paragraph type="secondary">{t('platform.expiryHint')}</Typography.Paragraph>
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <DatePicker value={expiry} onChange={setExpiry} allowClear aria-label={t('platform.expiresAt')} data-testid="expiry-date" style={{ width: 200 }} />
+          <Space wrap>
+            {[30, 90, 365].map((d) => (
+              <Button key={d} size="small" onClick={() => setExpiry((expiry && expiry.isAfter(dayjs()) ? expiry : dayjs()).add(d, 'day'))}>
+                {t('platform.extendDays', { days: d })}
+              </Button>
+            ))}
+            <Button size="small" onClick={() => setExpiry(null)}>
+              {t('platform.noExpiry')}
+            </Button>
+          </Space>
+        </Space>
       </Modal>
 
       <Modal

@@ -1,6 +1,7 @@
 /**
  * 平台管理后台 端到端：开通脚本建立专用的平台运营组织与平台管理员 → 首次登录改密 → 菜单中有“平台管理” → 公司列表 →
- * 生成邀请码（只显示一次）→ 用它注册一家临时公司 → 停用（须填原因）再启用这家临时公司。不停用其他用例使用的公司。
+ * 生成邀请码（只显示一次）→ 用它注册一家临时公司 → 停用（须填原因）再启用这家临时公司 → 设置到期日（已到期不能登录；
+ * 临近到期时该公司管理员看到提醒）。不停用其他用例使用的公司。
  * Platform console end to end, using a dedicated platform org and a throwaway company only.
  */
 import { execFileSync } from 'node:child_process';
@@ -74,4 +75,31 @@ test('平台管理员查看公司、发邀请码、停用与启用公司 / the p
   await expect(row).toContainText('正常');
   const back = await page.request.post('/api/auth/login', { data: { email: `e2e-throwaway-${stamp}@yonlink.test`, password: 'E2e-Throwaway-01' } });
   expect(back.status()).toBe(200);
+
+  // 到期日：设为昨天 → 已到期、不能登录 / expiry: yesterday → expired, no sign-in
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  await row.getByRole('button', { name: '到期日' }).click();
+  const exp = page.getByRole('dialog', { name: `“${company}”的到期日` });
+  await exp.locator('.ant-picker input').fill(yesterday);
+  await exp.locator('.ant-picker input').press('Enter');
+  await exp.getByRole('button', { name: /保\s*存/ }).click();
+  await expect(row).toContainText('已到期');
+  const expired = await page.request.post('/api/auth/login', { data: { email: `e2e-throwaway-${stamp}@yonlink.test`, password: 'E2e-Throwaway-01' } });
+  expect(expired.status()).toBe(403);
+  expect((await expired.json()).error.details).toEqual({ organization: ['expired'] });
+  // 改为 5 天后：剩余天数标签；该公司管理员登录后看到提醒 / five days ahead: the days-left tag; the company admin sees the reminder
+  const soon = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  await row.getByRole('button', { name: '到期日' }).click();
+  await exp.locator('.ant-picker input').fill(soon);
+  await exp.locator('.ant-picker input').press('Enter');
+  await exp.getByRole('button', { name: /保\s*存/ }).click();
+  await expect(row).toContainText(/剩 \d+ 天/);
+  const ctx = await page.context().browser()!.newContext({ baseURL: test.info().project.use.baseURL });
+  const owner = await ctx.newPage();
+  await owner.goto('/login');
+  await owner.getByLabel('邮箱').fill(`e2e-throwaway-${stamp}@yonlink.test`);
+  await owner.getByLabel('密码').fill('E2e-Throwaway-01');
+  await owner.getByRole('button', { name: /^登\s*录$/ }).click();
+  await expect(owner.getByTestId('expiry-notice')).toContainText('到期');
+  await ctx.close();
 });

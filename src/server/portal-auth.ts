@@ -19,6 +19,7 @@ import { PortalUserStatus } from '@/generated/prisma/enums';
 import { audit, requestMeta, type RequestMeta } from './audit';
 import { hashPassword, hashToken } from './auth';
 import { prisma } from './db';
+import { orgBlock } from './org-status';
 import { ApiError } from './errors';
 import { publicRoute, type RouteParams } from './http';
 
@@ -87,8 +88,8 @@ export async function portalLogin(input: z.infer<typeof portalLoginSchema>, meta
   const entry = failures.get(key);
   if (entry && entry.resetAt > now && entry.count >= MAX_FAILURES) throw new ApiError(429, 'RATE_LIMITED', 'Too many failed attempts');
   // 公司被平台停用时按门户未开启处理 / a company disabled by the platform is treated like a disabled portal
-  const settings = await prisma.portalSettings.findUnique({ where: { portalKey: input.portalKey }, include: { organization: { select: { disabledAt: true } } } });
-  const user = settings?.isEnabled && !settings.organization.disabledAt ? await prisma.portalUser.findUnique({ where: { organizationId_email: { organizationId: settings.organizationId, email } } }) : null;
+  const settings = await prisma.portalSettings.findUnique({ where: { portalKey: input.portalKey }, include: { organization: { select: { disabledAt: true, expiresAt: true } } } });
+  const user = settings?.isEnabled && !orgBlock(settings.organization) ? await prisma.portalUser.findUnique({ where: { organizationId_email: { organizationId: settings.organizationId, email } } }) : null;
   dummyHash ??= hashPassword(randomBytes(16).toString('hex'));
   const ok = await verify(user?.passwordHash ?? (await dummyHash), input.password);
   if (!user || !ok || user.status !== PortalUserStatus.ACTIVE) {
@@ -149,10 +150,10 @@ export async function authenticatePortal(req: Request): Promise<PortalContext> {
   if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Portal authentication required');
   const session = await prisma.portalSession.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { portalUser: { include: { contact: { select: { id: true, name: true, accountId: true } }, organization: { select: { disabledAt: true, portalSettings: { select: { isEnabled: true } } } } } } },
+    include: { portalUser: { include: { contact: { select: { id: true, name: true, accountId: true } }, organization: { select: { disabledAt: true, expiresAt: true, portalSettings: { select: { isEnabled: true } } } } } } },
   });
   const user = session?.portalUser;
-  if (!session || session.expiresAt.getTime() <= Date.now() || !user || user.status !== PortalUserStatus.ACTIVE || !user.organization.portalSettings?.isEnabled || user.organization.disabledAt) {
+  if (!session || session.expiresAt.getTime() <= Date.now() || !user || user.status !== PortalUserStatus.ACTIVE || !user.organization.portalSettings?.isEnabled || orgBlock(user.organization)) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
   }
   return {

@@ -18,6 +18,7 @@ import { useAuth } from './AuthProvider';
 import { ContactInfo } from './ContactInfo';
 import { GlobalSearch } from './GlobalSearch';
 import { MfaSettings } from './MfaSettings';
+import { ExpiryNotice } from './ExpiryNotice';
 import { PasswordChangeForm } from './PasswordChangeForm';
 import { LanguageSwitch } from './LanguageSwitch';
 import { NotificationBell } from './NotificationBell';
@@ -343,6 +344,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  // 到期提醒（7 天内到期时显示给系统管理员）/ expiry reminder (shown to admins in the last 7 days)
+  const expiryNotice = <ExpiryNotice expiresAt={me.orgExpiresAt} admin={me.role === 'ADMIN'} />;
+
   // 菜单可见性：平台管理员另加界面用的 platform 标记（服务端另行校验）/ menu visibility: platform admins get a UI-only platform flag (checked server-side too)
   const navPermissions = me.platformAdmin ? [...me.permissions, 'platform'] : me.permissions;
 
@@ -426,6 +430,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Suspense>
         {/* 底部留出常用入口栏的高度（含全面屏底部安全区）/ leave room for the tab bar (and the home-indicator safe area) */}
         <Layout.Content style={{ padding: 12, paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
+          {expiryNotice}
           <Fragment key={picklistVersion}>{children}</Fragment>
         </Layout.Content>
         <nav className="mobile-tabbar" data-testid="mobile-tabbar" aria-label={t('nav.tabbar')}>
@@ -525,6 +530,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {userMenu}
         </Layout.Header>
         <Layout.Content style={{ padding: 24 }}>
+          {expiryNotice}
           <Fragment key={picklistVersion}>{children}</Fragment>
         </Layout.Content>
       </Layout>

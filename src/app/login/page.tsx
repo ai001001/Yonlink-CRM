@@ -124,7 +124,7 @@ export default function LoginPage() {
             } catch (err) {
               const details = (err as { details?: Record<string, string[]> }).details;
               setUnverified(details?.email?.[0] === 'unverified' ? v.email : null);
-              message.error(details?.ip ? t('mfa.ipBlocked') : details?.organization ? t('login.orgDisabled') : details?.email ? t('login.unverified') : (err as Error).message);
+              message.error(details?.ip ? t('mfa.ipBlocked') : details?.organization?.[0] === 'expired' ? t('login.orgExpired') : details?.organization ? t('login.orgDisabled') : details?.email ? t('login.unverified') : (err as Error).message);
             } finally {
               setSubmitting(false);
             }

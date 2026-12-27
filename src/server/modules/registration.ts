@@ -41,6 +41,12 @@ const COLLEAGUES = [
   { key: 'viewer', name: '【演示】周会计', role: 'READONLY' },
 ] as const;
 
+/** 新注册公司的试用天数（TRIAL_DAYS，默认 30；0 表示不设到期）/ trial days for new companies (TRIAL_DAYS, default 30; 0 = no expiry) */
+export function trialDays(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.TRIAL_DAYS ?? 30);
+  return Number.isInteger(n) && n >= 0 && n <= 3650 ? n : 30;
+}
+
 const MAX_FAILURES = 10;
 const WINDOW_MS = 15 * 60 * 1000;
 const failures = new Map<string, { count: number; resetAt: number }>();
@@ -81,7 +87,9 @@ export async function registerOrganization(input: z.infer<typeof registerSchema>
       throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid invite code', { inviteCode: ['invite_invalid'] });
     }
     if (await tx.user.findUnique({ where: { email: input.email }, select: { id: true } })) throw new ApiError(409, 'CONFLICT', 'Email already registered', { email: ['taken'] });
-    const org = await tx.organization.create({ data: { name: input.organization } });
+    // 试用期：到期后与停用相同，平台可延长 / trial: afterwards like disabled; the platform may extend it
+    const days = trialDays();
+    const org = await tx.organization.create({ data: { name: input.organization, expiresAt: days ? new Date(Date.now() + days * 86_400_000) : null } });
     // 验证邮箱前不能登录 / no sign-in until the email is verified
     const admin = await tx.user.create({ data: { organizationId: org.id, name: input.name, email: input.email, role: 'ADMIN', passwordHash, emailVerificationPending: true } });
     const ids = { admin: admin.id } as DemoUserIds;
@@ -107,5 +115,5 @@ export async function registerOrganization(input: z.infer<typeof registerSchema>
     demoData = false;
     console.error(`演示数据写入失败 / demo data failed: ${created.org.id} ${(err as Error).message}`);
   }
-  return { organization: { id: created.org.id, name: created.org.name }, admin: { id: created.admin.id, email: created.admin.email }, demoData };
+  return { organization: { id: created.org.id, name: created.org.name, expiresAt: created.org.expiresAt }, admin: { id: created.admin.id, email: created.admin.email }, demoData };
 }
