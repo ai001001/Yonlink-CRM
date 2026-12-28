@@ -27,6 +27,19 @@ interface CapOpts {
   height?: number;
 }
 
+/** 页面上显示的本地地址（文字与输入框）换成线上地址，与线上实际显示一致 / show the production address instead of the local one, in text and inputs, as production shows it */
+async function showProductionUrls(page: Page): Promise<void> {
+  await page.evaluate((local) => {
+    const prod = 'https://yonlink-crm.ixai.online';
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue?.includes(local)) n.nodeValue = n.nodeValue.replaceAll(local, prod);
+    for (const el of document.querySelectorAll('input, textarea')) {
+      const input = el as HTMLInputElement;
+      if (input.value.includes(local)) input.value = input.value.replaceAll(local, prod);
+    }
+  }, base);
+}
+
 /** 截取区域并标注 / capture a region with marks */
 async function cap(page: Page, file: string, region: Locator, opts: CapOpts = {}): Promise<void> {
   const marks = opts.mark ? (Array.isArray(opts.mark) ? opts.mark : [opts.mark]) : [];
@@ -34,11 +47,7 @@ async function cap(page: Page, file: string, region: Locator, opts: CapOpts = {}
   await page.waitForTimeout(200);
   await region.first().scrollIntoViewIfNeeded().catch(() => undefined);
   await page.waitForTimeout(200);
-  // 页面上显示的本地地址换成线上地址（与线上实际显示一致）/ show the production address instead of the local one (as production shows it)
-  await page.evaluate((local) => {
-    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue?.includes(local)) n.nodeValue = n.nodeValue.replaceAll(local, 'https://yonlink-crm.ixai.online');
-  }, base);
+  await showProductionUrls(page);
   const box = await region.first().boundingBox();
   if (!box) throw new Error(`区域不可见 / region not visible: ${file}`);
   const pad = opts.pad ?? 12;
@@ -59,6 +68,7 @@ async function cap(page: Page, file: string, region: Locator, opts: CapOpts = {}
 async function capNear(page: Page, file: string, el: Locator, size: { w: number; h: number } = { w: 760, h: 300 }): Promise<void> {
   await el.first().scrollIntoViewIfNeeded().catch(() => undefined);
   await page.waitForTimeout(200);
+  await showProductionUrls(page);
   const box = await el.first().boundingBox();
   if (!box) throw new Error(`元素不可见 / element not visible: ${file}`);
   const vp = page.viewportSize()!;
@@ -618,6 +628,98 @@ const FLOWS: Record<string, (b: Browser) => Promise<void>> = {
     await cap(p, 'ch8-45-import-undo.png', ir, { mark: ir.getByRole('button', { name: '撤销导入' }), pad: 8 });
     await step(p, 'ch8-46-import-undo-click.png', ir.getByRole('button', { name: '撤销导入' }));
     await p.context().close();
+  },
+
+  // 第 6 章：客户门户与满意度（员工与客户两个视角）/ chapter 6: customer portal and satisfaction (staff and customer views)
+  async ch6b(b) {
+    const PW = 'Portal-Demo-01';
+    const staff = await demo(b, '郑经理');
+    const api = async (method: 'GET' | 'POST', path: string, data?: object) => {
+      const token = await staff.evaluate(() => localStorage.getItem('yonlink-crm.token'));
+      const res = await staff.request.fetch(base + path, { method, headers: { Authorization: `Bearer ${token}` }, data });
+      return res.json();
+    };
+    // 1. 启用门户 / enable the portal
+    await nav(staff, '客户门户');
+    const card = main(staff).locator('.ant-card').first();
+    await cap(staff, 'ch6p-01-portal-settings.png', card, { mark: [staff.getByRole('switch', { name: '启用客户门户' }), staff.getByTestId('portal-url')], height: 560 });
+    // 2. 为联系人开通门户（新建一个【演示】联系人，邮箱每次不同）/ grant a contact (a new 【演示】 contact with a fresh email)
+    const account = (await api('GET', '/api/accounts?pageSize=1')).items[0];
+    const contact = await api('POST', `/api/accounts/${account.id}/contacts`, { name: '【演示】周采购', email: `portal-${RUN}@example.com` });
+    await staff.goto(`${base}/contacts?id=${contact.id}`);
+    const section = staff.getByTestId('contact-portal');
+    await section.waitFor();
+    await staff.waitForTimeout(800);
+    await capNear(staff, 'ch6p-02-portal-invite.png', section.getByTestId('portal-invite'), { w: 1000, h: 280 });
+    await section.getByTestId('portal-invite').click();
+    const inv = dialog(staff, '门户邀请链接');
+    await inv.waitFor();
+    const link = await staff.getByTestId('portal-invite-link').inputValue();
+    await cap(staff, 'ch6p-03-portal-link.png', inv, { mark: staff.getByTestId('portal-invite-link') });
+    await inv.locator('.ant-modal-footer').getByRole('button', { name: /关\s*闭/ }).click();
+    // 3. 客户：设置密码 / customer: set the password
+    const c = await newPage(b);
+    await c.goto(link);
+    await c.getByLabel('新密码').fill(PW);
+    await c.getByLabel('确认密码').fill(PW);
+    await cap(c, 'ch6p-04-accept.png', c.locator('.ant-card').first(), { mark: btn(c, '设置密码并登录') });
+    await btn(c, '设置密码并登录').click();
+    await c.getByTestId('portal-user').waitFor();
+    await c.waitForTimeout(800);
+    // 4. 客户：提交工单 / customer: submit a ticket
+    await capNear(c, 'ch6p-05-portal-home.png', c.getByTestId('portal-new-ticket'), { w: 1300, h: 420 });
+    await c.getByTestId('portal-new-ticket').click();
+    const nt = dialog(c, '提交新工单');
+    await nt.waitFor();
+    await nt.getByLabel('主题').fill('【演示】增压器进油口漏油');
+    await nt.getByLabel('问题描述').fill('安装两周后进油口出现漏油，请安排检查。');
+    await cap(c, 'ch6p-06-portal-new-ticket.png', nt, { mark: btn(nt, /提\s*交/) });
+    await btn(nt, /提\s*交/).click();
+    await c.waitForTimeout(1200);
+    const tl = c.getByTestId('portal-ticket-link').filter({ hasText: '增压器进油口漏油' }).first();
+    await capNear(c, 'ch6p-07-portal-ticket-list.png', tl, { w: 1300, h: 300 });
+    await tl.click();
+    await c.getByTestId('portal-ticket-status').waitFor();
+    await c.getByLabel('回复').fill('补充：漏油位置在进油口法兰处。');
+    await capNear(c, 'ch6p-08-portal-reply.png', c.getByLabel('回复'), { w: 1100, h: 360 });
+    await btn(c, /回\s*复/).click();
+    await c.waitForTimeout(1000);
+    // 5. 员工：处理并解决 / staff: handle and resolve
+    const tickets = (await api('GET', `/api/tickets?q=${encodeURIComponent('增压器进油口漏油')}`)).items;
+    const tk = tickets[0];
+    await staff.goto(`${base}/tickets?id=${tk.id}`);
+    const t = dialog(staff, /工单详情/);
+    await t.waitFor();
+    await staff.waitForTimeout(800);
+    await cap(staff, 'ch6p-09-staff-sees-portal.png', staff.getByTestId('portal-comments').or(t.getByText('补充：漏油位置在进油口法兰处').locator('xpath=ancestor::div[contains(@class,"ant-list") or contains(@class,"ant-timeline")][1]')).first(), { pad: 16 }).catch(() => undefined);
+    await step(staff, null, btn(t, '开始处理'));
+    await step(staff, null, btn(t, /解\s*决/), { fill: async (m) => { await m.locator('textarea').first().fill('【演示】更换法兰密封垫后不再漏油。'); } });
+    // 6. 客户：满意度评价 / customer: rate
+    await c.goto(`${base}/portal/ticket?id=${tk.id}`);
+    const box = c.getByTestId('portal-rating');
+    await box.waitFor();
+    await box.locator('.ant-rate-star').nth(3).click();
+    await box.getByLabel('留言').fill('处理及时，师傅很专业。');
+    await cap(c, 'ch6p-10-rating.png', box, { mark: c.getByTestId('portal-rating-submit') });
+    await c.getByTestId('portal-rating-submit').click();
+    await c.getByText('感谢您的评价').waitFor();
+    await cap(c, 'ch6p-11-rating-done.png', box);
+    await c.context().close();
+    // 7. 员工：查看评价与统计 / staff: the rating and the statistics
+    await staff.goto(`${base}/tickets?id=${tk.id}`);
+    const t2 = dialog(staff, /工单详情/);
+    await t2.waitFor();
+    await staff.waitForTimeout(800);
+    await cap(staff, 'ch6p-12-staff-rating.png', t2.getByTestId('ticket-rating'), { pad: 16 });
+    await staff.locator('.ant-drawer-close:visible').first().click();
+    await staff.waitForTimeout(600);
+    await capNear(staff, 'ch6p-13-csat-open.png', staff.getByTestId('csat-open'));
+    await staff.getByTestId('csat-open').click();
+    const st = dialog(staff, '满意度统计');
+    await st.waitFor();
+    await staff.waitForTimeout(1200);
+    await cap(staff, 'ch6p-14-csat-stats.png', st);
+    await staff.context().close();
   },
 };
 
