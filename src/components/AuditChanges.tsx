@@ -25,6 +25,8 @@ export interface AuditLogEntry {
 const FIELD_LABELS: Record<string, MessageKey> = {
   territoryId: 'territories.territory',
   territoryManual: 'territories.manual',
+  // 线索、联系人的退订邮件 / lead and contact email opt-out
+  emailOptOut: 'massUpdate.field.emailOptOut',
   name: 'leads.name',
   company: 'leads.company',
   title: 'leads.jobTitle',
@@ -147,7 +149,7 @@ export function actionLabel(action: string): string {
  * 字段名称。
  * Field label.
  */
-const fieldLabel = (field: string, entityType: string): string => {
+export const fieldLabel = (field: string, entityType: string): string => {
   if (entityType === 'contact' && field === 'name') return t('contacts.name');
   if (entityType === 'account' && field === 'name') return t('accounts.name');
   if (entityType === 'deal' && field === 'name') return t('deals.name');

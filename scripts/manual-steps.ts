@@ -783,7 +783,9 @@ for (const [name, flow] of Object.entries(FLOWS)) {
     // 失败时保存当前页面供诊断（不进入手册）/ keep the current page for diagnosis (not used in the manual)
     const at = (err as Error).stack?.split('\n').find((l) => l.includes('manual-steps.ts'))?.trim() ?? '';
     failed.push(`${name}: ${(err as Error).message.split('\n')[0]} ${at}`);
-    if (process.env.STEPS_DEBUG_DIR && current) await current.screenshot({ path: join(process.env.STEPS_DEBUG_DIR, `fail-${name}.png`) }).catch(() => undefined);
+    // current 在 flow 内赋值，需显式标注类型 / current is assigned inside flow, so restate its type
+    const page = current as Page | null;
+    if (process.env.STEPS_DEBUG_DIR && page) await page.screenshot({ path: join(process.env.STEPS_DEBUG_DIR, `fail-${name}.png`) }).catch(() => undefined);
   }
 }
 await browser.close();
