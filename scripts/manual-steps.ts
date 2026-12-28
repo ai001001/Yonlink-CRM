@@ -721,6 +721,55 @@ const FLOWS: Record<string, (b: Browser) => Promise<void>> = {
     await cap(staff, 'ch6p-14-csat-stats.png', st);
     await staff.context().close();
   },
+
+  // 第 8 章：回收站与审计日志 / chapter 8: recycle bin and audit log
+  async ch8c(b) {
+    const p = await demo(b, '林管理');
+    const token = await p.evaluate(() => localStorage.getItem('yonlink-crm.token'));
+    const name = '【演示】误删的线索';
+    await p.request.post(base + '/api/leads', { headers: { Authorization: `Bearer ${token}` }, data: { name, company: '【演示】华南重卡维修中心' } });
+    // 删除 / delete
+    await nav(p, '线索');
+    await main(p).getByPlaceholder(/搜索/).first().fill(name);
+    await main(p).getByPlaceholder(/搜索/).first().press('Enter');
+    await p.waitForTimeout(1200);
+    const row = main(p).locator('tr.ant-table-row').filter({ hasText: name }).first();
+    await cap(p, 'ch8-50-delete.png', row, { mark: row.getByRole('button', { name: /删\s*除/ }), pad: 8 });
+    await step(p, 'ch8-51-delete-click.png', row.getByRole('button', { name: /删\s*除/ }));
+    // 回收站：恢复 / recycle bin: restore
+    await nav(p, '回收站');
+    await main(p).getByPlaceholder('搜索名称').fill(name);
+    await main(p).getByPlaceholder('搜索名称').press('Enter');
+    await p.waitForTimeout(1200);
+    const rr = main(p).locator('tr.ant-table-row').filter({ hasText: name }).first();
+    await cap(p, 'ch8-52-recycle-row.png', rr, { mark: [rr.getByRole('button', { name: /恢\s*复/ }), rr.getByRole('button', { name: '彻底删除' })], pad: 8 });
+    await step(p, 'ch8-53-restore.png', rr.getByRole('button', { name: /恢\s*复/ }));
+    await capNear(p, 'ch8-54-empty-bin.png', btn(main(p), '清空回收站'), { w: 900, h: 260 });
+    // 恢复后回到线索列表 / back in the lead list after restoring
+    await nav(p, '线索');
+    await main(p).getByPlaceholder(/搜索/).first().fill(name);
+    await main(p).getByPlaceholder(/搜索/).first().press('Enter');
+    await p.waitForTimeout(1200);
+    await cap(p, 'ch8-55-restored.png', main(p).locator('tr.ant-table-row').filter({ hasText: name }).first(), { pad: 8 });
+    // 记录的操作记录 / the record's history
+    await main(p).locator('tr.ant-table-row').filter({ hasText: name }).first().locator('td button.ant-btn-link').first().click();
+    const dr = dialog(p, /线索详情/);
+    await dr.waitFor();
+    // 线索详情没有页签，操作记录在下方 / lead details have no tabs; the history is further down
+    await dr.getByTestId('audit-trail').scrollIntoViewIfNeeded();
+    await p.waitForTimeout(1000);
+    await cap(p, 'ch8-56-record-trail.png', dr.getByTestId('audit-trail'), { pad: 16, height: 520 });
+    await p.locator('.ant-drawer-close:visible').first().click();
+    // 审计日志 / audit log
+    await nav(p, '审计日志');
+    const card = main(p).locator('.ant-card').first();
+    await cap(p, 'ch8-57-audit-filters.png', card, { mark: [main(p).getByRole('combobox').first().locator('xpath=ancestor::div[contains(@class,"ant-select")][1]')], height: 380 });
+    await main(p).getByRole('combobox').first().click();
+    await p.getByTitle('线索', { exact: true }).click();
+    await p.waitForTimeout(1200);
+    await capNear(p, 'ch8-58-audit-rows.png', main(p).locator('tr.ant-table-row').first(), { w: 1300, h: 520 });
+    await p.context().close();
+  },
 };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium' });
