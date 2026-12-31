@@ -16,7 +16,7 @@ CLAUDE.md 要求邮件经 `email_outbox` 投递。故障提醒是例外：数据
 ## 测试
 - 第一轮（功能）：判断逻辑 8/8 通过（阈值、偶发抖动不提醒、不重复提醒、恢复通知、24 小时再提醒、多项合并、每日上限与次日补发、状态解析）。[原始输出](results/ops-alert-r1-functional.txt)
 - 第二轮（集成）：以只打印模式运行真实脚本，本地 HTTP 服务模拟 502 与恢复、过期与缺失备份、状态文件权限 600、未设收件人拒绝运行，3/3 通过。[原始输出](results/ops-alert-r2-integration.txt)
-- 第三轮：`bash scripts/regression.sh ops-alert`，见 [results/ops-alert-r3-regression.txt](results/ops-alert-r3-regression.txt)
+- 第三轮：`bash scripts/regression.sh ops-alert` → PASS（lint、typecheck、单元/集成 1617/1617、两种构建、端到端 198/198），见 [results/ops-alert-r3-regression.txt](results/ops-alert-r3-regression.txt)
 
 ## 验收标准
 - 三轮测试通过；
