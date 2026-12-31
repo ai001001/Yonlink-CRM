@@ -17,7 +17,7 @@
 ## 测试
 - 第一轮（功能）：认证、RBAC、字段权限、附件、门户、公司到期、运行时角色守卫、两步验证、改密码、平台管理共 20 个文件 129/129 通过。原始输出：[security-review-r1-functional.txt](results/security-review-r1-functional.txt)
 - 第二轮（集成）：其余所有含“其他组织返回 404 / 跨组织引用被拒绝”用例的测试 101 个文件 794/794 通过。原始输出：[security-review-r2-integration.txt](results/security-review-r2-integration.txt)
-- 第三轮：`bash scripts/regression.sh security-review`，结果见 [security-review-r3-regression.txt](results/security-review-r3-regression.txt)
+- 第三轮：`bash scripts/regression.sh security-review` → PASS（lint、typecheck、单元/集成 1606/1606、两种构建、端到端 198/198）。原始输出：[security-review-r3-regression.txt](results/security-review-r3-regression.txt)。第一次运行因本机执行 `npm audit fix --omit=dev` 误删开发依赖（dotenv）导致生产构建失败，`npm ci` 恢复后重跑；第一次输出：[security-review-r3-regression-run1.txt](results/security-review-r3-regression-run1.txt)
 
 ## 线上只读核对
 - 运行时连接用户 `yonlink_app`：非超级用户、无 BYPASSRLS、不能建库建角色、拥有 0 张表。

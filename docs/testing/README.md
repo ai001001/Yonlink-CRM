@@ -143,7 +143,7 @@
 | 注册邮箱验证 | ✅ | ✅ | ✅ | [email-verify.md](email-verify.md) |
 | 平台管理后台 | ✅ | ✅ | ✅ | [platform.md](platform.md) |
 | 公司注册（邀请码） | ✅ | ✅ | ⚠️ 负责人批准上线（E2E 2 个负载超时，与本功能无关） | [registration.md](registration.md) |
-| 上线前安全复查（依赖、权限与隔离、线上只读核对） | ✅ | ✅ | 见结果文件 | [security-review.md](security-review.md) |
+| 上线前安全复查（依赖、权限与隔离、线上只读核对） | ✅ | ✅ | ✅（第二次运行；第一次为本机依赖被误删） | [security-review.md](security-review.md) |
 
 ## 整体回归（全部模块完成后）
 命令：`scripts/regression.sh final-mvp` → **PASS**（lint、typecheck、11 文件 181/181、静态导出、生产构建、E2E 6/6）。原始输出：[results/final-mvp-r3-regression.txt](results/final-mvp-r3-regression.txt)
