@@ -1,0 +1,16 @@
+# 永联CRM 故障提醒：检查网站、服务、定时任务、备份与磁盘，出现故障或恢复时发邮件，由 yonlink-alert.timer 每 5 分钟触发
+# Yonlink-CRM ops alerting: check site, services, timers, backups and disk; email on failure or recovery; every 5 minutes
+[Unit]
+Description=Yonlink-CRM ops alert check
+
+[Service]
+Type=oneshot
+# node 路径由 runtime.env 提供；收件人 ALERT_EMAIL_TO 与 SMTP 配置在 app.env / node path from runtime.env; ALERT_EMAIL_TO and SMTP in app.env
+EnvironmentFile=%h/yonlink-deploy/shared/runtime.env
+EnvironmentFile=%h/yonlink-deploy/shared/app.env
+Environment=BACKUP_DIR=%h/yonlink-deploy/backups
+WorkingDirectory=%h/yonlink-deploy/current
+ExecStart=%h/yonlink-deploy/current/node_modules/.bin/tsx scripts/ops-alert.ts
+TimeoutStartSec=120
+Nice=10
+UMask=0077
